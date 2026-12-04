@@ -1,0 +1,3 @@
+# ODCC trusted-LAN appliance permissions
+odr ALL=(root) NOPASSWD: /usr/bin/supervisorctl *
+odr ALL=(root) NOPASSWD: /usr/bin/install -m 0644 /tmp/odcc-audioenc.conf /etc/supervisor/conf.d/odcc-audioenc.conf
