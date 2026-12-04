@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% set page = "encoders" %}
+{% block title %}Audio Encoders - OpenDAB{% endblock %}
+{% block header %}Audio Encoder Manager{% endblock %}
+{% block subtitle %}ODR-AudioEnc source URLs · bitrate · mono/stereo · supervisor deploy{% endblock %}
+
+{% block content %}
+<section class="dashboard-grid">
+  <div class="panel wide">
+    <div class="panel-head">
+      <h2>AudioEnc Deploy</h2>
+      <span class="tag">v0.14</span>
+    </div>
+
+    <div class="validate-grid">
+      <div class="validate-item ok">✓ Source URL per service</div>
+      <div class="validate-item ok">✓ Bitrate per service</div>
+      <div class="validate-item ok">✓ Mono/Stereo channels</div>
+      <div class="validate-item ok">✓ Supervisor programs</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Controls</h2></div>
+    <div class="button-stack">
+      <form method="post" action="/encoders/deploy"><button class="button orange">Deploy AudioEnc Config</button></form>
+      <form method="post" action="/encoders/start-all"><button class="button green">Start All AudioEnc</button></form>
+      <form method="post" action="/encoders/stop-all"><button class="button red">Stop All AudioEnc</button></form>
+      <form method="post" action="/encoders/restart-all"><button class="button yellow">Restart All AudioEnc</button></form>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Audio Encoders</h2>
+    <span class="tag">{{ mux.services|length }} services</span>
+  </div>
+
+  <div class="encoder-grid">
+    {% for s in mux.services %}
+    {% set enc = s.encoder if s.encoder is defined else {} %}
+    <article class="encoder-card">
+      <div class="encoder-top">
+        <div class="encoder-logo">{{ s.shortlabel[:4] }}</div>
+        <div>
+          <h3>{{ s.name }}</h3>
+          <p>{{ enc.source_url if enc.source_url is defined else "" }}</p>
+        </div>
+        <span class="encoder-state">● READY</span>
+      </div>
+
+      <div class="encoder-metrics">
+        <div><span>Bitrate</span><b>{{ enc.bitrate if enc.bitrate is defined else s.bitrate }} kbps</b></div>
+        <div><span>Channels</span><b>{% if enc.channels is defined and enc.channels == 1 %}Mono{% else %}Stereo{% endif %}</b></div>
+        <div><span>Sample rate</span><b>{{ enc.sample_rate if enc.sample_rate is defined else 48000 }} Hz</b></div>
+        <div><span>Output</span><b>{{ enc.output_url if enc.output_url is defined else "tcp://127.0.0.1:" ~ s.zmq_port }}</b></div>
+      </div>
+
+      <div class="encoder-actions">
+        <a class="button orange" href="/encoders/edit/{{ loop.index0 }}">Edit Config</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Supervisor Status</h2>
+    <span class="tag">Live</span>
+  </div>
+  <pre>{{ supervisor }}</pre>
+</section>
+{% endblock %}

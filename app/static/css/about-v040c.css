@@ -1,0 +1,16 @@
+
+.odcc-about{max-width:1440px;margin:0 auto;padding:8px 8px 32px;color:#eaf0f6}
+.odcc-about-hero{display:grid;grid-template-columns:1fr 300px;gap:18px;margin-bottom:18px}
+.odcc-about-hero>div,.odcc-about-card,.odcc-about-credit,.odcc-about-footer{background:#111820;border:1px solid #303943;border-radius:8px}
+.odcc-about-hero>div:first-child{padding:30px 34px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:.14em;color:#f28a28;margin-bottom:8px}
+.odcc-about h1{font-size:30px;margin:0 0 10px}.lead{color:#9fb1c2;line-height:1.6}.brand{border-top:3px solid #f28a28!important;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.brand span{font-size:10px;letter-spacing:.18em;color:#9babb9}.brand strong{font-size:46px;color:#f28a28}.brand small{color:#c6d1db}
+.odcc-about-card{padding:24px;margin-bottom:18px}.odcc-about h2{font-size:16px;margin:0 0 14px}.odcc-about p{font-size:12px;line-height:1.7;color:#9fb1c2}
+.odcc-about-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.odcc-about li{font-size:12px;color:#cbd6df;margin:9px 0}.odcc-about li::marker{color:#62e36f}
+.tags span{display:inline-block;font-size:9px;padding:5px 8px;border:1px solid #3a4651;border-radius:4px;margin:6px 4px 0 0}
+.odcc-about-credit{display:grid;grid-template-columns:120px 1fr;gap:25px;padding:27px;border-left:3px solid #f28a28;margin-bottom:18px}
+.odr{width:98px;height:98px;border:1px solid #f28a28;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#f28a28;font-size:27px;font-weight:800}
+.odcc-about-credit a{display:inline-block;padding:9px 13px;border:1px solid #f28a28;border-radius:5px;color:#fff!important;text-decoration:none}
+.odcc-about-credit a:hover{background:#f28a28;color:#111!important}.odcc-about-footer{padding:17px 20px;display:flex;justify-content:space-between;color:#8598aa;font-size:10px}
+.odcc-about-footer b{display:block;color:#fff;font-size:12px}.odcc-about-footer span{display:block;margin-top:3px}
+@media(max-width:900px){.odcc-about-hero,.odcc-about-grid,.odcc-about-credit{grid-template-columns:1fr}}

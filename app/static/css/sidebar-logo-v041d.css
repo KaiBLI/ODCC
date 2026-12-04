@@ -1,0 +1,43 @@
+
+/* ODCC v0.41d - definitive sidebar logo fix */
+
+#odcc-sidebar-brand-v041d{
+    width:100%;
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:10px 8px 14px;
+    margin:0 0 12px 0;
+    border-bottom:1px solid #2b3239;
+    background:transparent!important;
+    overflow:hidden;
+}
+
+#odcc-sidebar-brand-v041d img{
+    display:block;
+    width:182px;
+    max-width:100%;
+    height:auto;
+    max-height:135px;
+    object-fit:contain;
+    object-position:center;
+    margin:0 auto;
+    padding:0;
+    border:0;
+    background:transparent!important;
+    box-shadow:none!important;
+}
+
+/* Previous attempts */
+.od41-logo-wrap,
+.od41a-sidebar-logo,
+#odcc-sidebar-logo-v041b,
+#odcc-sidebar-logo-v041c{
+    display:none!important;
+}
+
+/* Exact old branding elements identified by JS */
+.od41d-remove-old-brand{
+    display:none!important;
+}

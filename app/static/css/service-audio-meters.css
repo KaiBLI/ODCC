@@ -1,0 +1,12 @@
+.service-audio-meter{width:300px;min-width:260px;padding:10px 14px;background:#0b1118;border:1px solid rgba(255,255,255,.06);border-radius:14px}
+.meter-line{display:grid;grid-template-columns:16px 1fr 52px;gap:8px;align-items:center;margin:5px 0}
+.meter-label{color:#9fb1c8;font-size:11px;font-weight:900}
+.led-segments{display:flex;gap:2px;height:12px;align-items:center}
+.led-segments i{display:block;flex:1;height:9px;min-width:4px;border-radius:2px;background:#202a36}
+.led-segments i.on.low{background:#47df67;box-shadow:0 0 5px rgba(71,223,103,.55)}
+.led-segments i.on.mid{background:#ffd447;box-shadow:0 0 5px rgba(255,212,71,.55)}
+.led-segments i.on.high{background:#ff5252;box-shadow:0 0 6px rgba(255,82,82,.7)}
+.meter-db{text-align:right;font-size:10px;color:#9fb1c8;font-variant-numeric:tabular-nums}
+.audio-state{display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-size:10px;font-weight:900}
+.audio-state .state{color:#ff6666}.audio-state .state.active{color:#55ef6c}.audio-state .peak{color:#8395aa}
+@media(max-width:1100px){.service-audio-meter{width:240px;min-width:220px}}

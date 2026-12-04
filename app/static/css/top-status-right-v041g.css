@@ -1,0 +1,50 @@
+
+/* ==========================================================
+   ODCC v0.41g - Top status pills aligned to the right
+   Moves time / CPU / RAM / temperature / SSD / uptime / online
+   to the right side of the top bar without changing functionality.
+   ========================================================== */
+
+.topbar{
+    display:flex !important;
+    align-items:center !important;
+}
+
+/* Exact live ODCC status wrapper from base.html */
+.topbar .top-status.system-live,
+.topbar .top-status{
+    margin-left:auto !important;
+    margin-right:18px !important;
+    width:auto !important;
+    max-width:100% !important;
+
+    display:flex !important;
+    align-items:center !important;
+    justify-content:flex-end !important;
+    flex-wrap:nowrap !important;
+    gap:8px !important;
+}
+
+/* Keep individual system pills compact and stable */
+.topbar .top-status .sys-pill{
+    flex:0 0 auto !important;
+    white-space:nowrap !important;
+}
+
+/* Prevent old rules from centering the status row */
+.topbar > .system-live{
+    position:relative !important;
+    left:auto !important;
+    right:auto !important;
+    transform:none !important;
+}
+
+/* Smaller displays: keep it right aligned, allow graceful wrapping */
+@media (max-width: 1180px){
+    .topbar .top-status.system-live,
+    .topbar .top-status{
+        flex-wrap:wrap !important;
+        justify-content:flex-end !important;
+        margin-right:10px !important;
+    }
+}

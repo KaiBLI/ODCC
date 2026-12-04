@@ -1,0 +1,86 @@
+
+/* ODCC v0.31a Dashboard VU Meter Fix */
+
+.pro-audio-slot{
+  width:100% !important;
+  min-width:190px !important;
+}
+
+.odcc31-vu{
+  width:100%;
+  min-width:190px;
+  max-width:260px;
+  padding:9px 10px 8px;
+  border:1px solid #1b2d3c;
+  border-radius:8px;
+  background:#07111a;
+  box-sizing:border-box;
+}
+
+.odcc31-vu-row{
+  display:grid;
+  grid-template-columns:14px 1fr 48px;
+  gap:7px;
+  align-items:center;
+  margin-bottom:5px;
+}
+
+.odcc31-vu-row:last-of-type{
+  margin-bottom:4px;
+}
+
+.odcc31-vu-label{
+  font-size:11px;
+  font-weight:800;
+  color:#dce7ef;
+}
+
+.odcc31-vu-segments{
+  display:grid;
+  grid-template-columns:repeat(20,1fr);
+  gap:2px;
+  height:8px;
+  min-width:120px;
+}
+
+.odcc31-vu-seg{
+  display:block;
+  height:8px;
+  border-radius:1px;
+  background:#1a2a36;
+}
+
+.odcc31-vu-seg.on.green{ background:#35df6d; }
+.odcc31-vu-seg.on.yellow{ background:#ffd34d; }
+.odcc31-vu-seg.on.red{ background:#ff5b61; }
+
+.odcc31-vu-db{
+  text-align:right;
+  color:#9db1c2;
+  font-size:11px;
+  font-variant-numeric:tabular-nums;
+}
+
+.odcc31-vu-state{
+  font-size:9px;
+  font-weight:800;
+  color:#536a7b;
+  margin-top:2px;
+}
+
+.odcc31-vu-state.active{
+  color:#35df6d;
+}
+
+.odcc31-vu-state.stale{
+  color:#f2a51a;
+}
+
+@media(max-width:1000px){
+  .pro-audio-slot{
+    min-width:0 !important;
+  }
+  .odcc31-vu{
+    max-width:none;
+  }
+}

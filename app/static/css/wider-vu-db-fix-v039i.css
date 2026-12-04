@@ -1,0 +1,48 @@
+
+.od39f-fixed-services-table th:nth-child(9),
+.od39f-fixed-services-table td:nth-child(9){
+    width:270px!important;
+    min-width:270px!important;
+    max-width:270px!important;
+}
+.od39f-fixed-services-table th:nth-child(10),
+.od39f-fixed-services-table td:nth-child(10){
+    width:100px!important;
+    min-width:100px!important;
+    max-width:100px!important;
+}
+.od39h-vu-box,
+.od39f-fixed-services-table td:nth-child(9) > *{
+    width:252px!important;
+    min-width:252px!important;
+    max-width:252px!important;
+    left:8px!important;
+    right:auto!important;
+}
+.od39h-vu-box [class*="db"],
+.od39h-vu-box [class*="level"],
+.od39f-fixed-services-table td:nth-child(9) [class*="db"],
+.od39f-fixed-services-table td:nth-child(9) [class*="level"]{
+    display:inline-block!important;
+    width:58px!important;
+    min-width:58px!important;
+    max-width:58px!important;
+    white-space:nowrap!important;
+    word-break:keep-all!important;
+    overflow-wrap:normal!important;
+    text-align:right!important;
+    flex:0 0 58px!important;
+}
+.od39h-vu-box .od39h-meter-row{
+    overflow:visible!important;
+}
+.od39h-vu-box .od39h-meter-row > *{
+    min-width:0!important;
+}
+.od39h-vu-box .od39h-meter-row [class*="segment"],
+.od39h-vu-box .od39h-meter-row [class*="bar"],
+.od39h-vu-box .od39h-meter-row .od39e-led{
+    height:2px!important;
+    min-height:2px!important;
+    max-height:2px!important;
+}

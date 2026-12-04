@@ -1,0 +1,367 @@
+
+/* ==========================================================================
+   ODCC v0.34e - Professional Audio Encoder Manager
+   Converts /encoders to a compact professional broadcast layout
+   matching the v0.33/v0.34 Dashboard / Services styling.
+   ========================================================================== */
+
+body.od34e-encoders .main{
+  background:transparent !important;
+}
+
+body.od34e-encoders .main > section,
+body.od34e-encoders .main > .panel{
+  max-width:1500px !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+}
+
+/* ---------- Top deployment / control area ---------- */
+
+body.od34e-encoders .od34e-top-grid{
+  display:grid;
+  grid-template-columns:minmax(0,1.6fr) 360px;
+  gap:14px;
+  max-width:1500px;
+  margin:16px auto 14px;
+}
+
+body.od34e-encoders .od34e-top-panel{
+  background:linear-gradient(180deg,#151d23,#10171c);
+  border:1px solid #303b43;
+  border-radius:7px;
+  padding:14px;
+  box-shadow:0 14px 30px rgba(0,0,0,.14);
+}
+
+body.od34e-encoders .od34e-top-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  padding-bottom:10px;
+  margin-bottom:12px;
+  border-bottom:1px solid #28343c;
+}
+
+body.od34e-encoders .od34e-top-head h2{
+  margin:0 !important;
+  font-size:14px !important;
+}
+
+body.od34e-encoders .od34e-version{
+  background:#49301a;
+  border:1px solid #633c17;
+  color:#ff8f19;
+  font-size:9px;
+  font-weight:900;
+  padding:4px 7px;
+  border-radius:5px;
+}
+
+body.od34e-encoders .od34e-check-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+
+body.od34e-encoders .od34e-check{
+  background:#0c1419;
+  border:1px solid #28343c;
+  border-left:3px solid #4fdb68;
+  border-radius:6px;
+  padding:10px 12px;
+  color:#4fdb68;
+  font-size:11px;
+  font-weight:800;
+}
+
+body.od34e-encoders .od34e-controls{
+  display:grid;
+  gap:9px;
+}
+
+body.od34e-encoders .od34e-controls button,
+body.od34e-encoders .od34e-controls .button{
+  width:100% !important;
+  min-height:38px !important;
+  margin:0 !important;
+}
+
+/* ---------- Main encoder manager panel ---------- */
+
+body.od34e-encoders .od34e-manager{
+  background:linear-gradient(180deg,#141b20,#10171c) !important;
+  border:1px solid #30383f !important;
+  border-radius:7px !important;
+  padding:14px !important;
+  box-shadow:0 14px 32px rgba(0,0,0,.15) !important;
+}
+
+body.od34e-encoders .od34e-manager-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  border-bottom:1px solid #29333a;
+  padding-bottom:10px;
+  margin-bottom:0;
+}
+
+body.od34e-encoders .od34e-manager-head h2{
+  margin:0 !important;
+  font-size:14px !important;
+}
+
+body.od34e-encoders .od34e-count{
+  background:#49301a;
+  border:1px solid #633c17;
+  color:#ff8a16;
+  border-radius:5px;
+  padding:4px 8px;
+  font-size:9px;
+  font-weight:900;
+}
+
+/* ---------- Compact table header ---------- */
+
+body.od34e-encoders .od34e-table-head{
+  display:grid;
+  grid-template-columns:50px minmax(220px,1.55fr) minmax(280px,1.8fr) 90px 90px 110px 130px 85px;
+  gap:10px;
+  align-items:center;
+  padding:8px 12px;
+  background:#0d1419;
+  border:1px solid #28333b;
+  border-top:0;
+  color:#8fa3b1;
+  font-size:9px;
+}
+
+/* ---------- Encoder rows ---------- */
+
+body.od34e-encoders .od34e-list{
+  border:1px solid #28333b;
+  border-top:0;
+  border-radius:0 0 6px 6px;
+  overflow:hidden;
+  background:#0b1217;
+}
+
+body.od34e-encoders .od34e-row{
+  display:grid !important;
+  grid-template-columns:50px minmax(220px,1.55fr) minmax(280px,1.8fr) 90px 90px 110px 130px 85px !important;
+  gap:10px !important;
+  align-items:center !important;
+  min-height:82px !important;
+  margin:0 !important;
+  padding:10px 12px !important;
+  background:#0f171d !important;
+  border:0 !important;
+  border-bottom:1px solid #253038 !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+}
+
+body.od34e-encoders .od34e-row:last-child{
+  border-bottom:0 !important;
+}
+
+body.od34e-encoders .od34e-row:hover{
+  background:#131d24 !important;
+}
+
+body.od34e-encoders .od34e-num{
+  width:34px;
+  height:34px;
+  display:grid;
+  place-items:center;
+  border:1px solid #35434d;
+  border-radius:5px;
+  color:#fff;
+  font-size:10px;
+  font-weight:900;
+  background:#0b1217;
+}
+
+body.od34e-encoders .od34e-service{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+}
+
+body.od34e-encoders .od34e-logo{
+  width:46px;
+  height:46px;
+  flex:0 0 46px;
+  display:grid;
+  place-items:center;
+  border-radius:6px;
+  background:linear-gradient(180deg,#ff8133,#f05b24);
+  color:#fff;
+  font-size:14px;
+  font-weight:900;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.15),0 7px 15px rgba(0,0,0,.16);
+}
+
+body.od34e-encoders .od34e-service-text{
+  min-width:0;
+}
+
+body.od34e-encoders .od34e-service-text b{
+  display:block;
+  color:#fff;
+  font-size:12px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+body.od34e-encoders .od34e-service-text span{
+  display:block;
+  color:#8fa5b4;
+  font-size:9px;
+  margin-top:2px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* Source URL */
+
+body.od34e-encoders .od34e-source{
+  min-width:0;
+  background:#0a1116;
+  border:1px solid #202c34;
+  border-radius:6px;
+  padding:8px 10px;
+}
+
+body.od34e-encoders .od34e-source small{
+  display:block;
+  color:#7794a8 !important;
+  font-size:8px !important;
+  text-transform:uppercase;
+  margin-bottom:3px;
+}
+
+body.od34e-encoders .od34e-source b{
+  display:block;
+  color:#bcd4e3;
+  font-size:10px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* Info cells */
+
+body.od34e-encoders .od34e-cell{
+  min-width:0;
+}
+
+body.od34e-encoders .od34e-cell small{
+  display:block;
+  color:#7794a8 !important;
+  font-size:8px !important;
+  text-transform:uppercase;
+  margin-bottom:3px;
+}
+
+body.od34e-encoders .od34e-cell b{
+  color:#fff;
+  font-size:11px;
+}
+
+body.od34e-encoders .od34e-output{
+  font-size:10px !important;
+  color:#a9c3d3 !important;
+}
+
+/* Live state */
+
+body.od34e-encoders .od34e-status{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  min-width:0;
+}
+
+body.od34e-encoders .od34e-ready{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  color:#4fdb68;
+  font-size:9px;
+  font-weight:900;
+  white-space:nowrap;
+}
+
+body.od34e-encoders .od34e-ready:before{
+  content:"";
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#4fdb68;
+  box-shadow:0 0 8px rgba(79,219,104,.65);
+}
+
+body.od34e-encoders .od34e-ready.noaudio{
+  color:#ff5555;
+}
+
+body.od34e-encoders .od34e-ready.noaudio:before{
+  background:#ff5555;
+  box-shadow:0 0 8px rgba(255,85,85,.45);
+}
+
+/* actions */
+
+body.od34e-encoders .od34e-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:6px;
+}
+
+body.od34e-encoders .od34e-actions a,
+body.od34e-encoders .od34e-actions button{
+  min-width:36px !important;
+  min-height:32px !important;
+  padding:6px 9px !important;
+  border-radius:5px !important;
+  font-size:10px !important;
+}
+
+/* Hide legacy card internals after values are copied */
+body.od34e-encoders .od34e-hidden{
+  display:none !important;
+}
+
+/* ---------- Responsive ---------- */
+
+@media(max-width:1350px){
+  body.od34e-encoders .od34e-table-head,
+  body.od34e-encoders .od34e-row{
+    grid-template-columns:42px minmax(190px,1.4fr) minmax(230px,1.5fr) 80px 75px 100px 110px 75px !important;
+  }
+}
+
+@media(max-width:1050px){
+  body.od34e-encoders .od34e-top-grid{
+    grid-template-columns:1fr;
+  }
+
+  body.od34e-encoders .od34e-table-head{
+    display:none;
+  }
+
+  body.od34e-encoders .od34e-row{
+    grid-template-columns:42px minmax(180px,1fr) minmax(220px,1.4fr) 85px !important;
+  }
+
+  body.od34e-encoders .od34e-cell:nth-of-type(n+5),
+  body.od34e-encoders .od34e-status{
+    display:none !important;
+  }
+}

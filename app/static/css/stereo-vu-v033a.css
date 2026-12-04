@@ -1,0 +1,78 @@
+
+/* ODCC v0.33a - Stereo VU fix for Professional Interface */
+
+.od33-encoder-cell{
+  min-width:210px !important;
+  overflow:visible !important;
+}
+
+.od33-encoder-cell .pro-audio-slot{
+  transform:none !important;
+  width:100% !important;
+  max-height:none !important;
+  overflow:visible !important;
+}
+
+.od33-encoder-cell .odcc31-vu{
+  min-width:200px !important;
+  max-width:230px !important;
+  padding:5px 7px 4px !important;
+  background:#0b1319 !important;
+  border:1px solid #202c34 !important;
+  border-radius:5px !important;
+}
+
+.od33-encoder-cell .odcc31-vu-row{
+  display:grid !important;
+  grid-template-columns:12px 1fr 42px !important;
+  gap:5px !important;
+  align-items:center !important;
+  margin:0 0 3px 0 !important;
+}
+
+.od33-encoder-cell .odcc31-vu-row:last-of-type{
+  margin-bottom:2px !important;
+}
+
+.od33-encoder-cell .odcc31-vu-label{
+  font-size:9px !important;
+  line-height:1 !important;
+  color:#e7edf2 !important;
+  font-weight:800 !important;
+}
+
+.od33-encoder-cell .odcc31-vu-segments{
+  display:grid !important;
+  grid-template-columns:repeat(20,1fr) !important;
+  gap:1px !important;
+  height:6px !important;
+  min-width:125px !important;
+}
+
+.od33-encoder-cell .odcc31-vu-seg{
+  display:block !important;
+  height:6px !important;
+  border-radius:1px !important;
+}
+
+.od33-encoder-cell .odcc31-vu-db{
+  font-size:9px !important;
+  color:#9eb0bd !important;
+  text-align:right !important;
+  font-variant-numeric:tabular-nums !important;
+}
+
+.od33-encoder-cell .odcc31-vu-state{
+  font-size:8px !important;
+  margin-top:1px !important;
+}
+
+@media(max-width:1200px){
+  .od33-encoder-cell{
+    min-width:185px !important;
+  }
+  .od33-encoder-cell .odcc31-vu{
+    min-width:180px !important;
+    max-width:205px !important;
+  }
+}

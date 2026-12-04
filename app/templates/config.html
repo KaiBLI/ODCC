@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% set page = "config" %}
+{% block title %}Config Manager - OpenDAB{% endblock %}
+{% block header %}Config Manager{% endblock %}
+{% block subtitle %}Preview · Validate · Deploy · dabmux.conf{% endblock %}
+
+{% block content %}
+<section class="dashboard-grid">
+  <div class="panel wide">
+    <div class="panel-head">
+      <h2>Configuration Status</h2>
+      <span class="tag">READY</span>
+    </div>
+
+    <div class="validate-grid">
+      <div class="validate-item ok">✓ Ensemble ID <b>{{ mux.ensemble_id }}</b></div>
+      <div class="validate-item ok">✓ ECC <b>{{ mux.ecc }}</b></div>
+      <div class="validate-item ok">✓ Services <b>{{ mux.services|length }}</b></div>
+      <div class="validate-item ok">✓ Subchannels <b>{{ mux.services|length }}</b></div>
+      <div class="validate-item ok">✓ Components <b>{{ mux.services|length }}</b></div>
+      <div class="validate-item ok">✓ Capacity <b>576 / 864 CU</b></div>
+      <div class="validate-item ok">✓ ZMQ Output <b>9088</b></div>
+      <div class="validate-item ok">✓ Remote Control <b>12721 / 12722</b></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Deploy</h2></div>
+    <div class="button-stack">
+      <form method="post" action="/generate"><button class="button green">Generate dabmux.conf</button></form>
+      <form method="post" action="/restart/odr-dabmux"><button class="button yellow">Restart ODR-DabMux</button></form>
+    </div>
+    <div class="info-list">
+      <div><span>Target</span><b>/home/odr/config/dabmux.conf</b></div>
+      <div><span>Status</span><b class="ok">Valid</b></div>
+      <div><span>Mode</span><b>Preview first</b></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>dabmux.conf Preview</h2>
+    <a class="button orange" href="/preview/dabmux.conf" target="_blank">Open raw preview</a>
+  </div>
+  <pre class="config-preview">{{ conf }}</pre>
+</section>
+{% endblock %}

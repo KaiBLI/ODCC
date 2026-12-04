@@ -1,0 +1,26 @@
+/* ODCC v0.4 Config Manager */
+.validate-grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px;
+}
+.validate-item{
+  background:#101720;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:14px;
+  padding:14px;
+  font-weight:800;
+}
+.validate-item b{
+  float:right;
+  color:#fff;
+}
+.config-preview{
+  max-height:620px;
+  font-size:13px;
+  line-height:1.45;
+  color:#d6ffe1;
+}
+@media(max-width:900px){
+  .validate-grid{grid-template-columns:1fr}
+}

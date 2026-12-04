@@ -1,0 +1,12 @@
+/* ODCC v0.8 Encoder Config */
+.encoder-actions a.button{
+  margin-top:0;
+}
+.encoder-actions{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.encoder-actions form{
+  margin:0;
+}

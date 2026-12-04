@@ -1,0 +1,45 @@
+
+/* ODCC v0.24c - dashboard top status links and layout */
+.odcc-top-status-grid{
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:14px !important;
+  align-items:stretch !important;
+  width:100% !important;
+}
+
+.odcc-top-status-link{
+  display:block !important;
+  min-width:0 !important;
+  color:inherit !important;
+  text-decoration:none !important;
+}
+
+.odcc-top-status-link:hover{
+  color:inherit !important;
+  text-decoration:none !important;
+}
+
+.odcc-top-status-link .status-card,
+.odcc-top-status-grid > .status-card{
+  height:100% !important;
+  min-height:112px !important;
+  box-sizing:border-box !important;
+}
+
+.odcc-top-status-link:hover .status-card{
+  border-color:rgba(255,107,0,.65) !important;
+  box-shadow:0 0 0 1px rgba(255,107,0,.15) !important;
+}
+
+@media (max-width:1200px){
+  .odcc-top-status-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+}
+
+@media (max-width:720px){
+  .odcc-top-status-grid{
+    grid-template-columns:1fr !important;
+  }
+}

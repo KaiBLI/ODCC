@@ -1,0 +1,92 @@
+
+/* ============================================================
+   ODCC v0.39o - Center dashboard service columns
+   Aligns every column header exactly above the values below.
+   ============================================================ */
+
+/* Use one fixed table geometry */
+.od39f-fixed-services-table,
+.od39n-services-table{
+    width:100%!important;
+    table-layout:fixed!important;
+}
+
+/* HEADER alignment */
+.od39f-fixed-services-table thead th,
+.od39n-services-table thead th{
+    text-align:center!important;
+    vertical-align:middle!important;
+    padding-left:6px!important;
+    padding-right:6px!important;
+    box-sizing:border-box!important;
+}
+
+/* Service header stays left aligned */
+.od39f-fixed-services-table thead th:nth-child(2),
+.od39n-services-table thead th:nth-child(1){
+    text-align:left!important;
+}
+
+/* DATA alignment */
+.od39f-fixed-services-table tbody td,
+.od39n-services-table tbody td{
+    text-align:center!important;
+    vertical-align:middle!important;
+    padding-left:6px!important;
+    padding-right:6px!important;
+    box-sizing:border-box!important;
+}
+
+/* Service data stays left aligned */
+.od39f-fixed-services-table tbody td:nth-child(2),
+.od39n-services-table tbody td:nth-child(1){
+    text-align:left!important;
+}
+
+/* Encoder content centered in its column */
+.od39f-fixed-services-table tbody td:nth-child(9),
+.od39n-services-table tbody td:nth-child(8){
+    text-align:center!important;
+}
+
+.od39f-fixed-services-table tbody td:nth-child(9) > *,
+.od39n-services-table tbody td:nth-child(8) > *{
+    margin-left:auto!important;
+    margin-right:auto!important;
+}
+
+/* Actions centered */
+.od39f-fixed-services-table thead th:nth-child(10),
+.od39f-fixed-services-table tbody td:nth-child(10),
+.od39n-services-table thead th:nth-child(9),
+.od39n-services-table tbody td:nth-child(9){
+    text-align:center!important;
+}
+
+/* Keep service ID / bitrate / EEP / PTY / language / CU exactly centered */
+.od39f-fixed-services-table thead th:nth-child(3),
+.od39f-fixed-services-table thead th:nth-child(4),
+.od39f-fixed-services-table thead th:nth-child(5),
+.od39f-fixed-services-table thead th:nth-child(6),
+.od39f-fixed-services-table thead th:nth-child(7),
+.od39f-fixed-services-table thead th:nth-child(8),
+.od39f-fixed-services-table tbody td:nth-child(3),
+.od39f-fixed-services-table tbody td:nth-child(4),
+.od39f-fixed-services-table tbody td:nth-child(5),
+.od39f-fixed-services-table tbody td:nth-child(6),
+.od39f-fixed-services-table tbody td:nth-child(7),
+.od39f-fixed-services-table tbody td:nth-child(8),
+.od39n-services-table thead th:nth-child(2),
+.od39n-services-table thead th:nth-child(3),
+.od39n-services-table thead th:nth-child(4),
+.od39n-services-table thead th:nth-child(5),
+.od39n-services-table thead th:nth-child(6),
+.od39n-services-table thead th:nth-child(7),
+.od39n-services-table tbody td:nth-child(2),
+.od39n-services-table tbody td:nth-child(3),
+.od39n-services-table tbody td:nth-child(4),
+.od39n-services-table tbody td:nth-child(5),
+.od39n-services-table tbody td:nth-child(6),
+.od39n-services-table tbody td:nth-child(7){
+    text-align:center!important;
+}

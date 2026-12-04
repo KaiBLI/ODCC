@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% set page = "multiplex" %}
+{% block title %}Multiplex - OpenDAB{% endblock %}
+{% block header %}Multiplex configuration{% endblock %}
+{% block subtitle %}{{ mux.label }} · {{ mux.channel }} · {{ mux.frequency_mhz if mux.frequency_mhz is defined else "190.640" }} MHz{% endblock %}
+
+{% block content %}
+<section class="panel form-panel">
+  <div class="panel-head">
+    <h2>Ensemble</h2>
+    <span class="tag">WorldDAB / ITU Region 1</span>
+  </div>
+
+  <form method="post" action="/multiplex/save" class="form-grid" id="mux-form">
+    <label>Label
+      <input name="label" value="{{ mux.label }}">
+    </label>
+
+    <label>Short label
+      <input name="shortlabel" value="{{ mux.shortlabel }}" maxlength="8">
+    </label>
+
+    <label>Ensemble ID
+      <input name="ensemble_id" value="{{ mux.ensemble_id }}">
+    </label>
+
+    <label>Country / ECC
+      <select name="country_pack" id="country-pack">
+        <option value="Albania|ALB|0xE0|0x9" {% if mux.country == "Albania" or (mux.country is not defined and "Albania" == "Netherlands") %}selected{% endif %}>Albania — ITU ALB — ECC 0xE0 — Country ID 0x9</option>
+        <option value="Algeria|ALG|0xE0|0x2" {% if mux.country == "Algeria" or (mux.country is not defined and "Algeria" == "Netherlands") %}selected{% endif %}>Algeria — ITU ALG — ECC 0xE0 — Country ID 0x2</option>
+        <option value="Andorra|AND|0xE0|0x3" {% if mux.country == "Andorra" or (mux.country is not defined and "Andorra" == "Netherlands") %}selected{% endif %}>Andorra — ITU AND — ECC 0xE0 — Country ID 0x3</option>
+        <option value="Austria|AUT|0xE0|0xA" {% if mux.country == "Austria" or (mux.country is not defined and "Austria" == "Netherlands") %}selected{% endif %}>Austria — ITU AUT — ECC 0xE0 — Country ID 0xA</option>
+        <option value="Azores (Portugal)|AZR|0xE0|0x8" {% if mux.country == "Azores (Portugal)" or (mux.country is not defined and "Azores (Portugal)" == "Netherlands") %}selected{% endif %}>Azores (Portugal) — ITU AZR — ECC 0xE0 — Country ID 0x8</option>
+        <option value="Belgium|BEL|0xE0|0x6" {% if mux.country == "Belgium" or (mux.country is not defined and "Belgium" == "Netherlands") %}selected{% endif %}>Belgium — ITU BEL — ECC 0xE0 — Country ID 0x6</option>
+        <option value="Belarus|BLR|0xE3|0xF" {% if mux.country == "Belarus" or (mux.country is not defined and "Belarus" == "Netherlands") %}selected{% endif %}>Belarus — ITU BLR — ECC 0xE3 — Country ID 0xF</option>
+        <option value="Bosnia i Hercegovina|BIH|0xE4|0xF" {% if mux.country == "Bosnia i Hercegovina" or (mux.country is not defined and "Bosnia i Hercegovina" == "Netherlands") %}selected{% endif %}>Bosnia i Hercegovina — ITU BIH — ECC 0xE4 — Country ID 0xF</option>
+        <option value="Bulgaria|BUL|0xE1|0x8" {% if mux.country == "Bulgaria" or (mux.country is not defined and "Bulgaria" == "Netherlands") %}selected{% endif %}>Bulgaria — ITU BUL — ECC 0xE1 — Country ID 0x8</option>
+        <option value="Canaries (Spain)|CNR|0xE0|0xE" {% if mux.country == "Canaries (Spain)" or (mux.country is not defined and "Canaries (Spain)" == "Netherlands") %}selected{% endif %}>Canaries (Spain) — ITU CNR — ECC 0xE0 — Country ID 0xE</option>
+        <option value="Croatia|HRV|0xE3|0xC" {% if mux.country == "Croatia" or (mux.country is not defined and "Croatia" == "Netherlands") %}selected{% endif %}>Croatia — ITU HRV — ECC 0xE3 — Country ID 0xC</option>
+        <option value="Cyprus|CYP|0xE1|0x2" {% if mux.country == "Cyprus" or (mux.country is not defined and "Cyprus" == "Netherlands") %}selected{% endif %}>Cyprus — ITU CYP — ECC 0xE1 — Country ID 0x2</option>
+        <option value="Czech Republic|CZR|0xE2|0x2" {% if mux.country == "Czech Republic" or (mux.country is not defined and "Czech Republic" == "Netherlands") %}selected{% endif %}>Czech Republic — ITU CZR — ECC 0xE2 — Country ID 0x2</option>
+        <option value="Denmark|DNK|0xE1|0x9" {% if mux.country == "Denmark" or (mux.country is not defined and "Denmark" == "Netherlands") %}selected{% endif %}>Denmark — ITU DNK — ECC 0xE1 — Country ID 0x9</option>
+        <option value="Egypt|EGY|0xE0|0xF" {% if mux.country == "Egypt" or (mux.country is not defined and "Egypt" == "Netherlands") %}selected{% endif %}>Egypt — ITU EGY — ECC 0xE0 — Country ID 0xF</option>
+        <option value="Estonia|EST|0xE4|0x2" {% if mux.country == "Estonia" or (mux.country is not defined and "Estonia" == "Netherlands") %}selected{% endif %}>Estonia — ITU EST — ECC 0xE4 — Country ID 0x2</option>
+        <option value="Faroe (Denmark)|DNK|0xE1|0x9" {% if mux.country == "Faroe (Denmark)" or (mux.country is not defined and "Faroe (Denmark)" == "Netherlands") %}selected{% endif %}>Faroe (Denmark) — ITU DNK — ECC 0xE1 — Country ID 0x9</option>
+        <option value="Finland|FNL|0xE1|0x6" {% if mux.country == "Finland" or (mux.country is not defined and "Finland" == "Netherlands") %}selected{% endif %}>Finland — ITU FNL — ECC 0xE1 — Country ID 0x6</option>
+        <option value="France|F|0xE1|0xF" {% if mux.country == "France" or (mux.country is not defined and "France" == "Netherlands") %}selected{% endif %}>France — ITU F — ECC 0xE1 — Country ID 0xF</option>
+        <option value="Germany|D|0xE0|0xD" {% if mux.country == "Germany" or (mux.country is not defined and "Germany" == "Netherlands") %}selected{% endif %}>Germany — ITU D — ECC 0xE0 — Country ID 0xD</option>
+        <option value="Germany|D|0xE0|0x1" {% if mux.country == "Germany" or (mux.country is not defined and "Germany" == "Netherlands") %}selected{% endif %}>Germany — ITU D — ECC 0xE0 — Country ID 0x1</option>
+        <option value="Gibraltar (UK)|GIB|0xE1|0xA" {% if mux.country == "Gibraltar (UK)" or (mux.country is not defined and "Gibraltar (UK)" == "Netherlands") %}selected{% endif %}>Gibraltar (UK) — ITU GIB — ECC 0xE1 — Country ID 0xA</option>
+        <option value="Greece|GRC|0xE1|0x1" {% if mux.country == "Greece" or (mux.country is not defined and "Greece" == "Netherlands") %}selected{% endif %}>Greece — ITU GRC — ECC 0xE1 — Country ID 0x1</option>
+        <option value="Hungary|HNG|0xE0|0xB" {% if mux.country == "Hungary" or (mux.country is not defined and "Hungary" == "Netherlands") %}selected{% endif %}>Hungary — ITU HNG — ECC 0xE0 — Country ID 0xB</option>
+        <option value="Iceland|ISL|0xE2|0xA" {% if mux.country == "Iceland" or (mux.country is not defined and "Iceland" == "Netherlands") %}selected{% endif %}>Iceland — ITU ISL — ECC 0xE2 — Country ID 0xA</option>
+        <option value="Iraq|IRQ|0xE1|0xB" {% if mux.country == "Iraq" or (mux.country is not defined and "Iraq" == "Netherlands") %}selected{% endif %}>Iraq — ITU IRQ — ECC 0xE1 — Country ID 0xB</option>
+        <option value="Ireland|IRL|0xE3|0x2" {% if mux.country == "Ireland" or (mux.country is not defined and "Ireland" == "Netherlands") %}selected{% endif %}>Ireland — ITU IRL — ECC 0xE3 — Country ID 0x2</option>
+        <option value="Israel|ISR|0xE0|0x4" {% if mux.country == "Israel" or (mux.country is not defined and "Israel" == "Netherlands") %}selected{% endif %}>Israel — ITU ISR — ECC 0xE0 — Country ID 0x4</option>
+        <option value="Italy|I|0xE0|0x5" {% if mux.country == "Italy" or (mux.country is not defined and "Italy" == "Netherlands") %}selected{% endif %}>Italy — ITU I — ECC 0xE0 — Country ID 0x5</option>
+        <option value="Jordan|JOR|0xE1|0x5" {% if mux.country == "Jordan" or (mux.country is not defined and "Jordan" == "Netherlands") %}selected{% endif %}>Jordan — ITU JOR — ECC 0xE1 — Country ID 0x5</option>
+        <option value="Latvia|LVA|0xE3|0x9" {% if mux.country == "Latvia" or (mux.country is not defined and "Latvia" == "Netherlands") %}selected{% endif %}>Latvia — ITU LVA — ECC 0xE3 — Country ID 0x9</option>
+        <option value="Lebanon|LBN|0xE3|0xA" {% if mux.country == "Lebanon" or (mux.country is not defined and "Lebanon" == "Netherlands") %}selected{% endif %}>Lebanon — ITU LBN — ECC 0xE3 — Country ID 0xA</option>
+        <option value="Libya|LBY|0xE1|0xD" {% if mux.country == "Libya" or (mux.country is not defined and "Libya" == "Netherlands") %}selected{% endif %}>Libya — ITU LBY — ECC 0xE1 — Country ID 0xD</option>
+        <option value="Liechtenstein|LIE|0xE2|0x9" {% if mux.country == "Liechtenstein" or (mux.country is not defined and "Liechtenstein" == "Netherlands") %}selected{% endif %}>Liechtenstein — ITU LIE — ECC 0xE2 — Country ID 0x9</option>
+        <option value="Lithuania|LTU|0xE2|0xC" {% if mux.country == "Lithuania" or (mux.country is not defined and "Lithuania" == "Netherlands") %}selected{% endif %}>Lithuania — ITU LTU — ECC 0xE2 — Country ID 0xC</option>
+        <option value="Luxembourg|LUX|0xE1|0x7" {% if mux.country == "Luxembourg" or (mux.country is not defined and "Luxembourg" == "Netherlands") %}selected{% endif %}>Luxembourg — ITU LUX — ECC 0xE1 — Country ID 0x7</option>
+        <option value="Macedonia|MKD|0xE4|0x3" {% if mux.country == "Macedonia" or (mux.country is not defined and "Macedonia" == "Netherlands") %}selected{% endif %}>Macedonia — ITU MKD — ECC 0xE4 — Country ID 0x3</option>
+        <option value="Madeira|MDR|0xE2|0x8" {% if mux.country == "Madeira" or (mux.country is not defined and "Madeira" == "Netherlands") %}selected{% endif %}>Madeira — ITU MDR — ECC 0xE2 — Country ID 0x8</option>
+        <option value="Malta|MLT|0xE0|0xC" {% if mux.country == "Malta" or (mux.country is not defined and "Malta" == "Netherlands") %}selected{% endif %}>Malta — ITU MLT — ECC 0xE0 — Country ID 0xC</option>
+        <option value="Morocco|MRC|0xE2|0x1" {% if mux.country == "Morocco" or (mux.country is not defined and "Morocco" == "Netherlands") %}selected{% endif %}>Morocco — ITU MRC — ECC 0xE2 — Country ID 0x1</option>
+        <option value="Moldova|MDA|0xE4|0x1" {% if mux.country == "Moldova" or (mux.country is not defined and "Moldova" == "Netherlands") %}selected{% endif %}>Moldova — ITU MDA — ECC 0xE4 — Country ID 0x1</option>
+        <option value="Monaco|MCO|0xE2|0xB" {% if mux.country == "Monaco" or (mux.country is not defined and "Monaco" == "Netherlands") %}selected{% endif %}>Monaco — ITU MCO — ECC 0xE2 — Country ID 0xB</option>
+        <option value="Montenegro|MEN|0xE3|0x1" {% if mux.country == "Montenegro" or (mux.country is not defined and "Montenegro" == "Netherlands") %}selected{% endif %}>Montenegro — ITU MEN — ECC 0xE3 — Country ID 0x1</option>
+        <option value="Netherlands|HOL|0xE3|0x8" {% if mux.country == "Netherlands" or (mux.country is not defined and "Netherlands" == "Netherlands") %}selected{% endif %}>Netherlands — ITU HOL — ECC 0xE3 — Country ID 0x8</option>
+        <option value="Norway|NOR|0xE2|0xF" {% if mux.country == "Norway" or (mux.country is not defined and "Norway" == "Netherlands") %}selected{% endif %}>Norway — ITU NOR — ECC 0xE2 — Country ID 0xF</option>
+        <option value="Poland|POL|0xE2|0x3" {% if mux.country == "Poland" or (mux.country is not defined and "Poland" == "Netherlands") %}selected{% endif %}>Poland — ITU POL — ECC 0xE2 — Country ID 0x3</option>
+        <option value="Portugal|POR|0xE4|0x8" {% if mux.country == "Portugal" or (mux.country is not defined and "Portugal" == "Netherlands") %}selected{% endif %}>Portugal — ITU POR — ECC 0xE4 — Country ID 0x8</option>
+        <option value="Romania|ROU|0xE1|0xE" {% if mux.country == "Romania" or (mux.country is not defined and "Romania" == "Netherlands") %}selected{% endif %}>Romania — ITU ROU — ECC 0xE1 — Country ID 0xE</option>
+        <option value="Russian Federation|RUS|0xE0|0x7" {% if mux.country == "Russian Federation" or (mux.country is not defined and "Russian Federation" == "Netherlands") %}selected{% endif %}>Russian Federation — ITU RUS — ECC 0xE0 — Country ID 0x7</option>
+        <option value="San Marino|SM|0xE1|0x3" {% if mux.country == "San Marino" or (mux.country is not defined and "San Marino" == "Netherlands") %}selected{% endif %}>San Marino — ITU SM — ECC 0xE1 — Country ID 0x3</option>
+        <option value="Serbia|SRB|0xE2|0xD" {% if mux.country == "Serbia" or (mux.country is not defined and "Serbia" == "Netherlands") %}selected{% endif %}>Serbia — ITU SRB — ECC 0xE2 — Country ID 0xD</option>
+        <option value="Slovenia|SVN|0xE4|0x9" {% if mux.country == "Slovenia" or (mux.country is not defined and "Slovenia" == "Netherlands") %}selected{% endif %}>Slovenia — ITU SVN — ECC 0xE4 — Country ID 0x9</option>
+        <option value="Slovak Republic|SLR|0xE2|0x5" {% if mux.country == "Slovak Republic" or (mux.country is not defined and "Slovak Republic" == "Netherlands") %}selected{% endif %}>Slovak Republic — ITU SLR — ECC 0xE2 — Country ID 0x5</option>
+        <option value="Spain|E|0xE2|0xE" {% if mux.country == "Spain" or (mux.country is not defined and "Spain" == "Netherlands") %}selected{% endif %}>Spain — ITU E — ECC 0xE2 — Country ID 0xE</option>
+        <option value="Sweden|S|0xE3|0xE" {% if mux.country == "Sweden" or (mux.country is not defined and "Sweden" == "Netherlands") %}selected{% endif %}>Sweden — ITU S — ECC 0xE3 — Country ID 0xE</option>
+        <option value="Switzerland|SUI|0xE1|0x4" {% if mux.country == "Switzerland" or (mux.country is not defined and "Switzerland" == "Netherlands") %}selected{% endif %}>Switzerland — ITU SUI — ECC 0xE1 — Country ID 0x4</option>
+        <option value="Syria|SYR|0xE2|0x6" {% if mux.country == "Syria" or (mux.country is not defined and "Syria" == "Netherlands") %}selected{% endif %}>Syria — ITU SYR — ECC 0xE2 — Country ID 0x6</option>
+        <option value="Tunisia|TUN|0xE2|0x7" {% if mux.country == "Tunisia" or (mux.country is not defined and "Tunisia" == "Netherlands") %}selected{% endif %}>Tunisia — ITU TUN — ECC 0xE2 — Country ID 0x7</option>
+        <option value="Turkey|TUR|0xE3|0x3" {% if mux.country == "Turkey" or (mux.country is not defined and "Turkey" == "Netherlands") %}selected{% endif %}>Turkey — ITU TUR — ECC 0xE3 — Country ID 0x3</option>
+        <option value="Ukraine|UKR|0xE4|0x6" {% if mux.country == "Ukraine" or (mux.country is not defined and "Ukraine" == "Netherlands") %}selected{% endif %}>Ukraine — ITU UKR — ECC 0xE4 — Country ID 0x6</option>
+        <option value="United Kingdom|G|0xE1|0xC" {% if mux.country == "United Kingdom" or (mux.country is not defined and "United Kingdom" == "Netherlands") %}selected{% endif %}>United Kingdom — ITU G — ECC 0xE1 — Country ID 0xC</option>
+        <option value="Vatican|CVA|0xE2|0x4" {% if mux.country == "Vatican" or (mux.country is not defined and "Vatican" == "Netherlands") %}selected{% endif %}>Vatican — ITU CVA — ECC 0xE2 — Country ID 0x4</option>
+      </select>
+    </label>
+
+    <label>ECC
+      <input name="ecc" id="ecc-field" value="{{ mux.ecc }}" readonly>
+    </label>
+
+    <label>Country ID
+      <input name="country_id" id="country-id-field" value="{{ mux.country_id if mux.country_id is defined else '0x8' }}" readonly>
+    </label>
+
+    <label>ITU code
+      <input name="itu_code" id="itu-code-field" value="{{ mux.itu_code if mux.itu_code is defined else 'HOL' }}" readonly>
+    </label>
+
+    <label>DAB Channel / Frequency
+      <select name="channel_pack" id="channel-pack">
+        <option value="5A|174.928" {% if mux.channel == "5A" %}selected{% endif %}>5A — 174.928 MHz</option>
+        <option value="5B|176.640" {% if mux.channel == "5B" %}selected{% endif %}>5B — 176.640 MHz</option>
+        <option value="5C|178.352" {% if mux.channel == "5C" %}selected{% endif %}>5C — 178.352 MHz</option>
+        <option value="5D|180.064" {% if mux.channel == "5D" %}selected{% endif %}>5D — 180.064 MHz</option>
+        <option value="6A|181.936" {% if mux.channel == "6A" %}selected{% endif %}>6A — 181.936 MHz</option>
+        <option value="6B|183.648" {% if mux.channel == "6B" %}selected{% endif %}>6B — 183.648 MHz</option>
+        <option value="6C|185.360" {% if mux.channel == "6C" %}selected{% endif %}>6C — 185.360 MHz</option>
+        <option value="6D|187.072" {% if mux.channel == "6D" %}selected{% endif %}>6D — 187.072 MHz</option>
+        <option value="7A|188.928" {% if mux.channel == "7A" %}selected{% endif %}>7A — 188.928 MHz</option>
+        <option value="7B|190.640" {% if mux.channel == "7B" %}selected{% endif %}>7B — 190.640 MHz</option>
+        <option value="7C|192.352" {% if mux.channel == "7C" %}selected{% endif %}>7C — 192.352 MHz</option>
+        <option value="7D|194.064" {% if mux.channel == "7D" %}selected{% endif %}>7D — 194.064 MHz</option>
+        <option value="8A|195.936" {% if mux.channel == "8A" %}selected{% endif %}>8A — 195.936 MHz</option>
+        <option value="8B|197.648" {% if mux.channel == "8B" %}selected{% endif %}>8B — 197.648 MHz</option>
+        <option value="8C|199.360" {% if mux.channel == "8C" %}selected{% endif %}>8C — 199.360 MHz</option>
+        <option value="8D|201.072" {% if mux.channel == "8D" %}selected{% endif %}>8D — 201.072 MHz</option>
+        <option value="9A|202.928" {% if mux.channel == "9A" %}selected{% endif %}>9A — 202.928 MHz</option>
+        <option value="9B|204.640" {% if mux.channel == "9B" %}selected{% endif %}>9B — 204.640 MHz</option>
+        <option value="9C|206.352" {% if mux.channel == "9C" %}selected{% endif %}>9C — 206.352 MHz</option>
+        <option value="9D|208.064" {% if mux.channel == "9D" %}selected{% endif %}>9D — 208.064 MHz</option>
+        <option value="10A|209.936" {% if mux.channel == "10A" %}selected{% endif %}>10A — 209.936 MHz</option>
+        <option value="10B|211.648" {% if mux.channel == "10B" %}selected{% endif %}>10B — 211.648 MHz</option>
+        <option value="10C|213.360" {% if mux.channel == "10C" %}selected{% endif %}>10C — 213.360 MHz</option>
+        <option value="10D|215.072" {% if mux.channel == "10D" %}selected{% endif %}>10D — 215.072 MHz</option>
+        <option value="11A|216.928" {% if mux.channel == "11A" %}selected{% endif %}>11A — 216.928 MHz</option>
+        <option value="11B|218.640" {% if mux.channel == "11B" %}selected{% endif %}>11B — 218.640 MHz</option>
+        <option value="11C|220.352" {% if mux.channel == "11C" %}selected{% endif %}>11C — 220.352 MHz</option>
+        <option value="11D|222.064" {% if mux.channel == "11D" %}selected{% endif %}>11D — 222.064 MHz</option>
+        <option value="12A|223.936" {% if mux.channel == "12A" %}selected{% endif %}>12A — 223.936 MHz</option>
+        <option value="12B|225.648" {% if mux.channel == "12B" %}selected{% endif %}>12B — 225.648 MHz</option>
+        <option value="12C|227.360" {% if mux.channel == "12C" %}selected{% endif %}>12C — 227.360 MHz</option>
+        <option value="12D|229.072" {% if mux.channel == "12D" %}selected{% endif %}>12D — 229.072 MHz</option>
+        <option value="13A|230.784" {% if mux.channel == "13A" %}selected{% endif %}>13A — 230.784 MHz</option>
+        <option value="13B|232.496" {% if mux.channel == "13B" %}selected{% endif %}>13B — 232.496 MHz</option>
+        <option value="13C|234.208" {% if mux.channel == "13C" %}selected{% endif %}>13C — 234.208 MHz</option>
+        <option value="13D|235.776" {% if mux.channel == "13D" %}selected{% endif %}>13D — 235.776 MHz</option>
+        <option value="13E|237.488" {% if mux.channel == "13E" %}selected{% endif %}>13E — 237.488 MHz</option>
+        <option value="13F|239.200" {% if mux.channel == "13F" %}selected{% endif %}>13F — 239.200 MHz</option>
+      </select>
+    </label>
+
+    <label>Channel
+      <input name="channel" id="channel-field" value="{{ mux.channel }}" readonly>
+    </label>
+
+    <label>Frequency
+      <input name="frequency_mhz" id="frequency-field" value="{{ mux.frequency_mhz if mux.frequency_mhz is defined else '190.640' }}" readonly>
+    </label>
+
+    <label>Transmission Mode
+      <select name="transmission_mode">
+        <option value="1" {% if mux.transmission_mode is not defined or mux.transmission_mode == 1 %}selected{% endif %}>Mode I — Band III Europe</option>
+        <option value="2" {% if mux.transmission_mode == 2 %}selected{% endif %}>Mode II</option>
+        <option value="3" {% if mux.transmission_mode == 3 %}selected{% endif %}>Mode III</option>
+        <option value="4" {% if mux.transmission_mode == 4 %}selected{% endif %}>Mode IV</option>
+      </select>
+    </label>
+
+    <label>International Table
+      <input name="international_table" value="{{ mux.international_table }}">
+    </label>
+
+    <label>Local Time Offset
+      <select name="local_time_offset">
+        <option value="auto" {% if mux.local_time_offset == "auto" %}selected{% endif %}>auto</option>
+        <option value="0" {% if mux.local_time_offset == "0" %}selected{% endif %}>0</option>
+        <option value="1" {% if mux.local_time_offset == "1" %}selected{% endif %}>+1</option>
+      </select>
+    </label>
+
+    <div class="country-help">
+      <b>Default Netherlands</b><br>
+      Netherlands gebruikt in de ITU Region 1 tabel: <b>ECC 0xE3</b>, <b>Country ID 0x8</b>, <b>ITU HOL</b>.<br>
+      DAB kanaal <b>7B</b> = <b>190.640 MHz</b>.
+    </div>
+
+    <div class="form-actions">
+      <button class="button orange">Save configuration</button>
+    </div>
+  </form>
+</section>
+
+<script src="/static/js/multiplex-dabdb.js"></script>
+{% endblock %}

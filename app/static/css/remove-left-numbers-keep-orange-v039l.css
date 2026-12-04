@@ -1,0 +1,82 @@
+
+/* ============================================================
+   ODCC v0.39l
+   Remove ONLY the first left number column (# / 01 / 02 / ...).
+   Keep the orange service number badges.
+   ============================================================ */
+
+/* Hide first header cell (#) */
+.od39f-fixed-services-table thead th:nth-child(1){
+    display:none!important;
+}
+
+/* Hide first data column with 01 / 02 / 03 ... */
+.od39f-fixed-services-table tbody td:nth-child(1){
+    display:none!important;
+}
+
+/* Reclaim the space so Service shifts left */
+.od39f-fixed-services-table th:nth-child(2),
+.od39f-fixed-services-table td:nth-child(2){
+    padding-left:8px!important;
+}
+
+/* IMPORTANT: keep orange service-number badges visible */
+.od39f-fixed-services-table .od39k-service-number-badge,
+.od39f-fixed-services-table tbody td:nth-child(2) .od39k-service-number-badge{
+    display:inline-flex!important;
+}
+
+/* Undo any previous v0.39k rule that may hide the orange badge */
+body.od39k-dashboard .od39f-fixed-services-table .od39k-service-number-badge{
+    display:inline-flex!important;
+}
+
+/* Keep service row/table geometry stable */
+.od39f-fixed-services-table{
+    width:100%!important;
+}
+
+.od39f-fixed-services-table tbody tr{
+    min-width:0!important;
+}
+
+/* If the old stacked layout is active, disable its grid transformation */
+body.od39k-dashboard .od39f-fixed-services-table tbody{
+    display:table-row-group!important;
+}
+
+body.od39k-dashboard .od39f-fixed-services-table tbody tr{
+    display:table-row!important;
+    width:auto!important;
+    height:104px!important;
+    min-height:104px!important;
+    max-height:104px!important;
+    padding:0!important;
+    background:inherit!important;
+    border-radius:0!important;
+}
+
+body.od39k-dashboard .od39f-fixed-services-table tbody td{
+    display:table-cell!important;
+    height:104px!important;
+    min-height:104px!important;
+    max-height:104px!important;
+    vertical-align:middle!important;
+}
+
+/* First column remains hidden, even after disabling stacked layout */
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(1){
+    display:none!important;
+}
+
+/* Restore normal header */
+body.od39k-dashboard .od39f-fixed-services-table thead{
+    display:table-header-group!important;
+}
+
+/* Remove v0.39k generated labels */
+body.od39k-dashboard .od39f-fixed-services-table tbody td::before{
+    content:none!important;
+    display:none!important;
+}

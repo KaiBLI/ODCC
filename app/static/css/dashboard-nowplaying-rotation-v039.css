@@ -1,0 +1,17 @@
+
+.od39-nowplaying-card{min-height:185px!important}
+.od39-nowplaying-card .od39-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.od39-nowplaying-card .od39-head h3{margin:0;font-size:13px}
+.od39-count{font-size:9px;color:#ff8a14;background:#2a1a0d;border:1px solid #6d3d0e;border-radius:4px;padding:3px 6px}
+.od39-body{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:center}
+.od39-art{width:72px;height:72px;border-radius:6px;overflow:hidden;background:#171717;border:1px solid #282f35;display:flex;align-items:center;justify-content:center}
+.od39-art img{width:100%;height:100%;object-fit:contain}
+.od39-note{font-size:30px;color:#9fa8af}
+.od39-info{min-width:0}
+.od39-service{font-size:12px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od39-title{margin-top:4px;font-size:11px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od39-artist{margin-top:2px;font-size:10px;color:#91a8ba;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od39-sub{margin-top:7px;font-size:8px;color:#607789}
+.od39-foot{display:flex;gap:6px;align-items:center;margin-top:12px;font-size:8px;color:#8fa4b3}
+.od39-dot{width:7px;height:7px;border-radius:50%;display:inline-block}.od39-dot.ok{background:#4ee36b}.od39-dot.bad{background:#ff5252}
+.od39-meta{margin-left:auto;font-weight:800}.od39-meta.ok{color:#4ee36b}.od39-meta.bad{color:#ff5252}

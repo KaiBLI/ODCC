@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% set page = "encoders" %}
+{% block title %}Encoder Config - OpenDAB{% endblock %}
+{% block header %}Encoder Configuration{% endblock %}
+{% block subtitle %}{{ service.name }} · Audio source, bitrate, channels and output{% endblock %}
+
+{% block content %}
+<section class="panel form-panel">
+  <div class="panel-head">
+    <h2>{{ service.name }} Encoder</h2>
+    <span class="tag">{{ service.shortlabel }}</span>
+  </div>
+
+  <form method="post" action="/encoders/save/{{ index }}" class="form-grid">
+
+    <label>Source URL
+      <input name="source_url" value="{{ enc.source_url }}">
+    </label>
+
+    <label>Input type
+      <select name="input_type">
+        {% for v in ["file","tcp","udp","alsa","jack"] %}
+        <option value="{{ v }}" {% if enc.input_type == v %}selected{% endif %}>{{ v|upper }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label>Codec
+      <select name="codec">
+        <option value="aacplus" {% if enc.codec == "aacplus" %}selected{% endif %}>AAC+ / HE-AAC</option>
+        <option value="aaclc" {% if enc.codec == "aaclc" %}selected{% endif %}>AAC-LC</option>
+        <option value="mp2" {% if enc.codec == "mp2" %}selected{% endif %}>MP2</option>
+      </select>
+    </label>
+
+    <label>Bitrate
+      <select name="bitrate">
+        {% for b in [48,56,64,72,80,88,96,112,128,144,160,192] %}
+        <option value="{{ b }}" {% if enc.bitrate == b %}selected{% endif %}>{{ b }} kbps</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label>Channels
+      <select name="channels">
+        <option value="1" {% if enc.channels == 1 %}selected{% endif %}>Mono</option>
+        <option value="2" {% if enc.channels == 2 %}selected{% endif %}>Stereo</option>
+      </select>
+    </label>
+
+    <label>Stereo mode
+      <select name="stereo_mode">
+        <option value="stereo" {% if enc.stereo_mode == "stereo" %}selected{% endif %}>Stereo</option>
+        <option value="joint" {% if enc.stereo_mode == "joint" %}selected{% endif %}>Joint Stereo</option>
+        <option value="mono" {% if enc.stereo_mode == "mono" %}selected{% endif %}>Mono</option>
+      </select>
+    </label>
+
+    <label>Sample rate
+      <select name="sample_rate">
+        <option value="48000" {% if enc.sample_rate == 48000 %}selected{% endif %}>48000 Hz</option>
+        <option value="32000" {% if enc.sample_rate == 32000 %}selected{% endif %}>32000 Hz</option>
+      </select>
+    </label>
+
+    <label>Output URL
+      <input name="output_url" value="{{ enc.output_url }}">
+    </label>
+
+    <label>Auto start
+      <select name="autostart">
+        <option value="true" {% if enc.autostart == true %}selected{% endif %}>Enabled</option>
+        <option value="false" {% if enc.autostart == false %}selected{% endif %}>Disabled</option>
+      </select>
+    </label>
+
+    <label>Restart on fault
+      <select name="restart_on_fault">
+        <option value="true" {% if enc.restart_on_fault == true %}selected{% endif %}>Enabled</option>
+        <option value="false" {% if enc.restart_on_fault == false %}selected{% endif %}>Disabled</option>
+      </select>
+    </label>
+
+    <div class="form-actions">
+      <button class="button orange">Save Encoder</button>
+      <a class="button" href="/encoders">Cancel</a>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Command Preview</h2><span class="tag">planned supervisor command</span></div>
+  <pre class="config-preview">{{ command }}</pre>
+</section>
+{% endblock %}

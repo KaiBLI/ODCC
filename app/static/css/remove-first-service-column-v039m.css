@@ -1,0 +1,110 @@
+
+/* ============================================================
+   ODCC v0.39m - after JS physically removes first column
+   Reflow remaining 9 columns cleanly.
+   ============================================================ */
+
+.od39m-first-column-removed{
+    width:100%!important;
+    table-layout:fixed!important;
+}
+
+/* Remaining columns:
+   1 Service
+   2 Service ID
+   3 Bitrate
+   4 EEP
+   5 PTY
+   6 Language
+   7 CU
+   8 Encoder
+   9 Actions
+*/
+.od39m-first-column-removed th:nth-child(1),
+.od39m-first-column-removed td:nth-child(1){
+    width:220px!important;
+}
+
+.od39m-first-column-removed th:nth-child(2),
+.od39m-first-column-removed td:nth-child(2){
+    width:125px!important;
+}
+
+.od39m-first-column-removed th:nth-child(3),
+.od39m-first-column-removed td:nth-child(3){
+    width:95px!important;
+}
+
+.od39m-first-column-removed th:nth-child(4),
+.od39m-first-column-removed td:nth-child(4){
+    width:65px!important;
+}
+
+.od39m-first-column-removed th:nth-child(5),
+.od39m-first-column-removed td:nth-child(5){
+    width:70px!important;
+}
+
+.od39m-first-column-removed th:nth-child(6),
+.od39m-first-column-removed td:nth-child(6){
+    width:110px!important;
+}
+
+.od39m-first-column-removed th:nth-child(7),
+.od39m-first-column-removed td:nth-child(7){
+    width:65px!important;
+}
+
+.od39m-first-column-removed th:nth-child(8),
+.od39m-first-column-removed td:nth-child(8){
+    width:285px!important;
+}
+
+.od39m-first-column-removed th:nth-child(9),
+.od39m-first-column-removed td:nth-child(9){
+    width:95px!important;
+}
+
+/* Keep orange service number visible */
+.od39m-first-column-removed td:nth-child(1) .od39k-service-number-badge{
+    display:inline-flex!important;
+}
+
+/* Undo old hide rule from v0.39k if still active */
+body.od39k-dashboard .od39m-first-column-removed td:nth-child(1) .od39k-service-number-badge{
+    display:inline-flex!important;
+}
+
+/* Stable row geometry */
+.od39m-first-column-removed tbody tr{
+    height:104px!important;
+    min-height:104px!important;
+    max-height:104px!important;
+}
+
+.od39m-first-column-removed tbody td{
+    height:104px!important;
+    min-height:104px!important;
+    max-height:104px!important;
+    vertical-align:middle!important;
+}
+
+/* Encoder is now column 8 */
+.od39m-first-column-removed td:nth-child(8){
+    overflow:hidden!important;
+}
+
+.od39m-first-column-removed td:nth-child(8) > *{
+    width:267px!important;
+    min-width:267px!important;
+    max-width:267px!important;
+    box-sizing:border-box!important;
+}
+
+/* Keep dB readout on one line */
+.od39m-first-column-removed td:nth-child(8) [class*="db"],
+.od39m-first-column-removed td:nth-child(8) [class*="level"]{
+    white-space:nowrap!important;
+    word-break:normal!important;
+    overflow-wrap:normal!important;
+}

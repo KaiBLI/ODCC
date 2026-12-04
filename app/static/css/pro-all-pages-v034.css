@@ -1,0 +1,522 @@
+
+/* ==========================================================================
+   ODCC v0.34 - Professional All Pages Theme
+   Extends the v0.33 dashboard look across all ODCC sub pages.
+   Backend functionality is intentionally untouched.
+   ========================================================================== */
+
+:root{
+  --p-bg:#080d12;
+  --p-bg2:#0b1116;
+  --p-panel:#11181e;
+  --p-panel2:#0c1318;
+  --p-panel3:#151d23;
+  --p-line:#2a353d;
+  --p-line2:#1f2a31;
+  --p-text:#f4f7f9;
+  --p-muted:#94a6b3;
+  --p-orange:#ff7a00;
+  --p-orange2:#ff941f;
+  --p-green:#4fdb68;
+  --p-red:#ff5555;
+  --p-yellow:#e3a525;
+  --p-blue:#53a9ff;
+}
+
+/* ---------- Global page shell ---------- */
+
+html,body{
+  background:
+    radial-gradient(circle at 70% -20%,#151b20 0,#0a1015 36%,#070b0f 72%) !important;
+  color:var(--p-text) !important;
+}
+
+.main{
+  background:transparent !important;
+}
+
+.main > section:not(.od33-status-grid):not(.od33-overview-grid):not(.od33-middle-grid),
+.main > .panel,
+.main > form,
+.main > .content,
+.main > .page-content{
+  max-width:1500px;
+  margin-left:auto;
+  margin-right:auto;
+}
+
+/* ---------- Headings ---------- */
+
+.main h1,
+.main h2,
+.main h3{
+  color:#fff !important;
+  letter-spacing:-.01em;
+}
+
+.main h1{font-size:23px !important}
+.main h2{font-size:16px !important}
+.main h3{font-size:13px !important}
+
+.main p,
+.main small,
+.main .muted,
+.main .subtitle{
+  color:var(--p-muted) !important;
+}
+
+/* ---------- Generic panels / cards ---------- */
+
+.panel,
+.card,
+.form-card,
+.editor-card,
+.service-card,
+.encoder-card,
+.audioenc-card,
+.config-card,
+.validator-card,
+.pad-card,
+.multiplex-card,
+.settings-card{
+  background:linear-gradient(180deg,var(--p-panel3),var(--p-panel)) !important;
+  border:1px solid var(--p-line) !important;
+  border-radius:7px !important;
+  box-shadow:0 12px 28px rgba(0,0,0,.14) !important;
+  color:var(--p-text) !important;
+}
+
+.panel{
+  padding:16px !important;
+}
+
+.panel-head,
+.card-head,
+.section-head{
+  border-bottom:1px solid var(--p-line2);
+  padding-bottom:10px;
+  margin-bottom:13px;
+}
+
+.panel-head h2,
+.card-head h2,
+.section-head h2{
+  margin:0 !important;
+}
+
+/* ---------- Buttons ---------- */
+
+.button,
+.btn,
+button,
+input[type="submit"],
+input[type="button"]{
+  border-radius:5px !important;
+  min-height:36px;
+  padding:8px 14px !important;
+  font-weight:800 !important;
+  font-size:12px !important;
+  box-shadow:none !important;
+  transition:.15s ease;
+}
+
+.button:hover,
+.btn:hover,
+button:hover,
+input[type="submit"]:hover,
+input[type="button"]:hover{
+  transform:translateY(-1px);
+  filter:brightness(1.08);
+}
+
+.button.orange,
+.btn.orange,
+button.orange,
+.button.primary,
+.btn.primary,
+body a[href="/services/new"],
+body a[href^="/services/edit/"],
+body a[href^="/encoders/edit/"]{
+  background:var(--p-orange) !important;
+  border:1px solid #ff9a3b !important;
+  color:white !important;
+}
+
+.button.green,
+.btn.green,
+button.green{
+  background:#167a32 !important;
+  border:1px solid #229641 !important;
+  color:#fff !important;
+}
+
+.button.red,
+.btn.red,
+button.red,
+.danger,
+.delete{
+  background:#942b2b !important;
+  border:1px solid #b43a3a !important;
+  color:#fff !important;
+}
+
+.button.yellow,
+.btn.yellow,
+button.yellow{
+  background:#996d0e !important;
+  border:1px solid #b68418 !important;
+  color:#fff !important;
+}
+
+.button:not(.orange):not(.green):not(.red):not(.yellow),
+.btn:not(.orange):not(.green):not(.red):not(.yellow){
+  border:1px solid var(--p-orange) !important;
+  background:#161b20 !important;
+  color:#fff !important;
+}
+
+/* ---------- Forms ---------- */
+
+label{
+  color:#a9bdcb !important;
+  font-size:11px !important;
+  font-weight:700 !important;
+  margin-bottom:5px !important;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="url"],
+input[type="password"],
+input[type="file"],
+select,
+textarea{
+  background:#080d12 !important;
+  color:#f7f8f9 !important;
+  border:1px solid #34414b !important;
+  border-radius:6px !important;
+  min-height:40px !important;
+  padding:8px 10px !important;
+  outline:none !important;
+}
+
+input:focus,
+select:focus,
+textarea:focus{
+  border-color:var(--p-orange) !important;
+  box-shadow:0 0 0 2px rgba(255,122,0,.12) !important;
+}
+
+select option{
+  background:#0b1116;
+  color:#fff;
+}
+
+.form-grid,
+.editor-grid,
+.settings-grid{
+  gap:14px !important;
+}
+
+/* ---------- Tables ---------- */
+
+table{
+  width:100%;
+  border-collapse:separate !important;
+  border-spacing:0 !important;
+  background:var(--p-panel2) !important;
+  border:1px solid var(--p-line) !important;
+  border-radius:6px !important;
+  overflow:hidden;
+}
+
+thead th{
+  background:#10171c !important;
+  color:#8fa3b2 !important;
+  font-size:10px !important;
+  text-transform:none !important;
+  border-bottom:1px solid var(--p-line) !important;
+}
+
+th,td{
+  padding:9px 10px !important;
+  border-bottom:1px solid #1d2931 !important;
+  color:#dce5eb !important;
+  font-size:11px !important;
+}
+
+tbody tr{
+  background:#10171d !important;
+}
+tbody tr:nth-child(even){
+  background:#0e151a !important;
+}
+tbody tr:hover{
+  background:#151f26 !important;
+}
+
+/* ---------- Tags / badges ---------- */
+
+.tag,
+.badge,
+.pill,
+.status-badge{
+  border-radius:5px !important;
+  font-size:10px !important;
+  font-weight:800 !important;
+  padding:4px 8px !important;
+}
+
+.tag{
+  background:#49301a !important;
+  color:var(--p-orange2) !important;
+}
+
+.ok,
+.ready,
+.running,
+.online,
+.validator-ok{
+  color:var(--p-green) !important;
+}
+
+.warn,
+.warning{
+  color:var(--p-yellow) !important;
+}
+
+.error,
+.offline,
+.failed{
+  color:var(--p-red) !important;
+}
+
+/* ---------- Service page ---------- */
+
+body:has(.service-list) .panel,
+body:has(.service-card) .panel{
+  background:linear-gradient(180deg,#151c22,#10171c) !important;
+}
+
+.service-list{
+  display:grid !important;
+  gap:10px !important;
+}
+
+.service-card,
+.service-row:not(.od33-service-row){
+  background:#0e171d !important;
+  border:1px solid #26333c !important;
+  border-radius:7px !important;
+  box-shadow:none !important;
+}
+
+.service-card:hover,
+.service-row:not(.od33-service-row):hover{
+  border-color:#3b4852 !important;
+}
+
+.service-logo,
+.encoder-logo,
+.station-logo{
+  background:linear-gradient(180deg,#ff8115,#ff6500) !important;
+  color:#fff !important;
+  box-shadow:0 7px 16px rgba(0,0,0,.2) !important;
+}
+
+/* ---------- Audio Encoders ---------- */
+
+.encoders-grid,
+.encoder-grid,
+.audioenc-grid{
+  gap:14px !important;
+}
+
+.encoder-card,
+.audioenc-card{
+  background:#0f171d !important;
+  border:1px solid #293740 !important;
+}
+
+.encoder-card .info-box,
+.audioenc-card .info-box,
+.encoder-field,
+.encoder-stat{
+  background:#0a1116 !important;
+  border:1px solid #202c34 !important;
+  border-radius:6px !important;
+}
+
+.encoder-state{
+  font-weight:800 !important;
+}
+
+/* ---------- Multiplex page ---------- */
+
+.multiplex-editor,
+.mux-editor,
+.multiplex-panel{
+  background:linear-gradient(180deg,#141b21,#0f161b) !important;
+  border:1px solid var(--p-line) !important;
+  border-radius:7px !important;
+}
+
+.multiplex-editor .section,
+.mux-section,
+.multiplex-section{
+  background:#0d151a !important;
+  border:1px solid #25313a !important;
+  border-radius:6px !important;
+  padding:14px !important;
+  margin-bottom:12px !important;
+}
+
+/* ---------- Config Manager / Config Files ---------- */
+
+.config-preview,
+pre,
+code{
+  background:#070c10 !important;
+  color:#cfe5d3 !important;
+  border:1px solid #28343c !important;
+  border-radius:6px !important;
+}
+
+pre{
+  padding:14px !important;
+  line-height:1.5 !important;
+  overflow:auto !important;
+}
+
+.config-status,
+.config-info,
+.file-info{
+  background:#0c1419 !important;
+  border:1px solid #28353e !important;
+  border-radius:6px !important;
+  padding:12px !important;
+}
+
+/* ---------- Validator ---------- */
+
+.validate-item,
+.validator-item,
+.check-item{
+  background:#0d151a !important;
+  border:1px solid #29353d !important;
+  border-radius:6px !important;
+  padding:10px 12px !important;
+  margin-bottom:7px !important;
+}
+
+.validate-item.ok,
+.validator-item.ok{
+  border-left:3px solid var(--p-green) !important;
+}
+
+.validate-item.error,
+.validator-item.error{
+  border-left:3px solid var(--p-red) !important;
+}
+
+/* ---------- PAD / SLS ---------- */
+
+.pad-service,
+.pad-card,
+.pad-item{
+  background:#0e171d !important;
+  border:1px solid #29363f !important;
+  border-radius:7px !important;
+}
+
+.pad-service input,
+.pad-card input{
+  background:#081016 !important;
+}
+
+.pad-status,
+.pad-indicator{
+  font-size:10px !important;
+  font-weight:800 !important;
+}
+
+.pad-logo-preview,
+.sls-preview{
+  background:#080d12 !important;
+  border:1px solid #31404a !important;
+  border-radius:6px !important;
+}
+
+/* ---------- Config files / file upload ---------- */
+
+input[type="file"]::file-selector-button{
+  background:#171d22 !important;
+  color:#fff !important;
+  border:1px solid var(--p-orange) !important;
+  border-radius:4px !important;
+  padding:6px 9px !important;
+  margin-right:8px;
+}
+
+/* ---------- Generic info lists ---------- */
+
+.info-list > div,
+.kv-list > div,
+.detail-list > div{
+  border-bottom:1px solid #202a31 !important;
+  color:var(--p-muted) !important;
+}
+
+.info-list b,
+.kv-list b,
+.detail-list b{
+  color:#fff !important;
+}
+
+/* ---------- page spacing ---------- */
+
+.main > .page-title + section,
+.main > header + section{
+  margin-top:16px;
+}
+
+.main > section{
+  margin-bottom:14px;
+}
+
+/* ---------- Scrollbars ---------- */
+
+*{
+  scrollbar-width:thin;
+  scrollbar-color:#4b5963 #0b1116;
+}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#0b1116}
+::-webkit-scrollbar-thumb{background:#3e4b54;border-radius:8px;border:2px solid #0b1116}
+::-webkit-scrollbar-thumb:hover{background:#53626d}
+
+/* ---------- Make old pages visually match the professional dashboard ---------- */
+
+body:not(:has(.od33-dashboard)) .main{
+  padding-bottom:30px;
+}
+
+body:not(:has(.od33-dashboard)) .main > section,
+body:not(:has(.od33-dashboard)) .main > .panel{
+  margin-top:16px;
+}
+
+/* ---------- Responsive ---------- */
+
+@media(max-width:1100px){
+  .form-grid,
+  .editor-grid,
+  .settings-grid{
+    grid-template-columns:1fr !important;
+  }
+}
+
+@media(max-width:800px){
+  .sidebar{width:200px!important}
+  .main{margin-left:200px!important}
+}

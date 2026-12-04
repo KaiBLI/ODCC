@@ -1,0 +1,3 @@
+.odcc-pad-card-link{color:inherit;text-decoration:none;display:block}
+.odcc-pad-card-link:hover{text-decoration:none}
+.odcc-pad-card-link:hover .status-card{border-color:rgba(255,107,0,.55);box-shadow:0 0 0 1px rgba(255,107,0,.12)}

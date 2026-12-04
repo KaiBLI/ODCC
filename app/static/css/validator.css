@@ -1,0 +1,10 @@
+.validator-list{display:flex;flex-direction:column;gap:10px}
+.validator-item{background:#101720;border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:13px 14px;font-weight:800;display:flex;gap:10px;align-items:center}
+.validator-item.ok{color:#55ef6c}
+.validator-item.warn{color:#ffd24a}
+.validator-item.error{color:#ff6666}
+.validator-ok{background:rgba(55,212,90,.15)!important;color:#55ef6c!important}
+.validator-error{background:rgba(255,78,78,.15)!important;color:#ff6666!important}
+.validator-actions{margin-top:18px}
+.port-grid{display:flex;flex-wrap:wrap;gap:10px}
+.port-grid span{background:#101720;border:1px solid rgba(255,122,0,.18);color:#ff9d2e;border-radius:10px;padding:8px 11px;font-weight:900}

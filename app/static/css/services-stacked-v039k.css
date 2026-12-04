@@ -1,0 +1,153 @@
+
+/* ============================================================
+   ODCC v0.39k - Services stacked layout
+   Removes left numbering and places service details vertically.
+   ============================================================ */
+
+body.od39k-dashboard .od39f-fixed-services-table{
+    width:100%!important;
+    table-layout:auto!important;
+    border-collapse:separate!important;
+    border-spacing:0 8px!important;
+}
+
+body.od39k-dashboard .od39f-fixed-services-table thead{
+    display:none!important;
+}
+
+body.od39k-dashboard .od39f-fixed-services-table tbody{
+    display:block!important;
+    width:100%!important;
+}
+
+body.od39k-dashboard .od39f-fixed-services-table tbody tr{
+    display:grid!important;
+    grid-template-columns:minmax(250px,1.25fr) minmax(165px,.8fr) minmax(140px,.7fr) minmax(140px,.7fr) minmax(140px,.7fr);
+    grid-template-areas:
+        "service service encoder encoder actions"
+        "sid bitrate eep pty actions"
+        "language cu encoder encoder actions";
+    gap:8px 18px!important;
+
+    width:100%!important;
+    min-height:0!important;
+    max-height:none!important;
+    height:auto!important;
+
+    padding:14px 16px!important;
+    box-sizing:border-box!important;
+    background:#101722!important;
+    border:1px solid #283343!important;
+    border-radius:8px!important;
+    overflow:hidden!important;
+}
+
+/* Remove first left number column completely */
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(1){
+    display:none!important;
+}
+
+/* Remove the orange service-number badge inside the Service cell */
+body.od39k-dashboard .od39f-fixed-services-table .od39k-service-number-badge{
+    display:none!important;
+}
+
+/* Reset old fixed table dimensions */
+body.od39k-dashboard .od39f-fixed-services-table tbody td{
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    overflow:visible!important;
+    padding:0!important;
+    border:0!important;
+    vertical-align:top!important;
+    white-space:normal!important;
+    position:relative!important;
+}
+
+/* Grid areas */
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(2){grid-area:service;}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(3){grid-area:sid;}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(4){grid-area:bitrate;}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(5){grid-area:eep;}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(6){grid-area:pty;}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(7){grid-area:language;}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(8){grid-area:cu;}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(9){grid-area:encoder;}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(10){grid-area:actions;}
+
+/* Labels above each value */
+body.od39k-dashboard .od39f-fixed-services-table tbody td::before{
+    display:block;
+    margin-bottom:4px;
+    font-size:10px;
+    line-height:12px;
+    color:#7fa1c3;
+    font-weight:500;
+    letter-spacing:.02em;
+}
+
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(2)::before{content:"Service";}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(3)::before{content:"Service ID";}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(4)::before{content:"Bitrate";}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(5)::before{content:"EEP";}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(6)::before{content:"PTY";}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(7)::before{content:"Language";}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(8)::before{content:"CU";}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(9)::before{content:"Encoder";}
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(10)::before{content:"Actions";}
+
+/* Service name is the visual anchor */
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(2){
+    font-size:13px!important;
+    font-weight:600!important;
+}
+
+/* Keep live encoder/VU content stable in its own area */
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(9){
+    min-height:78px!important;
+}
+
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(9) > *{
+    position:relative!important;
+    inset:auto!important;
+    width:100%!important;
+    min-width:0!important;
+    max-width:340px!important;
+    margin:0!important;
+}
+
+/* Preserve fixed dB width and no-wrap */
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(9) [class*="db"],
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(9) [class*="level"]{
+    white-space:nowrap!important;
+    word-break:normal!important;
+    overflow-wrap:normal!important;
+}
+
+/* Actions align vertically and remain compact */
+body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(10){
+    align-self:center!important;
+    justify-self:end!important;
+    min-width:92px!important;
+}
+
+/* Smaller widths: still stacked, without horizontal jumping */
+@media (max-width:1200px){
+    body.od39k-dashboard .od39f-fixed-services-table tbody tr{
+        grid-template-columns:1fr 1fr;
+        grid-template-areas:
+            "service service"
+            "sid bitrate"
+            "eep pty"
+            "language cu"
+            "encoder encoder"
+            "actions actions";
+    }
+    body.od39k-dashboard .od39f-fixed-services-table tbody td:nth-child(10){
+        justify-self:start!important;
+    }
+}

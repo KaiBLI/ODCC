@@ -1,0 +1,35 @@
+
+.od39f-fixed-services-table{
+  width:100%!important;
+  table-layout:fixed!important;
+  border-collapse:collapse!important;
+}
+.od39f-fixed-services-table th:nth-child(1),.od39f-fixed-services-table td:nth-child(1){width:52px!important}
+.od39f-fixed-services-table th:nth-child(2),.od39f-fixed-services-table td:nth-child(2){width:200px!important}
+.od39f-fixed-services-table th:nth-child(3),.od39f-fixed-services-table td:nth-child(3){width:120px!important}
+.od39f-fixed-services-table th:nth-child(4),.od39f-fixed-services-table td:nth-child(4){width:90px!important}
+.od39f-fixed-services-table th:nth-child(5),.od39f-fixed-services-table td:nth-child(5){width:70px!important}
+.od39f-fixed-services-table th:nth-child(6),.od39f-fixed-services-table td:nth-child(6){width:70px!important}
+.od39f-fixed-services-table th:nth-child(7),.od39f-fixed-services-table td:nth-child(7){width:95px!important}
+.od39f-fixed-services-table th:nth-child(8),.od39f-fixed-services-table td:nth-child(8){width:65px!important}
+.od39f-fixed-services-table th:nth-child(9),.od39f-fixed-services-table td:nth-child(9){width:235px!important}
+.od39f-fixed-services-table th:nth-child(10),.od39f-fixed-services-table td:nth-child(10){width:100px!important}
+
+.od39f-fixed-service-row{height:104px!important;min-height:104px!important;max-height:104px!important}
+.od39f-fixed-service-row>td{
+  height:104px!important;min-height:104px!important;max-height:104px!important;
+  vertical-align:middle!important;overflow:hidden!important;box-sizing:border-box!important;
+}
+.od39f-fixed-services-table td:nth-child(2){white-space:normal!important}
+.od39f-fixed-services-table td:nth-child(9){overflow:hidden!important}
+.od39f-fixed-services-table td:nth-child(9)>*{
+  width:220px!important;min-width:220px!important;max-width:220px!important;
+  box-sizing:border-box!important;overflow:hidden!important;
+}
+.od39f-fixed-services-table td:nth-child(9) [class*="db"],
+.od39f-fixed-services-table td:nth-child(9) [class*="level"]{
+  white-space:nowrap!important;word-break:normal!important;overflow-wrap:normal!important;
+}
+.od39f-fixed-services-table,.od39f-fixed-services-table *{
+  transition-property:background-color,color,opacity!important;
+}

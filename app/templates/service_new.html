@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% set page = "services" %}
+{% block title %}New Service - OpenDAB{% endblock %}
+{% block header %}New Service{% endblock %}
+{% block subtitle %}Add a new DAB+ service · {{ mux.label }}{% endblock %}
+
+{% block content %}
+<section class="panel form-panel">
+  <div class="panel-head">
+    <h2>Add Service</h2>
+    <span class="tag">Basic mode</span>
+  </div>
+
+  <form method="post" action="/services/new/save" class="form-grid">
+    <label>Service name
+      <input name="name" value="New Service">
+    </label>
+
+    <label>Short label
+      <input name="shortlabel" value="NEWSRV" maxlength="8">
+    </label>
+
+    <label>Service ID
+      <input name="service_id" value="{{ next_service_id }}">
+    </label>
+
+    <label>Bitrate
+      <select name="bitrate">
+        {% for b in [48,56,64,72,80,88,96,112,128,144,160,192] %}
+        <option value="{{ b }}" {% if b == 96 %}selected{% endif %}>{{ b }} kbps</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label>Protection
+      <select name="protection">
+        <option value="1">1 - EEP 1-A</option>
+        <option value="2">2 - EEP 2-A</option>
+        <option value="3" selected>3 - EEP 3-A</option>
+        <option value="4">4 - EEP 4-A</option>
+      </select>
+    </label>
+
+    <label>PTY
+      <select name="pty">
+<option value="0">0 - No programme type</option>
+<option value="1">1 - News</option>
+<option value="2">2 - Current Affairs</option>
+<option value="3">3 - Information</option>
+<option value="4">4 - Sport</option>
+<option value="5">5 - Education</option>
+<option value="6">6 - Drama</option>
+<option value="7">7 - Culture</option>
+<option value="8">8 - Science</option>
+<option value="9">9 - Varied</option>
+<option value="10" selected>10 - Pop Music</option>
+<option value="11">11 - Rock Music</option>
+<option value="12">12 - Easy Listening Music</option>
+<option value="13">13 - Light Classical</option>
+<option value="14">14 - Serious Classical</option>
+<option value="15">15 - Other Music</option>
+<option value="16">16 - Weather/Meteorology</option>
+<option value="17">17 - Finance/Business</option>
+<option value="18">18 - Children's programmes</option>
+<option value="19">19 - Social Affairs</option>
+<option value="20">20 - Religion</option>
+<option value="21">21 - Phone In</option>
+<option value="22">22 - Travel</option>
+<option value="23">23 - Leisure</option>
+<option value="24">24 - Jazz Music</option>
+<option value="25">25 - Country Music</option>
+<option value="26">26 - National Music</option>
+<option value="27">27 - Oldies Music</option>
+<option value="28">28 - Folk Music</option>
+<option value="29">29 - Documentary</option>
+<option value="30">30 - Not used</option>
+<option value="31">31 - Not used</option>
+</select>
+    </label>
+
+    <label>Language
+      <select name="language">
+        <option value="9" selected>9 - Dutch</option>
+        <option value="0">0 - Unknown</option>
+        <option value="5">5 - English</option>
+        <option value="8">8 - German</option>
+      </select>
+    </label>
+
+    <label>ZMQ/TCP input port
+      <input name="zmq_port" value="{{ next_zmq_port }}">
+    </label>
+
+    <div class="form-actions">
+      <button class="button orange">Create Service</button>
+      <a class="button" href="/services">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

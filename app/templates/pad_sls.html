@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% set page = "pad" %}
+{% block title %}PAD / SLS - OpenDAB{% endblock %}
+{% block header %}PAD / DLS / SLS Manager{% endblock %}
+{% block subtitle %}Dynamic Label · DL+ · station logo · MOT Slideshow{% endblock %}
+{% block content %}
+<section class="pad-dashboard-wrap">
+  <div class="panel pad-summary">
+    <div class="panel-head"><h2>PAD Overview</h2><span class="tag orange">LIVE</span></div>
+    <div class="pad-summary-values">
+      <div><span>Services</span><b id="pad-count">0</b></div>
+      <div><span>Auto metadata</span><b id="pad-auto">0</b></div>
+      <div><span>Manual</span><b id="pad-manual">0</b></div>
+      <div><span>PAD running</span><b id="pad-running">0</b></div>
+    </div>
+  </div>
+  <div id="pad-services" class="pad-service-grid"></div>
+</section>
+<script src="/static/js/pad-sls-dashboard.js?v=019"></script>
+{% endblock %}

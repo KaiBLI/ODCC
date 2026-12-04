@@ -1,0 +1,70 @@
+
+/* ============================================================
+   ODCC v0.39g - Ultra Flat VU Meters
+   Visual only: no change to audio/VU calculation.
+   ============================================================ */
+
+/* LED blocks: much flatter */
+.vu-bar,
+.meter-segment,
+[class*="vu"] [class*="bar"],
+[class*="vu"] [class*="segment"],
+[class*="meter"] [class*="bar"],
+[class*="meter"] [class*="segment"],
+.od39e-led {
+    height: 2px !important;
+    min-height: 2px !important;
+    max-height: 2px !important;
+    border-radius: 0 !important;
+}
+
+/* L/R lines closer together */
+.od39e-meter-row,
+[class*="vu-row"],
+[class*="meter-row"] {
+    height: 8px !important;
+    min-height: 8px !important;
+    max-height: 8px !important;
+    line-height: 8px !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+}
+
+/* Track around the LED blocks */
+.od39e-meter-track,
+[class*="vu-track"],
+[class*="meter-track"] {
+    height: 4px !important;
+    min-height: 4px !important;
+    max-height: 4px !important;
+    align-items: center !important;
+    gap: 1px !important;
+}
+
+/* Keep L/R and dB readable */
+.od39d-encoder-box,
+.od39c-encoder-box {
+    line-height: 9px !important;
+}
+
+.od39d-encoder-box [class*="db"],
+.od39c-encoder-box [class*="db"],
+.od39e-db {
+    line-height: 9px !important;
+    white-space: nowrap !important;
+}
+
+/* Compact encoder meter block a little more */
+.od39d-encoder-box,
+.od39c-encoder-box,
+.od39f-fixed-services-table td:nth-child(9) > * {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+}
+
+/* Prevent older v0.39e rules from making bars taller */
+.od39e-meter-row .od39e-led {
+    height: 2px !important;
+    min-height: 2px !important;
+    max-height: 2px !important;
+}

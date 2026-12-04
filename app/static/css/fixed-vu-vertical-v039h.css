@@ -1,0 +1,67 @@
+
+.od39f-fixed-services-table td:nth-child(9){
+    position:relative!important;
+    height:104px!important;
+    min-height:104px!important;
+    max-height:104px!important;
+    vertical-align:middle!important;
+    overflow:hidden!important;
+}
+.od39h-vu-box{
+    position:absolute!important;
+    left:8px!important;
+    right:8px!important;
+    top:14px!important;
+    height:76px!important;
+    min-height:76px!important;
+    max-height:76px!important;
+    margin:0!important;
+    padding:5px 8px!important;
+    box-sizing:border-box!important;
+    overflow:hidden!important;
+    transform:none!important;
+}
+.od39h-vu-box *{box-sizing:border-box!important;}
+.od39h-vu-box .od39h-status-line{
+    height:14px!important;
+    min-height:14px!important;
+    max-height:14px!important;
+    line-height:14px!important;
+    margin:0!important;
+    padding:0!important;
+    white-space:nowrap!important;
+    overflow:hidden!important;
+}
+.od39h-vu-box .od39h-meter-row{
+    display:flex!important;
+    align-items:center!important;
+    height:11px!important;
+    min-height:11px!important;
+    max-height:11px!important;
+    line-height:11px!important;
+    margin:2px 0 0 0!important;
+    padding:0!important;
+    overflow:hidden!important;
+}
+.od39h-vu-box .od39h-meter-row [class*="segment"],
+.od39h-vu-box .od39h-meter-row [class*="bar"],
+.od39h-vu-box .od39h-meter-row .od39e-led{
+    height:2px!important;
+    min-height:2px!important;
+    max-height:2px!important;
+    margin-top:0!important;
+    margin-bottom:0!important;
+}
+.od39h-vu-box [class*="db"],
+.od39h-vu-box [class*="level"]{
+    white-space:nowrap!important;
+    line-height:11px!important;
+    height:11px!important;
+    min-height:11px!important;
+    max-height:11px!important;
+    margin:0!important;
+}
+.od39h-vu-box,.od39h-vu-box *{
+    transition-property:background-color,color,opacity!important;
+    animation:none!important;
+}

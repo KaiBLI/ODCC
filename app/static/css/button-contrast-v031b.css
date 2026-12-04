@@ -1,0 +1,87 @@
+
+/* ODCC v0.31b - Button Contrast / Readability Fix */
+
+a.button,
+button.button,
+.btn,
+button.btn,
+a.btn,
+input[type="submit"],
+input[type="button"]{
+  font-weight:800 !important;
+  text-shadow:none !important;
+}
+
+/* Orange / primary action buttons */
+.button.orange,
+.btn.orange,
+a.button.orange,
+button.button.orange,
+a[href*="/services/new"],
+a[href*="/services/edit"],
+.services .button,
+.service-row .button,
+.service-card .button{
+  color:#ffffff !important;
+}
+
+/* Service Manager actions */
+body a[href="/services/new"],
+body a[href^="/services/edit/"]{
+  color:#ffffff !important;
+  background:#ff7300 !important;
+  border-color:#ff8a1c !important;
+}
+
+body a[href="/services/new"]:hover,
+body a[href^="/services/edit/"]:hover{
+  color:#ffffff !important;
+  background:#ff8518 !important;
+}
+
+/* Delete / destructive */
+body a[href*="/delete"],
+body button.red,
+body .button.red,
+body .btn.red,
+body .delete,
+body .danger{
+  color:#ffffff !important;
+}
+
+/* Green / yellow controls */
+body button.green,
+body .button.green,
+body .btn.green,
+body button.yellow,
+body .button.yellow,
+body .btn.yellow,
+body .amberbtn{
+  color:#ffffff !important;
+}
+
+/* Disabled buttons stay readable */
+button:disabled,
+.button.disabled,
+.btn.disabled,
+a[aria-disabled="true"]{
+  color:#d6dde5 !important;
+  opacity:.58 !important;
+}
+
+/* READY label */
+.service-row .ready-dot,
+.service-card .ready-dot,
+.services .ready-dot{
+  color:#9db1c2 !important;
+}
+
+.service-row a,
+.service-card a{
+  text-decoration:none;
+}
+
+.service-row a[href^="/services/edit/"],
+.service-card a[href^="/services/edit/"]{
+  color:#fff !important;
+}

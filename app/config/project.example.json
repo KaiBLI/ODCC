@@ -1,0 +1,125 @@
+{
+  "name": "OpenDAB Control Center",
+  "version": "0.5.0-beta.1",
+  "multiplexes": [
+    {
+      "id": "odccmux",
+      "label": "ODCC DAB",
+      "shortlabel": "ODCC",
+      "channel": "7B",
+      "ensemble_id": "0x8042",
+      "ecc": "0xE3",
+      "international_table": 3,
+      "local_time_offset": "auto",
+      "country": "Netherlands",
+      "itu_code": "HOL",
+      "country_id": "0x8",
+      "frequency_mhz": "190.640",
+      "transmission_mode": 1,
+      "sfn": true,
+      "tist_offset": 0,
+      "services": [
+        {
+          "name": "Service 1",
+          "shortlabel": "SRV1",
+          "service_id": "0x1001",
+          "bitrate": 96,
+          "protection": 3,
+          "pty": 10,
+          "language": 9,
+          "zmq_port": 9001,
+          "channels": 2,
+          "output_url": "tcp://127.0.0.1:9001",
+          "encoder": {
+            "source_url": "",
+            "input_type": "tcp",
+            "codec": "aacplus",
+            "bitrate": 96,
+            "channels": 2,
+            "stereo_mode": "stereo",
+            "sample_rate": 48000,
+            "output_url": "tcp://127.0.0.1:9001",
+            "autostart": false,
+            "restart_on_fault": true,
+            "limiter_enabled": false
+          }
+        },
+        {
+          "name": "Service 2",
+          "shortlabel": "SRV2",
+          "service_id": "0x1002",
+          "bitrate": 96,
+          "protection": 3,
+          "pty": 10,
+          "language": 9,
+          "zmq_port": 9002,
+          "channels": 2,
+          "output_url": "tcp://127.0.0.1:9002",
+          "encoder": {
+            "source_url": "",
+            "input_type": "tcp",
+            "codec": "aacplus",
+            "bitrate": 96,
+            "channels": 2,
+            "stereo_mode": "stereo",
+            "sample_rate": 48000,
+            "output_url": "tcp://127.0.0.1:9002",
+            "autostart": false,
+            "restart_on_fault": true,
+            "limiter_enabled": false
+          }
+        },
+        {
+          "name": "Service 3",
+          "shortlabel": "SRV3",
+          "service_id": "0x1003",
+          "bitrate": 96,
+          "protection": 3,
+          "pty": 10,
+          "language": 9,
+          "zmq_port": 9003,
+          "channels": 2,
+          "output_url": "tcp://127.0.0.1:9003",
+          "encoder": {
+            "source_url": "",
+            "input_type": "tcp",
+            "codec": "aacplus",
+            "bitrate": 96,
+            "channels": 2,
+            "stereo_mode": "stereo",
+            "sample_rate": 48000,
+            "output_url": "tcp://127.0.0.1:9003",
+            "autostart": false,
+            "restart_on_fault": true,
+            "limiter_enabled": false
+          }
+        },
+        {
+          "name": "Service 4",
+          "shortlabel": "SRV4",
+          "service_id": "0x1004",
+          "bitrate": 96,
+          "protection": 3,
+          "pty": 10,
+          "language": 9,
+          "zmq_port": 9004,
+          "channels": 2,
+          "output_url": "tcp://127.0.0.1:9004",
+          "encoder": {
+            "source_url": "",
+            "input_type": "tcp",
+            "codec": "aacplus",
+            "bitrate": 96,
+            "channels": 2,
+            "stereo_mode": "stereo",
+            "sample_rate": 48000,
+            "output_url": "tcp://127.0.0.1:9004",
+            "autostart": false,
+            "restart_on_fault": true,
+            "limiter_enabled": false
+          }
+        }
+      ]
+    }
+  ]
+}

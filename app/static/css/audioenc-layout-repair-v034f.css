@@ -1,0 +1,17 @@
+
+body.od34f-encoders .main{background:transparent!important}
+body.od34f-encoders .main>section,body.od34f-encoders .main>.panel{max-width:1500px!important;margin-left:auto!important;margin-right:auto!important}
+body.od34f-encoders .panel{background:linear-gradient(180deg,#151d23,#10171c)!important;border:1px solid #303b43!important;border-radius:7px!important;box-shadow:0 14px 30px rgba(0,0,0,.14)!important}
+body.od34f-encoders .panel-head{border-bottom:1px solid #28343c!important;padding-bottom:10px!important;margin-bottom:12px!important}
+body.od34f-encoders .panel-head h2{font-size:14px!important;margin:0!important}
+body.od34f-encoders .encoders-grid,body.od34f-encoders .encoder-grid,body.od34f-encoders .audioenc-grid,body.od34f-encoders .od34f-card-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+body.od34f-encoders .encoder-card,body.od34f-encoders .audioenc-card,body.od34f-encoders .od34f-encoder-card{position:relative!important;display:block!important;min-width:0!important;background:#0f171d!important;border:1px solid #2b3740!important;border-radius:7px!important;padding:16px!important;box-shadow:none!important;overflow:hidden!important}
+body.od34f-encoders .encoder-card:hover,body.od34f-encoders .audioenc-card:hover,body.od34f-encoders .od34f-encoder-card:hover{border-color:#3a4852!important;background:#121c22!important}
+body.od34f-encoders .service-logo,body.od34f-encoders .encoder-logo,body.od34f-encoders .odcc31f-number-badge{width:52px!important;height:52px!important;min-width:52px!important;border-radius:7px!important;display:grid!important;place-items:center!important;background:linear-gradient(180deg,#ff8420,#ff6900)!important;color:#fff!important;font-size:16px!important;font-weight:900!important}
+body.od34f-encoders .encoder-card h3,body.od34f-encoders .audioenc-card h3{color:#fff!important;font-size:14px!important;margin:0 0 3px!important}
+body.od34f-encoders .encoder-card .info-box,body.od34f-encoders .audioenc-card .info-box,body.od34f-encoders .encoder-field,body.od34f-encoders .encoder-stat{background:#091116!important;border:1px solid #202c34!important;border-radius:6px!important;padding:10px 12px!important}
+body.od34f-encoders .encoder-card .grid,body.od34f-encoders .audioenc-card .grid,body.od34f-encoders .encoder-card .details,body.od34f-encoders .audioenc-card .details{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+body.od34f-encoders .od34e-table-head,body.od34f-encoders .od34e-top-grid{display:none!important}
+body.od34f-encoders .od34e-hidden{display:initial!important}
+body.od34f-encoders [data-od34e-done="1"]{display:block!important}
+@media(max-width:1050px){body.od34f-encoders .encoders-grid,body.od34f-encoders .encoder-grid,body.od34f-encoders .audioenc-grid,body.od34f-encoders .od34f-card-grid{grid-template-columns:1fr!important}}

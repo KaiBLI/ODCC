@@ -1,0 +1,281 @@
+
+/* ==========================================================================
+   ODCC v0.34d - Professional Multiplex Page
+   Restyles /multiplex to match the v0.33 professional dashboard.
+   ========================================================================== */
+
+body.od34d-multiplex .main{
+  background:transparent !important;
+}
+
+body.od34d-multiplex .main > section,
+body.od34d-multiplex .main > .panel,
+body.od34d-multiplex .main > form{
+  max-width:1500px !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+}
+
+/* Professional summary strip */
+.od34d-mux-summary{
+  display:grid;
+  grid-template-columns:1.3fr 1fr 1fr 1fr;
+  gap:12px;
+  margin:16px auto 14px;
+  max-width:1500px;
+}
+
+.od34d-mux-summary-card{
+  min-height:76px;
+  background:linear-gradient(180deg,#151d23,#10171c);
+  border:1px solid #2f3a42;
+  border-radius:7px;
+  padding:13px 15px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  box-shadow:0 12px 28px rgba(0,0,0,.14);
+}
+
+.od34d-mux-summary-icon{
+  width:42px;
+  height:42px;
+  flex:0 0 42px;
+  display:grid;
+  place-items:center;
+  border-radius:6px;
+  color:#ff7a00;
+  background:rgba(255,122,0,.08);
+  border:1px solid rgba(255,122,0,.18);
+  font-size:18px;
+  font-weight:900;
+}
+
+.od34d-mux-summary-card small{
+  display:block;
+  color:#8295a4 !important;
+  font-size:9px !important;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+  margin-bottom:3px;
+}
+
+.od34d-mux-summary-card b{
+  display:block;
+  color:#fff;
+  font-size:14px;
+}
+
+.od34d-mux-summary-card span{
+  display:block;
+  margin-top:2px;
+  color:#9cafbb;
+  font-size:9px;
+}
+
+/* Existing main Multiplex editor panel */
+body.od34d-multiplex .panel,
+body.od34d-multiplex .multiplex-editor,
+body.od34d-multiplex .mux-editor{
+  background:linear-gradient(180deg,#141b20,#10171c) !important;
+  border:1px solid #303b43 !important;
+  border-radius:7px !important;
+  padding:16px !important;
+  box-shadow:0 14px 32px rgba(0,0,0,.15) !important;
+}
+
+body.od34d-multiplex .panel-head,
+body.od34d-multiplex .section-head{
+  border-bottom:1px solid #27333b !important;
+  margin-bottom:14px !important;
+  padding-bottom:11px !important;
+}
+
+body.od34d-multiplex .panel-head h2,
+body.od34d-multiplex .section-head h2{
+  font-size:15px !important;
+  margin:0 !important;
+  color:#fff !important;
+}
+
+body.od34d-multiplex .panel-head .tag{
+  background:#49301a !important;
+  color:#ff8a16 !important;
+  border:1px solid #633c17 !important;
+  border-radius:5px !important;
+}
+
+/* form itself */
+body.od34d-multiplex form{
+  margin:0 !important;
+}
+
+body.od34d-multiplex .form-grid,
+body.od34d-multiplex .editor-grid,
+body.od34d-multiplex .grid,
+body.od34d-multiplex .two-col{
+  display:grid !important;
+  grid-template-columns:1fr 1fr !important;
+  gap:14px !important;
+}
+
+/* Fallback: direct form children that look like fields */
+body.od34d-multiplex .od34d-field-grid{
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:12px 14px !important;
+}
+
+body.od34d-multiplex .od34d-field{
+  min-width:0;
+  background:#0d151a;
+  border:1px solid #25313a;
+  border-radius:6px;
+  padding:10px 11px;
+}
+
+body.od34d-multiplex .od34d-field label,
+body.od34d-multiplex label{
+  display:block;
+  color:#95afc2 !important;
+  font-size:10px !important;
+  font-weight:800 !important;
+  margin:0 0 6px !important;
+}
+
+body.od34d-multiplex input[type="text"],
+body.od34d-multiplex input[type="number"],
+body.od34d-multiplex select{
+  width:100% !important;
+  min-height:42px !important;
+  background:#070d12 !important;
+  color:#fff !important;
+  border:1px solid #31404a !important;
+  border-radius:6px !important;
+  padding:8px 11px !important;
+  font-size:12px !important;
+  box-sizing:border-box !important;
+}
+
+body.od34d-multiplex input[readonly],
+body.od34d-multiplex input:disabled{
+  color:#ff9a21 !important;
+  font-weight:800 !important;
+  background:#0b1116 !important;
+}
+
+body.od34d-multiplex input:focus,
+body.od34d-multiplex select:focus{
+  border-color:#ff7a00 !important;
+  box-shadow:0 0 0 2px rgba(255,122,0,.12) !important;
+  outline:none !important;
+}
+
+body.od34d-multiplex select option{
+  background:#0b1116;
+  color:#fff;
+}
+
+/* Highlight values */
+body.od34d-multiplex .od34d-accent-value{
+  color:#ff991b !important;
+  font-weight:900 !important;
+}
+
+/* country/channel/mode info card */
+body.od34d-multiplex .notice,
+body.od34d-multiplex .info-box,
+body.od34d-multiplex .country-info,
+body.od34d-multiplex .hint,
+body.od34d-multiplex .od34d-info{
+  background:linear-gradient(180deg,#15191d,#10151a) !important;
+  border:1px solid #5e3b18 !important;
+  border-left:3px solid #ff7a00 !important;
+  border-radius:6px !important;
+  padding:12px 14px !important;
+  color:#b9c5ce !important;
+  font-size:11px !important;
+}
+
+body.od34d-multiplex .notice strong,
+body.od34d-multiplex .info-box strong,
+body.od34d-multiplex .od34d-info strong{
+  color:#ff8e19 !important;
+}
+
+/* Save bar */
+.od34d-savebar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:14px;
+  padding:12px;
+  background:#0d1419;
+  border:1px solid #28343c;
+  border-radius:6px;
+}
+
+.od34d-savebar-text b{
+  display:block;
+  color:#fff;
+  font-size:11px;
+}
+
+.od34d-savebar-text span{
+  color:#8296a5;
+  font-size:9px;
+}
+
+body.od34d-multiplex button[type="submit"],
+body.od34d-multiplex input[type="submit"]{
+  background:linear-gradient(180deg,#ff8519,#ff6800) !important;
+  color:#fff !important;
+  border:1px solid #ff9c3c !important;
+  border-radius:5px !important;
+  min-height:38px !important;
+  padding:8px 16px !important;
+  font-size:11px !important;
+  font-weight:900 !important;
+}
+
+/* sub-section separation */
+body.od34d-multiplex .od34d-section-title{
+  grid-column:1/-1;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:5px 0 0;
+  margin-top:2px;
+  color:#fff;
+  font-size:11px;
+  font-weight:900;
+}
+
+body.od34d-multiplex .od34d-section-title:before{
+  content:"";
+  width:3px;
+  height:16px;
+  border-radius:3px;
+  background:#ff7a00;
+}
+
+/* Responsive */
+@media(max-width:1250px){
+  .od34d-mux-summary{
+    grid-template-columns:1fr 1fr;
+  }
+}
+
+@media(max-width:850px){
+  .od34d-mux-summary{
+    grid-template-columns:1fr;
+  }
+  body.od34d-multiplex .od34d-field-grid,
+  body.od34d-multiplex .form-grid,
+  body.od34d-multiplex .editor-grid,
+  body.od34d-multiplex .grid,
+  body.od34d-multiplex .two-col{
+    grid-template-columns:1fr !important;
+  }
+}

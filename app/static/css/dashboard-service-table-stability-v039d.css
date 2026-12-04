@@ -1,0 +1,87 @@
+
+/* v0.39d: fixed geometry survives live dashboard refreshes */
+.od39d-service-row{
+  height:104px!important;
+  min-height:104px!important;
+  max-height:104px!important;
+  box-sizing:border-box!important;
+}
+
+.od39d-service-row > td{
+  height:104px!important;
+  min-height:104px!important;
+  max-height:104px!important;
+  padding-top:8px!important;
+  padding-bottom:8px!important;
+  vertical-align:middle!important;
+  overflow:hidden!important;
+  box-sizing:border-box!important;
+}
+
+/* Some dashboard versions render rows as DIVs instead of TRs */
+.od39d-service-row:not(tr){
+  overflow:hidden!important;
+}
+.od39d-service-row:not(tr) > div{
+  box-sizing:border-box!important;
+}
+
+.od39d-encoder-box{
+  width:224px!important;
+  min-width:224px!important;
+  max-width:224px!important;
+  height:76px!important;
+  min-height:76px!important;
+  max-height:76px!important;
+  overflow:hidden!important;
+  box-sizing:border-box!important;
+}
+
+/* dB readout always gets enough width; Encoder 5 -60.0 dB stays one line */
+.od39d-db-value{
+  display:inline-block!important;
+  width:52px!important;
+  min-width:52px!important;
+  max-width:52px!important;
+  white-space:nowrap!important;
+  word-break:normal!important;
+  overflow-wrap:normal!important;
+  text-align:right!important;
+  line-height:14px!important;
+}
+
+/* Keep all likely meter value nodes from wrapping */
+.od39d-encoder-box [class*="db"],
+.od39d-encoder-box [class*="level-value"],
+.od39d-encoder-box [class*="meter-value"]{
+  white-space:nowrap!important;
+  word-break:normal!important;
+  overflow-wrap:normal!important;
+}
+
+/* Reserve identical status space for AUDIO and NO AUDIO */
+.od39d-encoder-box [class*="audio"],
+.od39d-encoder-box [class*="status"]{
+  height:14px!important;
+  min-height:14px!important;
+  max-height:14px!important;
+  line-height:14px!important;
+  white-space:nowrap!important;
+}
+
+.od39d-actions{
+  height:104px!important;
+  min-height:104px!important;
+  max-height:104px!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:8px!important;
+  box-sizing:border-box!important;
+}
+
+/* Prevent transitions from animating table geometry */
+.od39d-service-row,
+.od39d-service-row *,
+.od39d-encoder-box{
+  transition-property:color,background-color,opacity!important;
+}

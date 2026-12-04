@@ -1,0 +1,79 @@
+
+/* ODCC v0.26c - exact cleanup and centered main content */
+
+body.odcc-v026 .odcc-v026-topbar,
+body.odcc-v026 .odcc-v026-status-grid,
+body.odcc-v026 .odcc-v026-main-grid,
+body.odcc-v026 .odcc-v026-footer{
+  width:calc(100% - 32px) !important;
+  max-width:1500px !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+  box-sizing:border-box !important;
+}
+
+/* Main three-column section must span the centered work area */
+body.odcc-v026 .odcc-v026-main-grid{
+  display:grid !important;
+  grid-template-columns:minmax(0,1.6fr) minmax(280px,.72fr) minmax(300px,.76fr) !important;
+  gap:16px !important;
+  align-items:stretch !important;
+}
+
+/* Services section follows the same centered width */
+body.odcc-v026 .odcc-v026-services-centered{
+  width:calc(100% - 32px) !important;
+  max-width:1500px !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+  box-sizing:border-box !important;
+}
+
+/* Hide legacy fragments left behind by the previous dashboard */
+body.odcc-v026 .odcc-v026-legacy-hide{
+  display:none !important;
+}
+
+/* Better vertical rhythm */
+body.odcc-v026 .odcc-v026-status-grid{
+  margin-top:14px !important;
+  margin-bottom:16px !important;
+}
+body.odcc-v026 .odcc-v026-main-grid{
+  margin-top:0 !important;
+  margin-bottom:18px !important;
+}
+
+/* Equal top cards */
+body.odcc-v026 .odcc-v026-status-card{
+  min-height:96px !important;
+}
+
+/* Keep service area close to mock-up proportions */
+body.odcc-v026 .service-row,
+body.odcc-v026 .service-card{
+  min-height:92px !important;
+}
+
+@media(max-width:1280px){
+  body.odcc-v026 .odcc-v026-main-grid{
+    grid-template-columns:1fr 1fr !important;
+  }
+  body.odcc-v026 .odcc-v026-main-grid > *:first-child{
+    grid-column:1/-1 !important;
+  }
+}
+@media(max-width:900px){
+  body.odcc-v026 .odcc-v026-status-grid{
+    grid-template-columns:1fr 1fr !important;
+  }
+}
+@media(max-width:720px){
+  body.odcc-v026 .odcc-v026-status-grid,
+  body.odcc-v026 .odcc-v026-main-grid{
+    grid-template-columns:1fr !important;
+  }
+  body.odcc-v026 .odcc-v026-main-grid > *:first-child{
+    grid-column:auto !important;
+  }
+}

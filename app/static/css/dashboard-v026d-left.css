@@ -1,0 +1,90 @@
+
+/* ODCC v0.26d - left aligned dashboard layout */
+
+body.odcc-v026 main,
+body.odcc-v026 .main,
+body.odcc-v026 .content{
+  width:100% !important;
+  max-width:none !important;
+  min-width:0 !important;
+  box-sizing:border-box !important;
+  padding-left:18px !important;
+  padding-right:18px !important;
+}
+
+/* Everything starts directly after the sidebar */
+body.odcc-v026 .odcc-v026-topbar,
+body.odcc-v026 .odcc-v026-status-grid,
+body.odcc-v026 .odcc-v026-main-grid,
+body.odcc-v026 .odcc-v026-footer,
+body.odcc-v026 .odcc-v026-services-centered{
+  width:100% !important;
+  max-width:none !important;
+  margin-left:0 !important;
+  margin-right:0 !important;
+  box-sizing:border-box !important;
+}
+
+/* Top 4 cards fill the full available row */
+body.odcc-v026 .odcc-v026-status-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:14px !important;
+}
+
+/* Main area uses full width and correct proportions */
+body.odcc-v026 .odcc-v026-main-grid{
+  grid-template-columns:minmax(460px,1.55fr) minmax(270px,.72fr) minmax(300px,.78fr) !important;
+  gap:14px !important;
+  align-items:stretch !important;
+}
+
+/* Services use the full available width */
+body.odcc-v026 .odcc-v026-services-centered,
+body.odcc-v026 .service-row,
+body.odcc-v026 .service-card{
+  width:100% !important;
+}
+
+/* Remove any inherited center/max-width behavior from older patches */
+body.odcc-v026 [class*="odcc-v026"]{
+  scroll-margin-left:0 !important;
+}
+
+/* Legacy fragments */
+body.odcc-v026 .odcc-v026-legacy-hide,
+body.odcc-v026 .odcc-v026-old-top-hidden{
+  display:none !important;
+}
+
+@media(max-width:1250px){
+  body.odcc-v026 .odcc-v026-main-grid{
+    grid-template-columns:1fr 1fr !important;
+  }
+  body.odcc-v026 .odcc-v026-main-grid > *:first-child{
+    grid-column:1/-1 !important;
+  }
+}
+
+@media(max-width:980px){
+  body.odcc-v026 .odcc-v026-status-grid{
+    grid-template-columns:1fr 1fr !important;
+  }
+}
+
+@media(max-width:720px){
+  body.odcc-v026 main,
+  body.odcc-v026 .main,
+  body.odcc-v026 .content{
+    padding-left:10px !important;
+    padding-right:10px !important;
+  }
+
+  body.odcc-v026 .odcc-v026-status-grid,
+  body.odcc-v026 .odcc-v026-main-grid{
+    grid-template-columns:1fr !important;
+  }
+
+  body.odcc-v026 .odcc-v026-main-grid > *:first-child{
+    grid-column:auto !important;
+  }
+}

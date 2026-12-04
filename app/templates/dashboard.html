@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% set page = "dashboard" %}
+{% block title %}Dashboard - OpenDAB Control Center{% endblock %}
+{% block header %}Dashboard <span class="od33-live-pill">● LIVE</span>{% endblock %}
+{% block subtitle %}Ensemble: {{ mux.label }} · Kanaal {{ mux.channel }} · {{ project.version }}{% endblock %}
+
+{% block content %}
+<div class="od33-dashboard">
+  <section class="od33-status-grid">
+    <a href="/multiplex" class="od33-status-card"><span class="od33-status-icon">◉</span><div><b>ODR-DabMux</b><strong class="ok">● RUNNING</strong></div></a>
+    <a href="/encoders" class="od33-status-card"><span class="od33-status-icon">⚙</span><div><b>ODR-AudioEnc</b><strong class="ok">● RUNNING</strong></div></a>
+    <a href="/pad" class="od33-status-card"><span class="od33-status-icon">▣</span><div><b>ODR-PadEnc</b><strong class="ok" id="odcc-pad-top-status">● RUNNING</strong></div></a>
+    <div class="od33-status-card"><span class="od33-status-icon">▤</span><div><b>Supervisor</b><strong class="ok">● ONLINE</strong></div></div>
+    <a href="/validator" class="od33-status-card"><span class="od33-status-icon">◇</span><div><b>Config Status</b><strong class="ok">● VALID</strong></div></a>
+    <div class="od33-status-card"><span class="od33-status-icon">⌁</span><div><b>{{ mux.label }}</b><span>Kanaal {{ mux.channel }}</span></div></div>
+  </section>
+
+  <section class="od33-overview-grid">
+    <article class="od33-panel od33-mux-panel">
+      <div class="od33-panel-title">♒ <b>Multiplex Overview</b></div>
+      <div class="od33-mux-title"><span class="od33-channel-badge">{{ mux.channel }}</span><div><h2>{{ mux.label }}</h2><span>Shortlabel: {{ mux.shortlabel }}</span></div></div>
+      <div class="od33-kv">
+        <div><span>Ensemble ID</span><b>{{ mux.ensemble_id }}</b></div>
+        <div><span>ECC</span><b>{{ mux.ecc }}</b></div>
+        <div><span>International Table</span><b>{{ mux.international_table }}</b></div>
+        <div><span>Local Time Offset</span><b>{{ mux.local_time_offset }}</b></div>
+        <div><span>Services</span><b>{{ mux.services|length }}</b></div>
+      </div>
+      <a href="/multiplex" class="od33-outline-btn">✎ Edit Multiplex</a>
+    </article>
+
+    <article class="od33-panel od33-capacity-panel">
+      <div class="od33-panel-title">♧ <b>Capacity</b></div>
+      <div class="od33-capacity-content">
+        <div class="od33-capacity-gauge" id="pro-capacity-donut"><div class="od33-gauge-inner"><b id="odcc-capacity-used">0</b><span>/ <i id="odcc-capacity-total">864</i> CU</span></div></div>
+        <div class="od33-capacity-side">
+          <div><span>Audio</span><b><span id="odcc-capacity-used-side">0</span> CU</b></div>
+          <div><span>Services</span><b id="odcc-capacity-services">{{ mux.services|length }}</b></div>
+          <div><span>Free</span><b id="odcc-capacity-free">— CU</b></div>
+          <div><span>Used Capacity</span><b id="odcc-capacity-percent">0%</b></div>
+        </div>
+      </div>
+      <div class="od33-capacity-percent"><span id="od33-capacity-bigpct">0%</span></div>
+      <a href="/config" class="od33-outline-btn">▦ Capacity / Config</a>
+    </article>
+
+    <article class="od33-panel">
+      <div class="od33-panel-title">☷ <b>Outputs</b></div>
+      <div class="od33-kv">
+        <div><span>ZMQ (TCP)</span><b class="ok">● ACTIVE</b></div>
+        <div><span>Service inputs</span><b>{{ mux.services|length }}</b></div>
+        <div><span>PAD/SLS</span><b class="ok">● ACTIVE</b></div>
+        <div><span>Multiplex</span><b class="ok">● ACTIVE</b></div>
+      </div>
+      <a href="/config" class="od33-outline-btn">⚙ Output Settings</a>
+    </article>
+
+    <article class="od33-panel">
+      <div class="od33-panel-title">♧ <b>Alarms</b></div>
+      <div class="od33-alarm-list">
+        <div class="good">● <span>No Critical Alarms</span></div>
+        <div class="good">● <span>Capacity Within Limit</span></div>
+        <div class="good">● <span>{{ mux.services|length }} Services Configured</span></div>
+        <div class="good">● <span>Configuration Loaded</span></div>
+      </div>
+      <a href="/validator" class="od33-outline-btn">▤ View Validator</a>
+    </article>
+  </section>
+
+  <section class="od33-middle-grid">
+    <article class="od33-panel od33-services-panel">
+      <div class="od33-panel-head"><div class="od33-panel-title">♧ <b>Services ({{ mux.services|length }})</b></div><a href="/services/new" class="od33-outline-btn small">＋ Add Service</a></div>
+      <div class="od33-service-table">
+        <div class="od33-service-head"><span>#</span><span>Service</span><span>Service ID</span><span>Bitrate</span><span>EEP</span><span>PTY</span><span>Language</span><span>CU</span><span>Encoder</span><span>Actions</span></div>
+        {% for s in mux.services %}
+        <div class="od33-service-row pro-service-row" data-service-index="{{ loop.index }}">
+          <div class="od33-num">{{ "%02d"|format(loop.index) }}</div>
+          <div class="od33-service-name"><div class="od33-service-logo">{{ loop.index }}</div><div><b>{{ s.name }}</b><span>{{ s.shortlabel }}</span><em>● READY</em></div></div>
+          <div class="od33-cell"><b>{{ s.service_id }}</b></div>
+          <div class="od33-cell"><b>{{ s.bitrate }} kbps</b></div>
+          <div class="od33-cell"><b>{{ s.protection }}</b></div>
+          <div class="od33-cell"><b>{{ s.pty }}</b></div>
+          <div class="od33-cell"><b>{{ s.language }}</b></div>
+          <div class="od33-cell"><b>—</b></div>
+          <div class="od33-encoder-cell"><span>Encoder {{ loop.index }}</span><div class="pro-audio-slot"></div></div>
+          <div class="od33-actions"><a href="/services/edit/{{ loop.index }}" title="Edit">✎</a><a href="/encoders/edit/{{ loop.index }}" title="Encoder">↻</a></div>
+          <div class="pro-meta-slot dashboard-pad-direct" data-pad-id="{{ loop.index }}"></div>
+        </div>
+        {% endfor %}
+      </div>
+    </article>
+
+    <aside class="od33-side-column">
+      <article class="od33-panel" id="now-playing">
+        <div class="od33-panel-title">♫ <b>Now Playing</b></div>
+        <div class="od33-now-playing"><div class="od33-cover">♪</div><div><b id="od33-now-artist">Waiting for metadata…</b><span id="od33-now-title">—</span><small id="od33-now-service">Live metadata</small></div></div>
+        <div class="od33-live-line"><span id="od33-now-time">--:--:--</span><b>Live</b></div>
+      </article>
+
+      <article class="od33-panel">
+        <div class="od33-panel-title">♧ <b>Ensemble Preview</b></div>
+        <div class="od33-quality">
+          <div><span>Audio Health</span><i><b style="width:95%"></b></i><strong>95%</strong></div>
+          <div><span>PAD Health</span><i><b style="width:95%"></b></i><strong>95%</strong></div>
+          <div><span>Config</span><i><b style="width:100%"></b></i><strong>100%</strong></div>
+        </div>
+        <small class="od33-last-update">Last Update: <span id="od33-quality-time">--:--:--</span></small>
+      </article>
+    </aside>
+  </section>
+
+  <section class="od33-panel od33-log-panel">
+    <div class="od33-panel-head"><div class="od33-panel-title">▣ <b>System Log</b></div><a href="/validator" class="od33-outline-btn small">View Status</a></div>
+    <div class="od33-log-table">
+      <div><span>Time</span><span>Level</span><span>Source</span><span>Message</span></div>
+      <div><span id="od33-log-time1">--:--:--</span><span class="info">INFO</span><span>ODR-DabMux</span><span>Multiplex service active</span></div>
+      <div><span id="od33-log-time2">--:--:--</span><span class="info">INFO</span><span>AudioEnc</span><span>{{ mux.services|length }} encoders configured</span></div>
+      <div><span id="od33-log-time3">--:--:--</span><span class="info">INFO</span><span>PadEnc</span><span>PAD/SLS subsystem active</span></div>
+      <div><span id="od33-log-time4">--:--:--</span><span class="info">INFO</span><span>Supervisor</span><span>Process supervision enabled</span></div>
+      <div><span id="od33-log-time5">--:--:--</span><span class="info">INFO</span><span>System</span><span>Configuration loaded from project.json</span></div>
+    </div>
+  </section>
+
+  <footer class="od33-footer"><span>v0.33 Professional</span><span>© OpenDAB Project</span></footer>
+</div>
+{% endblock %}

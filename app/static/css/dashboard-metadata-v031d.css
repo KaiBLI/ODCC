@@ -1,0 +1,93 @@
+
+/* ODCC v0.31d - visible Artist/Title metadata on Dashboard */
+
+.pro-meta-slot{
+  width:100% !important;
+  min-width:260px !important;
+  overflow:visible !important;
+}
+
+.odcc31-meta{
+  width:100%;
+  min-width:0;
+  padding:8px 10px;
+  border:1px solid #1b2d3c;
+  border-radius:8px;
+  background:#07111a;
+  box-sizing:border-box;
+}
+
+.odcc31-meta-top{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+}
+
+.odcc31-meta-mode{
+  flex:0 0 auto;
+  padding:2px 6px;
+  border-radius:5px;
+  font-size:9px;
+  font-weight:900;
+  line-height:1.2;
+  background:#0d3924;
+  color:#43df6c;
+  border:1px solid rgba(67,223,108,.22);
+}
+
+.odcc31-meta-mode.manual{
+  background:#46330b;
+  color:#ffc94d;
+  border-color:rgba(255,201,77,.22);
+}
+
+.odcc31-meta-now{
+  min-width:0;
+  color:#f4f7fb;
+  font-size:11px;
+  font-weight:700;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.odcc31-meta-bottom{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-top:5px;
+  font-size:9px;
+  font-weight:900;
+}
+
+.odcc31-meta-indicator{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  color:#43df6c;
+}
+
+.odcc31-meta-indicator.off{
+  color:#ff5b61;
+}
+
+.odcc31-meta-indicator::before{
+  content:"";
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:currentColor;
+  box-shadow:0 0 6px color-mix(in srgb,currentColor 55%,transparent);
+}
+
+.odcc31-meta-empty{
+  color:#889dad;
+  font-weight:600;
+}
+
+@media(max-width:1100px){
+  .pro-meta-slot{
+    min-width:0 !important;
+  }
+}

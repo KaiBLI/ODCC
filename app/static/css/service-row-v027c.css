@@ -1,0 +1,125 @@
+
+/* ODCC v0.27c - service row layout fix */
+
+.pro-service-row{
+  display:grid !important;
+  grid-template-columns:
+    56px
+    minmax(220px, 1.15fr)
+    minmax(180px, .78fr)
+    minmax(280px, 1.08fr)
+    130px
+    110px
+    42px !important;
+  gap:14px !important;
+  align-items:center !important;
+  position:relative !important;
+  overflow:hidden !important;
+}
+
+/* Service identity */
+.pro-service-row > .service-logo{
+  grid-column:1 !important;
+}
+
+.pro-service-row > .pro-service-name{
+  grid-column:2 !important;
+  min-width:0 !important;
+}
+
+/* VU meter belongs directly after station info */
+.pro-service-row > .pro-audio-slot{
+  grid-column:3 !important;
+  min-width:0 !important;
+  justify-self:stretch !important;
+}
+
+/* Metadata belongs directly after VU */
+.pro-service-row > .pro-meta-slot{
+  grid-column:4 !important;
+  min-width:0 !important;
+  justify-self:stretch !important;
+}
+
+/* Service ID / bitrate / edit */
+.pro-service-row > .pro-service-field:nth-of-type(1){
+  grid-column:5 !important;
+}
+
+.pro-service-row > .pro-service-field:nth-of-type(2){
+  grid-column:6 !important;
+}
+
+.pro-service-row > .pro-more{
+  grid-column:7 !important;
+  justify-self:end !important;
+}
+
+/* The injected live widgets must stay inside their slots */
+.pro-audio-slot > *,
+.pro-meta-slot > *{
+  max-width:100% !important;
+  width:100% !important;
+  box-sizing:border-box !important;
+  position:static !important;
+  transform:none !important;
+  margin:0 !important;
+}
+
+/* Remove floating/right-aligned leftovers from older scripts */
+.pro-service-row > .dashboard-audio-meter,
+.pro-service-row > .dashboard-pad-metadata,
+.pro-service-row > [class*="audio-meter"]:not(.pro-audio-slot *),
+.pro-service-row > [class*="metadata"]:not(.pro-meta-slot *){
+  position:static !important;
+  float:none !important;
+  right:auto !important;
+  left:auto !important;
+  top:auto !important;
+  bottom:auto !important;
+}
+
+/* Compact widget sizing */
+.pro-audio-slot [class*="audio-meter"],
+.pro-audio-slot .dashboard-audio-meter{
+  min-width:0 !important;
+}
+
+.pro-meta-slot [class*="metadata"],
+.pro-meta-slot .dashboard-pad-direct,
+.pro-meta-slot .dashboard-pad-metadata{
+  min-width:0 !important;
+  overflow:hidden !important;
+}
+
+.pro-meta-slot *{
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* Hide duplicate widgets after JS moves the canonical instance */
+.pro-service-row .odcc-v027c-duplicate{
+  display:none !important;
+}
+
+/* Responsive */
+@media(max-width:1280px){
+  .pro-service-row{
+    grid-template-columns:56px minmax(210px,1fr) minmax(170px,.8fr) minmax(230px,1fr) 115px 100px 40px !important;
+  }
+}
+
+@media(max-width:980px){
+  .pro-service-row{
+    grid-template-columns:56px 1fr 1fr !important;
+  }
+
+  .pro-service-row > .service-logo{grid-column:1 !important}
+  .pro-service-row > .pro-service-name{grid-column:2 / 4 !important}
+  .pro-service-row > .pro-audio-slot{grid-column:2 !important}
+  .pro-service-row > .pro-meta-slot{grid-column:3 !important}
+  .pro-service-row > .pro-service-field:nth-of-type(1){grid-column:2 !important}
+  .pro-service-row > .pro-service-field:nth-of-type(2){grid-column:3 !important}
+  .pro-service-row > .pro-more{grid-column:3 !important}
+}

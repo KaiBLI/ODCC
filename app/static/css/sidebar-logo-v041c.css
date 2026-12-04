@@ -1,0 +1,46 @@
+
+/* ==========================================================
+   ODCC v0.41c - Transparent Sidebar Logo
+   Removes old text branding and keeps only the ODCC logo.
+   ========================================================== */
+
+#odcc-sidebar-logo-v041c{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-sizing:border-box;
+    padding:8px 8px 14px;
+    margin:0 0 10px 0;
+    border-bottom:1px solid #2a3138;
+    background:transparent!important;
+    overflow:hidden;
+}
+
+#odcc-sidebar-logo-v041c img{
+    display:block;
+    width:180px;
+    max-width:100%;
+    height:auto;
+    max-height:130px;
+    object-fit:contain;
+    object-position:center;
+    margin:0 auto;
+    padding:0;
+    border:0;
+    background:transparent!important;
+    box-shadow:none!important;
+}
+
+/* Disable all older ODCC logo wrappers */
+.od41-logo-wrap,
+.od41a-sidebar-logo,
+#odcc-sidebar-logo-v041b{
+    display:none!important;
+}
+
+/* Hide legacy compact OpenDAB Control Center text branding
+   after JS identifies it. */
+.od41c-old-brand-hidden{
+    display:none!important;
+}

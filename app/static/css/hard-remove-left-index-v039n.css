@@ -1,0 +1,83 @@
+
+/* ODCC v0.39n
+   The first 01/02/... column is physically removed by JS.
+   These rules lay out the remaining nine columns.
+*/
+
+.od39n-services-table{
+  width:100%!important;
+  table-layout:fixed!important;
+}
+
+/* After removal:
+   1 Service
+   2 Service ID
+   3 Bitrate
+   4 EEP
+   5 PTY
+   6 Language
+   7 CU
+   8 Encoder
+   9 Actions
+*/
+.od39n-services-table th:nth-child(1),
+.od39n-services-table td:nth-child(1){width:240px!important;}
+
+.od39n-services-table th:nth-child(2),
+.od39n-services-table td:nth-child(2){width:125px!important;}
+
+.od39n-services-table th:nth-child(3),
+.od39n-services-table td:nth-child(3){width:95px!important;}
+
+.od39n-services-table th:nth-child(4),
+.od39n-services-table td:nth-child(4){width:65px!important;}
+
+.od39n-services-table th:nth-child(5),
+.od39n-services-table td:nth-child(5){width:70px!important;}
+
+.od39n-services-table th:nth-child(6),
+.od39n-services-table td:nth-child(6){width:110px!important;}
+
+.od39n-services-table th:nth-child(7),
+.od39n-services-table td:nth-child(7){width:65px!important;}
+
+.od39n-services-table th:nth-child(8),
+.od39n-services-table td:nth-child(8){width:300px!important;}
+
+.od39n-services-table th:nth-child(9),
+.od39n-services-table td:nth-child(9){width:95px!important;}
+
+/* Explicitly keep orange service number badge visible */
+.od39n-services-table td:nth-child(1) .od39k-service-number-badge{
+  display:inline-flex!important;
+}
+
+/* Normal stable rows */
+.od39n-services-table tbody tr{
+  height:104px!important;
+  min-height:104px!important;
+  max-height:104px!important;
+}
+.od39n-services-table tbody td{
+  height:104px!important;
+  min-height:104px!important;
+  max-height:104px!important;
+  vertical-align:middle!important;
+}
+
+/* Encoder is now col 8 */
+.od39n-services-table td:nth-child(8){
+  overflow:hidden!important;
+}
+.od39n-services-table td:nth-child(8) > *{
+  width:282px!important;
+  min-width:282px!important;
+  max-width:282px!important;
+  box-sizing:border-box!important;
+}
+.od39n-services-table td:nth-child(8) [class*="db"],
+.od39n-services-table td:nth-child(8) [class*="level"]{
+  white-space:nowrap!important;
+  word-break:normal!important;
+  overflow-wrap:normal!important;
+}

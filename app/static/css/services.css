@@ -1,0 +1,29 @@
+/* ODCC v0.5 Service Manager */
+.service-cards-wide{
+  grid-template-columns:1fr;
+}
+
+.service-card-pro{
+  justify-content:space-between;
+}
+
+.service-card-status{
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+
+.small-button{
+  margin-top:0 !important;
+  padding:9px 13px !important;
+}
+
+.form-panel{
+  max-width:1100px;
+}
+
+.form-actions{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}

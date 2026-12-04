@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Runtime
+logs/
+*.log
+*.pid
+*.sock
+
+# Local/private configuration
+.env
+.env.*
+config/project.json
+config/audio-gain.json
+config/audio-limiter.json
+
+# Backups and generated packages
+backups/
+*.tar.gz
+*.zip
+dist/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

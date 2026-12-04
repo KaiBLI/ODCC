@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% set page = "services" %}
+{% block title %}Services - OpenDAB{% endblock %}
+{% block header %}Service Manager{% endblock %}
+{% block subtitle %}{{ mux.services|length }} configured services · {{ mux.label }}{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>Service Manager</h2>
+    <a class="button orange" href="/services/new">+ Add Service</a>
+  </div>
+
+  <div class="service-cards service-cards-wide">
+    {% for s in mux.services %}
+    <article class="service-card service-card-pro">
+      <div class="service-card-logo">{{ loop.index }}</div>
+
+      <div class="service-audio-meter" data-encoder-index="{{ loop.index }}">
+  <div class="meter-line">
+    <span class="meter-label">L</span>
+    <div class="led-segments" data-ch="left"></div>
+    <span class="meter-db">−∞ dB</span>
+  </div>
+  <div class="meter-line">
+    <span class="meter-label">R</span>
+    <div class="led-segments" data-ch="right"></div>
+    <span class="meter-db">−∞ dB</span>
+  </div>
+  <div class="audio-state">
+    <span class="state">● NO AUDIO</span>
+    <span class="peak">WAITING</span>
+  </div>
+</div>
+
+      <div class="service-card-main">
+        <h3>{{ s.name }}</h3>
+        <p>{{ s.shortlabel }} · Service ID {{ s.service_id }}</p>
+
+        <div class="card-badges">
+          <span>{{ s.bitrate }} kbps</span>
+          <span>EEP {{ s.protection }}</span>
+          <span>ZMQ {{ s.zmq_port }}</span>
+          <span>PTY {{ s.pty }}</span>
+          <span>LANG {{ s.language }}</span>
+        </div>
+      </div>
+
+      <div class="service-card-status">
+        <div class="ready-dot">● READY</div>
+        <a class="button orange small-button" href="/services/edit/{{ loop.index0 }}">Edit</a>
+        <form method="post" action="/services/delete/{{ loop.index0 }}" onsubmit="return confirm('Service verwijderen?')">
+          <button class="button red small-button">Delete</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+<script src="/static/js/service-audio-meters.js"></script>
+{% endblock %}

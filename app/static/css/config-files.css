@@ -1,0 +1,7 @@
+.config-preview{
+  max-height:720px;
+  overflow:auto;
+  white-space:pre;
+  font-size:13px;
+  line-height:1.45;
+}

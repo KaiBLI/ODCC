@@ -1,0 +1,143 @@
+
+(function(){
+"use strict";
+
+const POLL_MS = 1000;
+const AUDIO_THRESHOLD_DB = -58;
+
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+
+function dbFromValue(v){
+  if(v === null || v === undefined || v === "") return -60;
+  let n=Number(v);
+  if(!Number.isFinite(n)) return -60;
+
+  // Already dBFS
+  if(n <= 6 && n >= -120) return clamp(n,-60,0);
+
+  // Raw ODR audio level
+  const a=Math.abs(n);
+  if(a===0) return -60;
+  if(a<=32768) return clamp(20*Math.log10(a/32768),-60,0);
+  return clamp(20*Math.log10(a/2147483647),-60,0);
+}
+
+function getEntry(data,index){
+  const keys=[
+    String(index),
+    index,
+    "radio"+index,
+    "odcc-audioenc-radio"+index
+  ];
+
+  for(const k of keys){
+    if(data && data[k] !== undefined) return data[k];
+  }
+
+  if(Array.isArray(data)) return data[index-1] || null;
+  if(data && Array.isArray(data.services)) return data.services[index-1] || null;
+  if(data && data.levels) return getEntry(data.levels,index);
+  return null;
+}
+
+function channel(obj,names){
+  if(!obj) return null;
+  for(const n of names){
+    if(obj[n] !== undefined) return obj[n];
+  }
+  if(obj.audiolevels){
+    for(const n of names){
+      if(obj.audiolevels[n] !== undefined) return obj.audiolevels[n];
+    }
+  }
+  return null;
+}
+
+function install(){
+  document.querySelectorAll(".odcc31-service-row").forEach((row,zero)=>{
+    row.dataset.serviceIndex=String(zero+1);
+
+    // Keep badge numbering correct even if template was cached/older.
+    const badge=row.querySelector(".service-logo");
+    if(badge) badge.textContent=String(zero+1);
+
+    const station=row.querySelector(".station");
+    if(!station) return;
+
+    let ready=[...station.querySelectorAll("em,span,small,b")]
+      .find(el=>/\bREADY\b/i.test((el.textContent||"").trim()));
+
+    if(!ready) return;
+
+    if(!ready.classList.contains("odcc31-ready-live")){
+      ready.classList.add("odcc31-ready-live","is-checking");
+      ready.textContent="CHECKING";
+    }
+  });
+}
+
+function setState(el,state){
+  el.classList.remove("is-ready","is-noaudio","is-checking");
+  el.classList.add(state);
+
+  if(state==="is-ready"){
+    el.textContent="READY";
+    el.title="Audio stream is actief";
+  }else if(state==="is-noaudio"){
+    el.textContent="NO AUDIO";
+    el.title="Geen live audio ontvangen";
+  }else{
+    el.textContent="CHECKING";
+    el.title="Status wordt gecontroleerd";
+  }
+}
+
+async function update(){
+  install();
+
+  try{
+    const r=await fetch("/api/audio-levels",{cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+
+    const data=await r.json();
+
+    document.querySelectorAll(".odcc31-service-row").forEach((row,zero)=>{
+      const index=Number(row.dataset.serviceIndex || zero+1);
+      const status=row.querySelector(".odcc31-ready-live");
+      if(!status) return;
+
+      const x=getEntry(data,index);
+      if(!x){
+        setState(status,"is-noaudio");
+        return;
+      }
+
+      const l=dbFromValue(channel(x,["left","l","L","level_left","left_db","db_left"]));
+      const rr=dbFromValue(channel(x,["right","r","R","level_right","right_db","db_right"]));
+
+      let live;
+      if(x.active !== undefined){
+        live=!!x.active;
+      }else{
+        live=(l>AUDIO_THRESHOLD_DB || rr>AUDIO_THRESHOLD_DB);
+      }
+
+      setState(status, live ? "is-ready" : "is-noaudio");
+    });
+  }catch(e){
+    /* ODCC stable READY: keep previous state while polling */
+  }
+}
+
+function start(){
+  install();
+  update();
+  setInterval(update,POLL_MS);
+}
+
+if(document.readyState==="loading"){
+  document.addEventListener("DOMContentLoaded",start,{once:true});
+}else{
+  start();
+}
+})();

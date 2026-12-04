@@ -1,0 +1,116 @@
+
+/* ODCC v0.26b - centered professional layout fix */
+
+body.odcc-v026{
+  width:100% !important;
+  min-width:0 !important;
+  overflow-x:hidden !important;
+}
+
+body.odcc-v026 main,
+body.odcc-v026 .main,
+body.odcc-v026 .content{
+  width:100% !important;
+  max-width:none !important;
+  min-width:0 !important;
+  box-sizing:border-box !important;
+}
+
+/* Center the complete dashboard inside the usable area */
+body.odcc-v026 .odcc-v026-topbar,
+body.odcc-v026 .odcc-v026-status-grid,
+body.odcc-v026 .odcc-v026-main-grid,
+body.odcc-v026 .odcc-v026-footer{
+  width:min(100%, 1480px) !important;
+  max-width:1480px !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+  box-sizing:border-box !important;
+}
+
+/* Original service section and other dashboard blocks */
+body.odcc-v026 main > .panel,
+body.odcc-v026 main > .card,
+body.odcc-v026 main > section,
+body.odcc-v026 .main > .panel,
+body.odcc-v026 .main > .card,
+body.odcc-v026 .main > section,
+body.odcc-v026 .content > .panel,
+body.odcc-v026 .content > .card,
+body.odcc-v026 .content > section{
+  width:min(100%, 1480px) !important;
+  max-width:1480px !important;
+  margin-left:auto !important;
+  margin-right:auto !important;
+  box-sizing:border-box !important;
+}
+
+/* Exact desktop proportions */
+body.odcc-v026 .odcc-v026-main-grid{
+  grid-template-columns:minmax(560px,1.55fr) minmax(300px,.72fr) minmax(320px,.78fr) !important;
+  gap:16px !important;
+  align-items:stretch !important;
+}
+
+body.odcc-v026 .odcc-v026-status-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:16px !important;
+}
+
+/* Avoid inherited narrow widths */
+body.odcc-v026 .odcc-v026-main-grid > *,
+body.odcc-v026 .odcc-v026-status-grid > *{
+  width:auto !important;
+  min-width:0 !important;
+  max-width:none !important;
+}
+
+/* The professional cards should not collapse */
+body.odcc-v026 .odcc-v026-status-card{
+  min-width:0 !important;
+  width:100% !important;
+}
+
+/* Clean up old top cards that remained visible */
+body.odcc-v026 .odcc-v026-old-top-hidden{
+  display:none !important;
+}
+
+/* Spacious service area */
+body.odcc-v026 .service-row,
+body.odcc-v026 .service-card{
+  width:100% !important;
+  box-sizing:border-box !important;
+}
+
+/* Responsive */
+@media (max-width:1550px){
+  body.odcc-v026 .odcc-v026-topbar,
+  body.odcc-v026 .odcc-v026-status-grid,
+  body.odcc-v026 .odcc-v026-main-grid,
+  body.odcc-v026 .odcc-v026-footer{
+    width:calc(100% - 28px) !important;
+  }
+}
+@media (max-width:1250px){
+  body.odcc-v026 .odcc-v026-main-grid{
+    grid-template-columns:1fr 1fr !important;
+  }
+  body.odcc-v026 .odcc-v026-main-grid > *:first-child{
+    grid-column:1/-1 !important;
+  }
+}
+@media (max-width:980px){
+  body.odcc-v026 .odcc-v026-status-grid{
+    grid-template-columns:1fr 1fr !important;
+  }
+}
+@media (max-width:720px){
+  body.odcc-v026 .odcc-v026-status-grid,
+  body.odcc-v026 .odcc-v026-main-grid{
+    grid-template-columns:1fr !important;
+  }
+  body.odcc-v026 .odcc-v026-main-grid > *:first-child{
+    grid-column:auto !important;
+  }
+}

@@ -1,0 +1,146 @@
+import base64, json, re, subprocess, urllib.request
+from pathlib import Path
+
+PADROOT=Path("/home/odr/pad")
+PROJECT=Path("/home/odr/opendab-control-center/config/project.json")
+MUX=Path("/home/odr/config/dabmux.conf")
+HELPER="http://127.0.0.1:8092"
+INVALID_META={"","-","--","unknown","unknown artist","unknown title","stream","radio","ui","uu","n/a","none"}
+
+def _helper_get(path):
+    try:
+        with urllib.request.urlopen(HELPER+path,timeout=2) as r:
+            return json.loads(r.read().decode())
+    except Exception:
+        return {"ok":False,"programs":{}}
+
+def _helper_post(path):
+    try:
+        req=urllib.request.Request(HELPER+path,data=b"",method="POST")
+        with urllib.request.urlopen(req,timeout=4) as r:
+            return json.loads(r.read().decode())
+    except Exception as e:
+        return {"ok":False,"result":str(e)}
+
+def _names():
+    names=[]
+    try:
+        data=json.loads(PROJECT.read_text())
+        for s in data["multiplexes"][0].get("services",[]):
+            names.append(s.get("name") or s.get("label") or f"Radio {len(names)+1}")
+    except Exception: pass
+    if names:return names
+    try:
+        txt=MUX.read_text()
+        for block in re.findall(r'srv_radio\d+\s*\{(.*?)\}',txt,re.S):
+            m=re.search(r'^\s*label\s+"([^"]+)"',block,re.M)
+            names.append(m.group(1) if m else f"Radio {len(names)+1}")
+    except Exception: pass
+    return names
+
+def _parse_dls(path):
+    if not path.exists():
+        return {"display":"","artist":"","title":"","valid":False}
+
+    lines=[x.strip() for x in path.read_text(errors="ignore").splitlines()]
+    visible=[]
+    inp=False
+    for line in lines:
+        if line.startswith("##### parameters {"):
+            inp=True
+            continue
+        if line.startswith("##### parameters }"):
+            inp=False
+            continue
+        if inp:
+            continue
+        if line:
+            visible.append(line)
+
+    display=" ".join(visible).strip()
+    if not display:
+        return {"display":"","artist":"","title":"","valid":False}
+
+    artist=""
+    title=""
+    if " - " in display:
+        artist,title=[x.strip() for x in display.split(" - ",1)]
+        bad=lambda v:v.strip().lower() in INVALID_META
+        if artist and title and not bad(artist) and not bad(title):
+            return {"display":display,"artist":artist,"title":title,"valid":True}
+
+    # Free-form DLS / programme text is valid metadata too.
+    bad=lambda v:v.strip().lower() in INVALID_META
+    if not bad(display):
+        return {"display":display,"artist":"","title":display,"valid":True}
+
+    return {"display":"","artist":"","title":"","valid":False}
+
+def _logo_data(path):
+    if not path.exists(): return None
+    try:return "data:image/png;base64,"+base64.b64encode(path.read_bytes()).decode()
+    except Exception:return None
+
+def list_pad_services():
+    names=_names()
+    stat=_helper_get("/status")
+    programs=stat.get("programs",{})
+    count=max(len(names),len([k for k in programs if k.startswith("odcc-audioenc-radio")]))
+    out=[]
+    for i in range(1,count+1):
+        d=PADROOT/f"radio{i}"
+        meta={}
+        try: meta=json.loads((d/"metadata.json").read_text())
+        except Exception: pass
+        dls=_parse_dls(d/"dls.txt")
+        forced=""
+        try: forced=(d/"metadata_mode.txt").read_text(errors="ignore").strip().upper()
+        except Exception: pass
+        mode="MANUAL" if forced=="MANUAL" else "AUTO"
+        artist=dls["artist"] if (mode=="AUTO" and dls["valid"]) else (meta.get("artist","") if mode=="MANUAL" else "")
+        title=dls["title"] if (mode=="AUTO" and dls["valid"]) else (meta.get("title","") if mode=="MANUAL" else "")
+        out.append({
+            "id":i,
+            "name":names[i-1] if i-1<len(names) else f"Radio {i}",
+            "artist":artist,
+            "title":title,
+            "dls":dls["display"] if dls["valid"] else "",
+            "mode":mode,
+            "has_metadata":dls["valid"],
+            "pad_running":programs.get(f"odcc-padenc-radio{i}",{}).get("state")=="RUNNING",
+            "audio_running":programs.get(f"odcc-audioenc-radio{i}",{}).get("state")=="RUNNING",
+            "logo_data":_logo_data(d/"slides/station-logo.png")
+        })
+    return out
+
+def set_manual_metadata(index,artist,title):
+    d=PADROOT/f"radio{index}"; d.mkdir(parents=True,exist_ok=True)
+    artist=(artist or "").strip(); title=(title or "").strip()
+    (d/"metadata_mode.txt").write_text("MANUAL\n")
+    (d/"metadata.json").write_text(json.dumps({"artist":artist,"title":title},indent=2))
+    dls=" - ".join(v for v in (artist,title) if v) or " "
+    (d/"dls.txt").write_text(dls+"\n")
+    _helper_post(f"/restart/pad/{index}")
+    return {"ok":True,"dls":dls}
+
+def set_auto_mode(index):
+    d=PADROOT/f"radio{index}"; d.mkdir(parents=True,exist_ok=True)
+    (d/"metadata_mode.txt").write_text("AUTO\n")
+    return {"ok":True,"mode":"AUTO"}
+
+def restart_pad(index):
+    return _helper_post(f"/restart/pad/{index}")
+
+def save_logo(index,b64data):
+    raw=base64.b64decode(b64data or "")
+    d=PADROOT/f"radio{index}/slides"; d.mkdir(parents=True,exist_ok=True)
+    src=d/"upload.tmp"; dst=d/"station-logo.png"
+    src.write_bytes(raw)
+    result=subprocess.run([
+        "/usr/bin/convert",str(src),"-resize","320x240>",
+        "-gravity","center","-background","black",
+        "-extent","320x240",str(dst)
+    ],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    src.unlink(missing_ok=True)
+    _helper_post(f"/restart/pad/{index}")
+    return {"ok":result.returncode==0,"message":result.stdout.decode(errors="ignore")}

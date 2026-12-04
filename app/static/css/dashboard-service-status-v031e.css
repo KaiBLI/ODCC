@@ -1,0 +1,63 @@
+
+/* ODCC v0.31e - Dashboard service numbering + live READY status */
+
+.odcc31-service-row .service-logo{
+  position:relative;
+  width:44px !important;
+  height:44px !important;
+  border-radius:12px !important;
+  display:grid !important;
+  place-items:center !important;
+  background:linear-gradient(180deg,#ff8518,#ff6500) !important;
+  color:#fff !important;
+  font-size:19px !important;
+  font-weight:900 !important;
+  line-height:1 !important;
+  box-shadow:0 7px 16px rgba(0,0,0,.22) !important;
+}
+
+/* READY indicator on Dashboard */
+.odcc31-ready-live{
+  display:inline-flex !important;
+  align-items:center;
+  gap:5px;
+  font-style:normal !important;
+  font-size:11px !important;
+  font-weight:800 !important;
+  letter-spacing:.01em;
+  color:#91a7b9 !important;
+}
+
+.odcc31-ready-live::before{
+  content:"";
+  display:inline-block;
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#72899a;
+  box-shadow:0 0 0 1px rgba(255,255,255,.05);
+}
+
+.odcc31-ready-live.is-ready{
+  color:#43df6c !important;
+}
+.odcc31-ready-live.is-ready::before{
+  background:#43df6c;
+  box-shadow:0 0 7px rgba(67,223,108,.65);
+}
+
+.odcc31-ready-live.is-noaudio{
+  color:#ff5b61 !important;
+}
+.odcc31-ready-live.is-noaudio::before{
+  background:#ff5b61;
+  box-shadow:0 0 7px rgba(255,91,97,.45);
+}
+
+.odcc31-ready-live.is-checking{
+  color:#e4aa2e !important;
+}
+.odcc31-ready-live.is-checking::before{
+  background:#e4aa2e;
+  box-shadow:0 0 6px rgba(228,170,46,.35);
+}

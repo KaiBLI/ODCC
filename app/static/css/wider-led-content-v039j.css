@@ -1,0 +1,90 @@
+
+/* ============================================================
+   ODCC v0.39j - Wider LED Content
+   Makes the actual LED meter area wider, not just the outer box.
+   ============================================================ */
+
+/* Keep encoder column wide */
+.od39f-fixed-services-table th:nth-child(9),
+.od39f-fixed-services-table td:nth-child(9){
+    width:300px!important;
+    min-width:300px!important;
+    max-width:300px!important;
+}
+
+/* Widen encoder box itself */
+.od39h-vu-box,
+.od39f-fixed-services-table td:nth-child(9) > *{
+    width:282px!important;
+    min-width:282px!important;
+    max-width:282px!important;
+}
+
+/* Give dB readout its own fixed space */
+.od39h-vu-box [class*="db"],
+.od39h-vu-box [class*="level"],
+.od39f-fixed-services-table td:nth-child(9) [class*="db"],
+.od39f-fixed-services-table td:nth-child(9) [class*="level"]{
+    width:60px!important;
+    min-width:60px!important;
+    max-width:60px!important;
+    flex:0 0 60px!important;
+    white-space:nowrap!important;
+    text-align:right!important;
+}
+
+/* Actual L/R rows get more room */
+.od39h-vu-box .od39h-meter-row{
+    width:100%!important;
+    display:flex!important;
+    align-items:center!important;
+    gap:5px!important;
+    overflow:hidden!important;
+}
+
+/* L/R label fixed and small */
+.od39h-vu-box .od39h-meter-row > :first-child{
+    flex:0 0 12px!important;
+    width:12px!important;
+    min-width:12px!important;
+    max-width:12px!important;
+}
+
+/* The LED content / track gets the extra width */
+.od39h-vu-box .od39h-meter-row [class*="track"],
+.od39h-vu-box .od39h-meter-row [class*="leds"],
+.od39h-vu-box .od39h-meter-row [class*="segments"],
+.od39h-vu-box .od39h-meter-row [class*="meter"]:not([class*="row"]),
+.od39h-vu-box .od39h-meter-row > div:nth-child(2){
+    flex:1 1 auto!important;
+    width:auto!important;
+    min-width:0!important;
+    max-width:none!important;
+}
+
+/* Slightly wider individual LED blocks */
+.od39h-vu-box .od39h-meter-row [class*="segment"],
+.od39h-vu-box .od39h-meter-row .od39e-led{
+    width:7px!important;
+    min-width:7px!important;
+    max-width:7px!important;
+    height:2px!important;
+    min-height:2px!important;
+    max-height:2px!important;
+}
+
+/* Keep gaps tight so total bar becomes wider without wrapping */
+.od39h-vu-box .od39h-meter-row [class*="track"],
+.od39h-vu-box .od39h-meter-row [class*="leds"],
+.od39h-vu-box .od39h-meter-row [class*="segments"]{
+    gap:1px!important;
+    column-gap:1px!important;
+}
+
+/* No wrapping anywhere inside the meter */
+.od39h-vu-box .od39h-meter-row,
+.od39h-vu-box .od39h-meter-row *{
+    white-space:nowrap!important;
+    word-break:normal!important;
+    overflow-wrap:normal!important;
+}

@@ -1,0 +1,14 @@
+.country-help{
+  grid-column:1/-1;
+  background:#101720;
+  border:1px solid rgba(255,122,0,.18);
+  border-radius:14px;
+  padding:14px;
+  color:#aebbd0;
+  line-height:1.5;
+}
+.country-help b{color:#ff9d2e}
+#ecc-field,#country-id-field,#itu-code-field,#channel-field,#frequency-field{
+  color:#ff9d2e;
+  font-weight:900;
+}

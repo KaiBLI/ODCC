@@ -1,0 +1,7 @@
+/* ODCC v0.6 Add/Delete service */
+.service-card-status form{
+  margin:0;
+}
+.service-card-status .red{
+  background:#812626 !important;
+}

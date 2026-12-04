@@ -1,0 +1,128 @@
+/* ODCC v0.7 Audio Encoder Manager */
+.encoder-grid{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:18px;
+}
+
+.encoder-card{
+  background:#101720;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:20px;
+  padding:18px;
+  box-shadow:0 20px 45px rgba(0,0,0,.25);
+}
+
+.encoder-top{
+  display:flex;
+  align-items:center;
+  gap:15px;
+  margin-bottom:16px;
+}
+
+.encoder-logo{
+  width:58px;
+  height:58px;
+  border-radius:17px;
+  background:linear-gradient(135deg,#ff3d00,var(--orange));
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:900;
+  box-shadow:0 0 22px rgba(255,122,0,.25);
+}
+
+.encoder-top h3{
+  margin:0;
+  font-size:20px;
+}
+
+.encoder-top p{
+  margin:4px 0 0;
+  color:var(--muted);
+}
+
+.encoder-state{
+  margin-left:auto;
+  color:var(--green);
+  font-weight:900;
+  font-size:12px;
+}
+
+.encoder-metrics{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+  margin-bottom:16px;
+}
+
+.encoder-metrics div{
+  background:#0b1118;
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:13px;
+  padding:11px;
+}
+
+.encoder-metrics span{
+  display:block;
+  color:var(--muted);
+  font-size:12px;
+}
+
+.encoder-metrics b{
+  display:block;
+  margin-top:3px;
+  color:#fff;
+}
+
+.vu-wrap{
+  background:#0b1118;
+  border:1px solid rgba(255,255,255,.06);
+  border-radius:14px;
+  padding:12px;
+  margin-bottom:15px;
+}
+
+.vu-row{
+  display:grid;
+  grid-template-columns:20px 1fr;
+  gap:10px;
+  align-items:center;
+  margin:7px 0;
+}
+
+.vu-row span{
+  color:var(--muted);
+  font-weight:900;
+}
+
+.vu{
+  height:10px;
+  background:#222c36;
+  border-radius:999px;
+  overflow:hidden;
+}
+
+.vu i{
+  display:block;
+  height:100%;
+  background:linear-gradient(90deg,var(--green),var(--orange));
+  border-radius:999px;
+}
+
+.encoder-actions{
+  display:flex;
+  gap:9px;
+}
+
+.encoder-actions form{
+  margin:0;
+}
+
+.encoder-actions .button{
+  margin:0;
+}
+
+@media(max-width:1100px){
+  .encoder-grid{grid-template-columns:1fr}
+}

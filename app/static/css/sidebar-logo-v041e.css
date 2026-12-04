@@ -1,0 +1,49 @@
+
+/* ==========================================================
+   ODCC v0.41e - REAL SIDEBAR LOGO FIX
+   Definitively replaces everything above Dashboard with logo.
+   ========================================================== */
+
+#odcc-brand-v041e{
+    width:100%;
+    height:165px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    box-sizing:border-box;
+    padding:10px 10px 14px;
+    margin:0 0 12px 0;
+    background:transparent!important;
+    border-bottom:1px solid #2b3239;
+    overflow:hidden;
+    flex:0 0 auto;
+}
+
+#odcc-brand-v041e img{
+    display:block;
+    width:188px;
+    max-width:calc(100% - 8px);
+    height:auto;
+    max-height:145px;
+    object-fit:contain;
+    object-position:center;
+    margin:0 auto;
+    padding:0;
+    border:0;
+    background:transparent!important;
+    box-shadow:none!important;
+}
+
+/* Previous logo fixes */
+.od41-logo-wrap,
+.od41a-sidebar-logo,
+#odcc-sidebar-logo-v041b,
+#odcc-sidebar-logo-v041c,
+#odcc-sidebar-brand-v041d{
+    display:none!important;
+}
+
+/* Runtime-marked legacy branding */
+.od41e-hide{
+    display:none!important;
+}

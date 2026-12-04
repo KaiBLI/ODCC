@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <title>{% block title %}OpenDAB Control Center{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+<link rel="stylesheet" href="/static/css/pad-sls-dashboard.css?v=019">
+<link rel="stylesheet" href="/static/css/service-audio-meters.css">
+  <link rel="stylesheet" href="/static/css/audioenc-deploy.css">
+  <link rel="stylesheet" href="/static/css/validator.css">
+  <link rel="stylesheet" href="/static/css/config-files.css">
+  <link rel="stylesheet" href="/static/css/multiplex-dabdb.css">
+  <link rel="stylesheet" href="/static/css/config.css">
+  <link rel="stylesheet" href="/static/css/services.css">
+  <link rel="stylesheet" href="/static/css/services-extra.css">
+  <link rel="stylesheet" href="/static/css/encoders.css">
+  <link rel="stylesheet" href="/static/css/encoder-config.css">
+  <link rel="stylesheet" href="/static/css/v023.css?v=023">
+  <link rel="stylesheet" href="/static/css/pad-top-status.css?v=023e">
+  <link rel="stylesheet" href="/static/css/capacity-font-smaller.css?v=023f">
+  <link rel="stylesheet" href="/static/css/dashboard-v027-final.css?v=027">
+  <link rel="stylesheet" href="/static/css/capacity-dynamic-colors.css?v=027b">
+  <link rel="stylesheet" href="/static/css/pro-ui-v031.css?v=031">
+  <link rel="stylesheet" href="/static/css/dashboard-vu-v031a.css?v=031a">
+  <link rel="stylesheet" href="/static/css/button-contrast-v031b.css?v=031b">
+  <link rel="stylesheet" href="/static/css/service-ready-led-v031c.css?v=031c">
+  <link rel="stylesheet" href="/static/css/dashboard-metadata-v031d.css?v=031d">
+  <link rel="stylesheet" href="/static/css/dashboard-service-status-v031e.css?v=031e">
+  <link rel="stylesheet" href="/static/css/services-audioenc-number-ready-v031f.css?v=031f">
+  <link rel="stylesheet" href="/static/css/pro-interface-v033.css?v=033">
+  <link rel="stylesheet" href="/static/css/stereo-vu-v033a.css?v=033a">
+  <link rel="stylesheet" href="/static/css/pro-all-pages-v034.css?v=034">
+  <link rel="stylesheet" href="/static/css/service-manager-v034a.css?v=034a">
+  <link rel="stylesheet" href="/static/css/service-pty-language-v034c.css?v=034c">
+  <link rel="stylesheet" href="/static/css/multiplex-professional-v034d.css?v=034d">
+  <link rel="stylesheet" href="/static/css/audioenc-layout-repair-v034f.css?v=034f">
+  <link rel="stylesheet" href="/static/css/audio-gain-v035.css?v=035">
+  <link rel="stylesheet" href="/static/css/pad-manual-metadata-v037a.css?v=037a">
+  <link rel="stylesheet" href="/static/css/dashboard-nowplaying-v039b.css?v=039b">
+  <link rel="stylesheet" href="/static/css/dashboard-service-table-stability-v039d.css?v=039d">
+  <link rel="stylesheet" href="/static/css/audio-led-flat-v039e.css?v=039e">
+  <link rel="stylesheet" href="/static/css/dashboard-fixed-columns-v039f.css?v=039f">
+  <link rel="stylesheet" href="/static/css/ultra-flat-vu-v039g.css?v=039g">
+  <link rel="stylesheet" href="/static/css/fixed-vu-vertical-v039h.css?v=039h">
+  <link rel="stylesheet" href="/static/css/wider-vu-db-fix-v039i.css?v=039i">
+  <link rel="stylesheet" href="/static/css/wider-led-content-v039j.css?v=039j">
+  <link rel="stylesheet" href="/static/css/services-stacked-v039k.css?v=039k">
+  <link rel="stylesheet" href="/static/css/remove-left-numbers-keep-orange-v039l.css?v=039l">
+  <link rel="stylesheet" href="/static/css/remove-first-service-column-v039m.css?v=039m">
+  <link rel="stylesheet" href="/static/css/hard-remove-left-index-v039n.css?v=039n">
+  <link rel="stylesheet" href="/static/css/center-service-columns-v039o.css?v=039o">
+  <link rel="stylesheet" href="/static/css/about-v040.css?v=040">
+<link rel="stylesheet" href="/static/css/about-v040c.css?v=040c">
+<link rel="stylesheet" href="/static/css/about-v040e.css?v=040e">
+<link rel="stylesheet" href="/static/css/sidebar-logo-v041f.css?v=041f">
+<link rel="stylesheet" href="/static/css/top-status-right-v041g.css?v=041g">
+<link rel="stylesheet" href="/static/css/sidebar-hide-admin-v041h.css?v=041h">
+<link rel="stylesheet" href="/static/css/avt-vu-meters-v042a.css?v=042a">
+<link rel="stylesheet" href="/static/css/audio-limiter-toggle-v042c.css?v=042c">
+</head>
+<body>
+  <aside class="sidebar">
+  <div class="od41f-sidebar-brand"><img src="/static/img/odcc-logo-transparent.png?v=041f" alt="ODCC OpenDAB Control Center"></div>
+    </div>
+  </div>
+  <nav class="nav">
+    <a class="{% if page=='dashboard' %}active{% endif %} od41h-hidden-nav" href="/">⌂ &nbsp; Dashboard</a>
+    <a class="{% if page=='multiplex' %}active{% endif %}" href="/multiplex">☷ &nbsp; Multiplex</a>
+    <a class="{% if page=='services' %}active{% endif %}" href="/services">▣ &nbsp; Services</a>
+    <a class="{% if page=='encoders' %}active{% endif %}" href="/encoders">◉ &nbsp; Audio Encoders</a>
+    <a href="/pad">▤ &nbsp; PAD / SLS</a>
+    <a href="/config">◫ &nbsp; Outputs</a>
+    <a href="/#now-playing">▷ &nbsp; Now Playing</a>
+    <a href="/validator">◇ &nbsp; Logs / Validator</a>
+    <a href="/config-files">⚙ &nbsp; System</a>
+    <a href="/config">⌁ &nbsp; Maintenance</a>
+    <a href="/config">⚙ &nbsp; Settings</a>
+    <a href="/about">ⓘ &nbsp; About</a>
+  </nav>
+</aside>
+
+  <main class="main">
+    <header class="topbar">
+<div class="top-status system-live">
+        <span class="sys-pill">🕒 <b id="sys-time">--:--</b></span>
+        <span class="sys-pill">CPU <b id="sys-cpu">--</b></span>
+        <span class="sys-pill">RAM <b id="sys-ram">--</b></span>
+        <span class="sys-pill">🌡 <b id="sys-temp">--</b></span>
+        <span class="sys-pill">SSD <b id="sys-disk">--</b></span>
+        <span class="sys-pill">UP <b id="sys-uptime">--</b></span>
+        <span class="badge online">● ONLINE</span>
+      </div>
+    </header>
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/js/dashboard.js"></script>
+<script src="/static/js/dynamic-capacity.js?v=023"></script>
+  <script src="/static/js/pad-top-status.js?v=023e"></script>
+  <script src="/static/js/dashboard-v027-final.js?v=027"></script>
+  <script src="/static/js/capacity-dynamic-colors.js?v=027b"></script>
+  <script src="/static/js/pro-ui-v031.js?v=031"></script>
+  <script src="/static/js/dashboard-vu-v031a.js?v=031a"></script>
+  <script src="/static/js/service-ready-led-v031c.js?v=031c"></script>
+  <script src="/static/js/dashboard-metadata-v031d.js?v=031d"></script>
+  <script src="/static/js/dashboard-service-status-v031e.js?v=031e"></script>
+  <script src="/static/js/services-audioenc-number-ready-v031f.js?v=031f"></script>
+  <script src="/static/js/pro-interface-v033.js?v=033"></script>
+  <script src="/static/js/stereo-vu-v033a.js?v=033a"></script>
+  <script src="/static/js/service-manager-v034a.js?v=034a"></script>
+  <script src="/static/js/service-names-bitrate-v034b.js?v=034b"></script>
+  <script src="/static/js/service-pty-language-v034c.js?v=034c"></script>
+  <script src="/static/js/multiplex-professional-v034d.js?v=034d"></script>
+  <script src="/static/js/audioenc-layout-repair-v034f.js?v=034f"></script>
+  <script src="/static/js/audio-gain-v035.js?v=035"></script>
+  <script src="/static/js/service-delete-fix-v036c.js?v=036c"></script>
+  <script src="/static/js/pad-manual-metadata-v037a.js?v=037a"></script>
+  <script src="/static/js/dashboard-nowplaying-v039b.js?v=039b"></script>
+  <script src="/static/js/dashboard-service-table-stability-v039d.js?v=039d"></script>
+  <script src="/static/js/audio-led-flat-v039e.js?v=039e"></script>
+  <script src="/static/js/dashboard-fixed-columns-v039f.js?v=039f"></script>
+  <script src="/static/js/fixed-vu-vertical-v039h.js?v=039h"></script>
+  <script src="/static/js/services-stacked-v039k.js?v=039k"></script>
+  <script src="/static/js/remove-first-service-column-v039m.js?v=039m"></script>
+  <script src="/static/js/hard-remove-left-index-v039n.js?v=039n"></script>
+<script src="/static/js/avt-vu-meters-v042a.js?v=042a"></script>
+<script src="/static/js/audio-limiter-toggle-v042c.js?v=042c"></script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+
+/* ==========================================================
+   ODCC v0.42a - AVT-style VU meters
+   Converts the existing segmented LED meters into thin,
+   professional broadcast-style horizontal level bars.
+   The existing live meter logic remains untouched.
+   ========================================================== */
+
+.od42a-avt-meter {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0 !important;
+
+    width: 100% !important;
+    min-width: 165px !important;
+    max-width: 320px !important;
+    height: 5px !important;
+    min-height: 5px !important;
+
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+
+    background: #252b31 !important;
+    border: 1px solid #3a424a !important;
+    border-radius: 1px !important;
+    box-shadow: inset 0 0 2px rgba(0,0,0,.85) !important;
+}
+
+/* Existing LED segments become a continuous strip */
+.od42a-avt-meter > * {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 3px !important;
+    min-height: 3px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* AVT-like reference / peak marker near the upper range */
+.od42a-avt-meter::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: 86%;
+    width: 2px;
+    background: #f39a2f;
+    opacity: .95;
+    pointer-events: none;
+    z-index: 5;
+}
+
+/* Make the two stereo rows compact like professional broadcast meters */
+.od42a-meter-row {
+    min-height: 8px !important;
+    height: 8px !important;
+    line-height: 8px !important;
+    margin: 1px 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+}
+
+/* Keep L / R labels small and aligned */
+.od42a-meter-row > :first-child {
+    flex: 0 0 auto !important;
+}
+
+/* Keep dB values tight beside the meter */
+.od42a-meter-db {
+    min-width: 48px !important;
+    width: 48px !important;
+    text-align: right !important;
+    white-space: nowrap !important;
+    font-variant-numeric: tabular-nums !important;
+}
+
+/* Encoder box: flatter, closer to the AVT layout */
+.od42a-encoder-box {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+}
+
+/* Prevent legacy meter CSS from reintroducing gaps */
+.od42a-avt-meter [style*="margin"] {
+    margin: 0 !important;
+}
+
+/* A little extra width on wide screens */
+@media (min-width: 1450px) {
+    .od42a-avt-meter {
+        min-width: 185px !important;
+        max-width: 350px !important;
+    }
+}

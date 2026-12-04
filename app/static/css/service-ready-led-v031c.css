@@ -1,0 +1,50 @@
+
+/* ODCC v0.31c - Live READY LED based on real AudioEnc activity */
+
+.odcc-ready-live{
+  display:inline-flex !important;
+  align-items:center;
+  gap:5px;
+  font-size:11px;
+  font-weight:800;
+  color:#93a8ba !important;
+  white-space:nowrap;
+}
+
+.odcc-ready-live::before{
+  content:"";
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  display:inline-block;
+  background:#6f8495;
+  box-shadow:0 0 0 1px rgba(255,255,255,.05);
+  transition:background .2s ease, box-shadow .2s ease;
+}
+
+/* Stream/encoder really has live audio */
+.odcc-ready-live.is-live{
+  color:#43df6c !important;
+}
+.odcc-ready-live.is-live::before{
+  background:#43df6c;
+  box-shadow:0 0 8px rgba(67,223,108,.65);
+}
+
+/* Encoder exists, but no audio / stream not usable */
+.odcc-ready-live.is-offline{
+  color:#ff5b61 !important;
+}
+.odcc-ready-live.is-offline::before{
+  background:#ff5b61;
+  box-shadow:0 0 7px rgba(255,91,97,.45);
+}
+
+/* Waiting for fresh API data */
+.odcc-ready-live.is-checking{
+  color:#e0a72e !important;
+}
+.odcc-ready-live.is-checking::before{
+  background:#e0a72e;
+  box-shadow:0 0 6px rgba(224,167,46,.35);
+}

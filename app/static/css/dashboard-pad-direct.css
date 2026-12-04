@@ -1,0 +1,66 @@
+.dashboard-pad-direct{
+  width:280px;
+  min-width:240px;
+  padding:8px 10px;
+  background:#0b1118;
+  border:1px solid rgba(255,255,255,.055);
+  border-radius:10px;
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  align-self:center;
+}
+
+.dashboard-pad-direct-top{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+}
+
+.dashboard-pad-direct .pad-mode{
+  flex:0 0 auto;
+  padding:2px 6px;
+  border-radius:5px;
+  font-size:8px;
+  font-weight:900;
+}
+
+.dashboard-pad-direct .pad-mode.auto{
+  color:#52e978;
+  background:rgba(82,233,120,.12);
+}
+
+.dashboard-pad-direct .pad-mode.manual{
+  color:#ffc44d;
+  background:rgba(255,196,77,.12);
+}
+
+.dashboard-pad-direct .pad-now{
+  min-width:0;
+  color:#e7edf5;
+  font-size:10px;
+  font-weight:800;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.dashboard-pad-direct-bottom{
+  display:flex;
+  gap:10px;
+  color:#8295aa;
+  font-size:8px;
+  font-weight:900;
+}
+
+.dashboard-pad-direct .ok{color:#52e978}
+.dashboard-pad-direct .bad{color:#ff6268}
+
+@media(max-width:1250px){
+  .dashboard-pad-direct{
+    width:220px;
+    min-width:190px;
+  }
+}

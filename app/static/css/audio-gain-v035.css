@@ -1,0 +1,7 @@
+
+.od35-gain-control{margin:12px 0 10px;padding:10px 11px;border:1px solid #283740;border-radius:6px;background:#091116}
+.od35-gain-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.od35-gain-head span{color:#8199aa;font-size:9px;font-weight:800}.od35-gain-head b{color:#ff941f;font-size:11px}
+.od35-gain-row{display:grid;grid-template-columns:28px minmax(100px,1fr) 28px 48px;align-items:center;gap:7px;color:#8193a0;font-size:9px}
+.od35-gain-control input[type=range]{width:100%;accent-color:#ff7a00}.od35-gain-row button{min-height:27px!important;padding:4px 6px!important;border:1px solid #5b3818!important;background:#26180d!important;color:#ff9a2b!important;font-size:9px!important}
+.od35-gain-note{margin-top:6px;color:#617785;font-size:8px}.od35-gain-state{float:right;margin-top:-10px;font-size:8px;font-weight:800}.od35-gain-state.ok{color:#4fdb68}.od35-gain-state.error{color:#ff5555}

@@ -1,0 +1,55 @@
+
+/* ============================================================
+   ODCC v0.39e - flatter / slimmer audio LED bars
+   Only visual meter geometry is changed.
+   ============================================================ */
+
+/* Common meter segment selectors used by the ODCC dashboard/service pages */
+.vu-bar,
+.meter-segment,
+[class*="vu"] [class*="bar"],
+[class*="vu"] [class*="segment"],
+[class*="meter"] [class*="bar"],
+[class*="meter"] [class*="segment"],
+.od39e-meter-row span[data-led],
+.od39e-meter-row .od39e-led {
+    height: 4px !important;
+    min-height: 4px !important;
+    max-height: 4px !important;
+    border-radius: 1px !important;
+}
+
+/* Keep L/R rows compact but readable */
+.od39e-meter-row {
+    min-height: 10px !important;
+    max-height: 10px !important;
+    height: 10px !important;
+    line-height: 10px !important;
+    margin-top: 1px !important;
+    margin-bottom: 1px !important;
+}
+
+/* If the LED container itself has a fixed larger height, flatten that too */
+.od39e-meter-track {
+    min-height: 6px !important;
+    max-height: 6px !important;
+    height: 6px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+}
+
+/* Preserve dB text */
+.od39e-meter-row .od39e-db,
+.od39e-meter-row [class*="db"],
+.od39e-meter-row [class*="level"] {
+    line-height: 10px !important;
+    white-space: nowrap !important;
+}
+
+/* Keep complete encoder boxes slightly more compact without changing row logic */
+.od39d-encoder-box,
+.od39c-encoder-box {
+    padding-top: 5px !important;
+    padding-bottom: 5px !important;
+}

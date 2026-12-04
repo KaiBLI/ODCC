@@ -1,0 +1,33 @@
+
+/* ==========================================================
+   ODCC v0.41f - Definitive base.html sidebar logo fix
+   No JavaScript. The original brand HTML is replaced directly.
+   ========================================================== */
+
+.od41f-sidebar-brand{
+    width:100%;
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:12px 10px 16px;
+    margin:0 0 14px 0;
+    border-bottom:1px solid #2b3239;
+    background:transparent;
+    overflow:hidden;
+}
+
+.od41f-sidebar-brand img{
+    display:block;
+    width:188px;
+    max-width:100%;
+    height:auto;
+    max-height:145px;
+    object-fit:contain;
+    object-position:center;
+    margin:0 auto;
+    padding:0;
+    border:0;
+    background:transparent;
+    box-shadow:none;
+}

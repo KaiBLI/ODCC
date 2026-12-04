@@ -1,0 +1,8 @@
+
+#odcc-pad-top-status{
+  font-weight:900;
+  font-size:11px;
+}
+#odcc-pad-top-status.pad-status-ready{color:#4bea72}
+#odcc-pad-top-status.pad-status-warning{color:#ffca4c}
+#odcc-pad-top-status.pad-status-off{color:#ff5f64}

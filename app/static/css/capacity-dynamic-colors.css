@@ -1,0 +1,12 @@
+
+.pro-capacity-donut{
+  --capacity-color:#45df69;
+  background:conic-gradient(var(--capacity-color) calc(var(--pct) * 1%), #3a4655 0) !important;
+  transition:background .35s ease, box-shadow .35s ease !important;
+}
+.pro-capacity-donut.capacity-green{--capacity-color:#45df69;box-shadow:0 0 24px rgba(69,223,105,.08)}
+.pro-capacity-donut.capacity-orange{--capacity-color:#ff8a00;box-shadow:0 0 26px rgba(255,138,0,.10)}
+.pro-capacity-donut.capacity-red{--capacity-color:#ff4d55;box-shadow:0 0 28px rgba(255,77,85,.14)}
+.pro-capacity-donut.capacity-green #odcc-capacity-percent{color:#45df69 !important}
+.pro-capacity-donut.capacity-orange #odcc-capacity-percent{color:#ff9a1f !important}
+.pro-capacity-donut.capacity-red #odcc-capacity-percent{color:#ff5b62 !important}

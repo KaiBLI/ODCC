@@ -1,0 +1,8 @@
+
+/* ODCC v0.41h
+   Hide System / Maintenance (Tools) / Settings from sidebar navigation.
+   Routes and backend functionality remain untouched.
+*/
+.od41h-hidden-nav{
+    display:none !important;
+}

@@ -1,0 +1,79 @@
+
+/* ODCC v0.39c - stable dashboard service table */
+.od39c-service-row{
+  height:102px!important;
+  min-height:102px!important;
+  max-height:102px!important;
+}
+
+.od39c-service-row > td,
+.od39c-service-row > div{
+  height:102px!important;
+  min-height:102px!important;
+  max-height:102px!important;
+  vertical-align:middle!important;
+  box-sizing:border-box!important;
+}
+
+.od39c-encoder-box{
+  width:210px!important;
+  min-width:210px!important;
+  max-width:210px!important;
+
+  height:72px!important;
+  min-height:72px!important;
+  max-height:72px!important;
+
+  overflow:hidden!important;
+  box-sizing:border-box!important;
+  display:block!important;
+}
+
+/* Never allow values such as -60.0 dB to become:
+   -60.0
+   dB
+*/
+.od39c-encoder-box .od39c-db,
+.od39c-encoder-box [class*="db"],
+.od39c-encoder-box [class*="level-value"]{
+  white-space:nowrap!important;
+  word-break:keep-all!important;
+  overflow-wrap:normal!important;
+}
+
+/* Meter rows remain a fixed single line */
+.od39c-encoder-box [class*="meter"],
+.od39c-encoder-box [class*="vu"]{
+  min-height:14px!important;
+  max-height:18px!important;
+  line-height:14px!important;
+}
+
+/* AUDIO / NO AUDIO occupies the same fixed slot */
+.od39c-encoder-box [class*="audio"],
+.od39c-encoder-box [class*="status"]{
+  min-height:13px!important;
+  line-height:13px!important;
+  white-space:nowrap!important;
+}
+
+.od39c-actions{
+  min-height:102px!important;
+  height:102px!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:8px!important;
+}
+
+/* General protection against table cells growing because of meter text */
+.od39c-service-row td{
+  overflow:hidden!important;
+}
+
+@media(max-width:1200px){
+  .od39c-encoder-box{
+    width:190px!important;
+    min-width:190px!important;
+    max-width:190px!important;
+  }
+}

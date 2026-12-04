@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>OpenDAB Control Center</title>
+<style>
+body{margin:0;background:#0b1020;color:#e5e7eb;font-family:Segoe UI,Arial}
+.sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:#111827;padding:24px}
+.logo{font-size:22px;font-weight:700;color:#38bdf8;margin-bottom:30px}
+.nav div{padding:13px 14px;border-radius:10px;margin-bottom:8px;color:#cbd5e1}
+.nav div.active,.nav div:hover{background:#1f2937;color:white}
+.main{margin-left:288px;padding:30px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.badge{background:#064e3b;color:#34d399;padding:8px 14px;border-radius:999px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:25px}
+.card{background:#111827;border:1px solid #1f2937;border-radius:18px;padding:22px;box-shadow:0 20px 60px #0005}
+.card h2{margin-top:0;color:#38bdf8}
+.big{font-size:34px;font-weight:800}
+.btn{border:0;border-radius:10px;padding:10px 14px;margin:4px;background:#2563eb;color:white;cursor:pointer;font-weight:700}
+.btn.red{background:#dc2626}.btn.green{background:#16a34a}.btn.yellow{background:#ca8a04}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+td,th{padding:12px;border-bottom:1px solid #1f2937;text-align:left}
+pre{background:#020617;border-radius:14px;padding:18px;overflow:auto;color:#a7f3d0}
+.capacity{height:16px;background:#1f2937;border-radius:999px;overflow:hidden}
+.capacity div{height:100%;width:34%;background:linear-gradient(90deg,#22c55e,#38bdf8)}
+</style>
+</head>
+<body>
+<div class="sidebar">
+  <div class="logo">OpenDAB<br>Control Center</div>
+  <div class="nav">
+    <div class="active">Dashboard</div>
+    <div>Multiplex</div>
+    <div>Services</div>
+    <div>Audio Encoders</div>
+    <div>PAD / SLS</div>
+    <div>Outputs</div>
+    <div>Logs</div>
+    <div>Settings</div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="top">
+    <div>
+      <h1>{{ project.name }}</h1>
+      <p>v{{ project.version }} · {{ mux.label }} · Kanaal {{ mux.channel }}</p>
+    </div>
+    <div class="badge">● ONLINE</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Multiplex</h2>
+      <div class="big">{{ mux.label }}</div>
+      <p>Shortlabel: {{ mux.shortlabel }}</p>
+      <p>Ensemble ID: {{ mux.ensemble_id }}</p>
+      <p>ECC: {{ mux.ecc }}</p>
+    </div>
+
+    <div class="card">
+      <h2>Capacity</h2>
+      <div class="capacity"><div></div></div>
+      <p>{{ mux.services|length }} services actief</p>
+      <p>CU calculator komt in v0.2</p>
+    </div>
+
+    <div class="card">
+      <h2>Control</h2>
+      <form method="post" action="/generate"><button class="btn green">Genereer dabmux.conf</button></form>
+      <form method="post" action="/start/odr-dabmux"><button class="btn green">Start Mux</button></form>
+      <form method="post" action="/stop/odr-dabmux"><button class="btn red">Stop Mux</button></form>
+      <form method="post" action="/restart/odr-dabmux"><button class="btn yellow">Restart Mux</button></form>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:25px">
+    <h2>Services</h2>
+    <table>
+      <tr><th>Naam</th><th>Short</th><th>Service ID</th><th>PTY</th><th>Taal</th><th>Bitrate</th><th>EEP</th><th>ZMQ</th></tr>
+      {% for s in mux.services %}
+      <tr>
+        <td>{{ s.name }}</td>
+        <td>{{ s.shortlabel }}</td>
+        <td>{{ s.service_id }}</td>
+        <td>{{ s.pty }}</td>
+        <td>{{ s.language }}</td>
+        <td>{{ s.bitrate }} kbps</td>
+        <td>{{ s.protection }}</td>
+        <td>{{ s.zmq_port }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:25px">
+    <h2>Supervisor status</h2>
+    <pre>{{ status }}</pre>
+  </div>
+</div>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>OpenDAB Control Center</title>
+<style>
+:root{
+  --bg:#0b0f14;
+  --panel:#151a20;
+  --panel2:#1b222b;
+  --line:#2b333d;
+  --text:#f3f4f6;
+  --muted:#9ca3af;
+  --orange:#ff8a00;
+  --green:#39d353;
+  --red:#ff4d4d;
+  --yellow:#facc15;
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:radial-gradient(circle at top right,#18202a 0,#0b0f14 45%);
+  color:var(--text);
+  font-family:Segoe UI,Arial,sans-serif;
+}
+
+.sidebar{
+  position:fixed;
+  left:0;top:0;bottom:0;
+  width:260px;
+  background:#0f141a;
+  border-right:1px solid var(--line);
+  padding:22px;
+}
+
+.logo{
+  font-size:24px;
+  font-weight:900;
+  margin-bottom:30px;
+  line-height:1.1;
+}
+.logo span{color:var(--orange)}
+
+.nav a{
+  display:block;
+  padding:13px 15px;
+  margin-bottom:8px;
+  border-radius:8px;
+  color:#d1d5db;
+  text-decoration:none;
+  font-weight:600;
+}
+.nav a.active,.nav a:hover{
+  background:linear-gradient(90deg,#2a1b0b,#1b222b);
+  color:#fff;
+  border:1px solid #7c3f00;
+}
+
+.main{
+  margin-left:260px;
+  padding:24px;
+}
+
+.topbar{
+  height:58px;
+  border-bottom:1px solid var(--line);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin:-24px -24px 24px -24px;
+  padding:0 24px;
+  background:#0f141a;
+}
+
+.title{
+  display:flex;
+  align-items:center;
+  gap:14px;
+}
+.title h1{font-size:24px;margin:0}
+.live{
+  background:#3b2108;
+  color:var(--orange);
+  padding:5px 10px;
+  border-radius:7px;
+  font-size:12px;
+  font-weight:800;
+}
+
+.statusbar{
+  display:flex;
+  gap:12px;
+  align-items:center;
+}
+.pill{
+  background:#142015;
+  color:var(--green);
+  padding:8px 14px;
+  border-radius:9px;
+  font-weight:800;
+}
+
+.grid-top{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:14px;
+  margin-bottom:18px;
+}
+
+.status-card{
+  background:linear-gradient(180deg,var(--panel2),var(--panel));
+  border:1px solid var(--line);
+  border-radius:12px;
+  padding:16px;
+  display:flex;
+  gap:14px;
+  align-items:center;
+  min-height:82px;
+}
+.icon{
+  width:42px;height:42px;
+  border-radius:10px;
+  background:#2a1b0b;
+  color:var(--orange);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:22px;
+}
+.status-card b{display:block}
+.ok{color:var(--green);font-size:12px;font-weight:900}
+.warn{color:var(--yellow);font-size:12px;font-weight:900}
+.bad{color:var(--red);font-size:12px;font-weight:900}
+
+.layout{
+  display:grid;
+  grid-template-columns:2fr 1.2fr 1.2fr;
+  gap:16px;
+}
+
+.card{
+  background:linear-gradient(180deg,var(--panel2),var(--panel));
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:18px;
+  box-shadow:0 18px 40px #0006;
+}
+.card h2{
+  margin:0 0 16px 0;
+  color:#fff;
+  font-size:18px;
+}
+.card h2 span{color:var(--orange)}
+
+.mux-title{
+  display:flex;
+  align-items:center;
+  gap:15px;
+}
+.channel{
+  background:#3b2108;
+  color:var(--orange);
+  font-weight:900;
+  border-radius:10px;
+  padding:12px;
+  font-size:22px;
+}
+.big{font-size:28px;font-weight:900}
+
+.row{
+  display:flex;
+  justify-content:space-between;
+  padding:7px 0;
+  border-bottom:1px solid #252c35;
+  color:#d1d5db;
+}
+.row:last-child{border-bottom:0}
+
+.capacity-wrap{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:10px 0 15px;
+}
+.gauge{
+  width:190px;height:95px;
+  border-radius:190px 190px 0 0;
+  background:conic-gradient(from 270deg,var(--orange) 0 120deg,#343b45 120deg 180deg,transparent 180deg);
+  position:relative;
+  overflow:hidden;
+}
+.gauge:after{
+  content:"576\A/ 864 CU\A66%";
+  white-space:pre;
+  position:absolute;
+  left:35px;top:38px;
+  width:120px;text-align:center;
+  font-size:18px;
+  font-weight:900;
+}
+
+.btn{
+  border:1px solid #8a4a08;
+  background:#261707;
+  color:var(--orange);
+  padding:10px 15px;
+  border-radius:8px;
+  font-weight:800;
+  cursor:pointer;
+}
+.btn.green{
+  background:#183318;
+  border-color:#2f7d32;
+  color:#78f078;
+}
+.btn.red{
+  background:#331818;
+  border-color:#7d2f2f;
+  color:#ff7777;
+}
+.btn.yellow{
+  background:#332812;
+  border-color:#7d651f;
+  color:#ffd95c;
+}
+
+.services{
+  margin-top:16px;
+}
+.service{
+  display:grid;
+  grid-template-columns:55px 1.5fr 1fr 1fr 1fr 1fr 90px;
+  gap:10px;
+  align-items:center;
+  background:#111820;
+  border:1px solid #252c35;
+  border-radius:10px;
+  padding:12px;
+  margin-bottom:10px;
+}
+.logo-box{
+  width:44px;height:44px;
+  border-radius:8px;
+  background:linear-gradient(135deg,#ff3d00,#ff8a00);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:900;
+  color:white;
+  font-size:11px;
+}
+.small{color:var(--muted);font-size:12px}
+.meter{
+  height:8px;
+  background:#26303a;
+  border-radius:99px;
+  overflow:hidden;
+  margin-top:6px;
+}
+.meter div{
+  width:70%;
+  height:100%;
+  background:linear-gradient(90deg,var(--green),var(--orange));
+}
+
+.two-col{
+  display:grid;
+  grid-template-columns:2fr 1fr;
+  gap:16px;
+  margin-top:16px;
+}
+pre{
+  background:#06090d;
+  border:1px solid #252c35;
+  border-radius:10px;
+  padding:14px;
+  color:#b7f7c2;
+  overflow:auto;
+  max-height:210px;
+  font-size:13px;
+}
+
+.actions form{display:inline-block;margin:3px}
+</style>
+</head>
+
+<body>
+<div class="sidebar">
+  <div class="logo">Open<span>DAB</span><br>Control Center</div>
+  <div class="nav">
+    <a class="active" href="/">Dashboard</a>
+    <a href="/multiplex">Multiplex</a>
+    <a href="#">Services</a>
+    <a href="#">Audio Encoders</a>
+    <a href="#">PAD / SLS</a>
+    <a href="#">Outputs</a>
+    <a href="#">Now Playing</a>
+    <a href="#">Logs</a>
+    <a href="#">System</a>
+    <a href="#">Settings</a>
+  </div>
+</div>
+
+<main class="main">
+  <div class="topbar">
+    <div class="title">
+      <h1>Dashboard</h1>
+      <div class="live">● LIVE</div>
+    </div>
+    <div class="statusbar">
+      <div class="pill">● ONLINE</div>
+    </div>
+  </div>
+
+  <div class="grid-top">
+    <div class="status-card">
+      <div class="icon">📡</div>
+      <div><b>ODR-DabMux</b><div class="ok">● SUPERVISOR</div></div>
+    </div>
+    <div class="status-card">
+      <div class="icon">🎧</div>
+      <div><b>ODR-AudioEnc</b><div class="ok">● READY</div></div>
+    </div>
+    <div class="status-card">
+      <div class="icon">🖼️</div>
+      <div><b>ODR-PadEnc</b><div class="warn">● LATER</div></div>
+    </div>
+    <div class="status-card">
+      <div class="icon">⚙️</div>
+      <div><b>Supervisor</b><div class="ok">● ONLINE</div></div>
+    </div>
+    <div class="status-card">
+      <div class="icon">🗼</div>
+      <div><b>{{ mux.label }}</b><div class="small">Kanaal {{ mux.channel }}</div></div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="card">
+      <h2><span>▰</span> Multiplex Overview</h2>
+      <div class="mux-title">
+        <div class="channel">{{ mux.channel }}</div>
+        <div>
+          <div class="big">{{ mux.label }}</div>
+          <div class="small">Shortlabel: {{ mux.shortlabel }}</div>
+        </div>
+      </div>
+      <br>
+      <div class="row"><span>Ensemble ID</span><b>{{ mux.ensemble_id }}</b></div>
+      <div class="row"><span>ECC</span><b>{{ mux.ecc }}</b></div>
+      <div class="row"><span>International Table</span><b>{{ mux.international_table }}</b></div>
+      <div class="row"><span>Local Time Offset</span><b>{{ mux.local_time_offset }}</b></div>
+      <br>
+      <a href="/multiplex"><button class="btn">✎ Edit Multiplex</button></a>
+    </div>
+
+    <div class="card">
+      <h2><span>▰</span> Capacity</h2>
+      <div class="capacity-wrap">
+        <div class="gauge"></div>
+      </div>
+      <div class="row"><span>Services</span><b>{{ mux.services|length }}</b></div>
+      <div class="row"><span>Used Capacity</span><b>576 CU</b></div>
+      <div class="row"><span>Total Capacity</span><b>864 CU</b></div>
+      <br>
+      <button class="btn">Capacity Calculator</button>
+    </div>
+
+    <div class="card">
+      <h2><span>▰</span> Control</h2>
+      <div class="actions">
+        <form method="post" action="/generate"><button class="btn green">Generate Config</button></form>
+        <form method="post" action="/start/odr-dabmux"><button class="btn green">Start Mux</button></form>
+        <form method="post" action="/stop/odr-dabmux"><button class="btn red">Stop Mux</button></form>
+        <form method="post" action="/restart/odr-dabmux"><button class="btn yellow">Restart Mux</button></form>
+      </div>
+      <br><br>
+      <div class="row"><span>Output ZMQ</span><b>9088</b></div>
+      <div class="row"><span>Remote Telnet</span><b>12721</b></div>
+      <div class="row"><span>Remote ZMQ</span><b>12722</b></div>
+    </div>
+  </div>
+
+  <div class="card services">
+    <h2><span>▰</span> Services</h2>
+    {% for s in mux.services %}
+    <div class="service">
+      <div class="logo-box">{{ s.shortlabel[:4] }}</div>
+      <div>
+        <b>{{ s.name }}</b>
+        <div class="small">{{ s.shortlabel }} · <span class="ok">● RUNNING</span></div>
+      </div>
+      <div><div class="small">Service ID</div><b>{{ s.service_id }}</b></div>
+      <div><div class="small">Bitrate</div><b>{{ s.bitrate }} kbps</b></div>
+      <div><div class="small">EEP</div><b>{{ s.protection }}</b></div>
+      <div>
+        <div class="small">Encoder</div>
+        <div class="meter"><div></div></div>
+      </div>
+      <div><button class="btn">Edit</button></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <h2><span>▰</span> Supervisor Status</h2>
+      <pre>{{ status }}</pre>
+    </div>
+
+    <div class="card">
+      <h2><span>▰</span> Alarms</h2>
+      <div class="row"><span>No capacity issues</span><b class="ok">OK</b></div>
+      <div class="row"><span>Configuration valid</span><b class="ok">OK</b></div>
+      <div class="row"><span>Services configured</span><b class="ok">{{ mux.services|length }}</b></div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% set page = "validator" %}
+{% block title %}Validator - OpenDAB{% endblock %}
+{% block header %}Configuration Validator{% endblock %}
+{% block subtitle %}/home/odr/config/dabmux.conf · ODR-DabMux checks{% endblock %}
+
+{% block content %}
+<section class="dashboard-grid">
+  <div class="panel wide">
+    <div class="panel-head">
+      <h2>Validation Result</h2>
+      {% if result.ok %}
+      <span class="tag validator-ok">READY</span>
+      {% else %}
+      <span class="tag validator-error">ERROR</span>
+      {% endif %}
+    </div>
+
+    <div class="validator-list">
+      {% for c in result.checks %}
+      <div class="validator-item {{ c.level }}">
+        {% if c.level == "ok" %}✓{% elif c.level == "warn" %}⚠{% else %}✖{% endif %}
+        <span>{{ c.text }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Summary</h2></div>
+    <div class="info-list">
+      <div><span>Services</span><b>{{ result.summary.services }}</b></div>
+      <div><span>Subchannels</span><b>{{ result.summary.subchannels }}</b></div>
+      <div><span>Components</span><b>{{ result.summary.components }}</b></div>
+      <div><span>File size</span><b>{{ result.summary.size }} bytes</b></div>
+    </div>
+
+    <div class="button-stack validator-actions">
+      <a class="button orange" href="/validator">Reload validation</a>
+      <a class="button" href="/config-files">Open Config Files</a>
+      <a class="button" href="/preview/dabmux.conf" target="_blank">Generated Preview</a>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Used Ports</h2>
+    <span class="tag">{{ result.summary.ports|length }} unique</span>
+  </div>
+  <div class="port-grid">
+    {% for p in result.summary.ports %}
+    <span>{{ p }}</span>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
