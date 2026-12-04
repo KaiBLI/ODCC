@@ -18,9 +18,10 @@ latest = {}
 history = {}
 
 # Each odr-audioenc message holds the peak since its previous message: every 24 ms for MP2,
-# once per superframe for DAB+. The pages poll about every 100 ms, so report the highest
-# peak over a slightly longer window, or most MP2 peaks would fall between polls.
-PEAK_WINDOW_S = 0.15
+# once per superframe for DAB+. The pages poll every 40 ms, so report the highest peak
+# over a slightly longer window, or some MP2 peaks would fall between polls. Keep it short:
+# a longer window holds each peak on screen for several polls and the meters look sluggish.
+PEAK_WINDOW_S = 0.06
 last_sync = 0.0
 
 def service_count():

@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 
-const POLL_MS = 100;  // matches the receiver's 150 ms peak window
+const POLL_MS = 40;  // the receiver's 60 ms peak window covers the gap between polls
 let inFlight = false;
 const STALE_MS = 5000;
 let timer = null;
