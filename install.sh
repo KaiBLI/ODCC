@@ -46,7 +46,8 @@ mkdir -p "$BACKROOT"
 if [ -d "$APP" ]; then B="$BACKROOT/portable-install-$STAMP"; mkdir -p "$B"; cp -a "$APP" "$B/opendab-control-center"; [ -f /home/odr/config/dabmux.conf ] && { mkdir -p "$B/config"; cp -a /home/odr/config/dabmux.conf "$B/config/"; }; cp -a /etc/supervisor/conf.d "$B/supervisor-conf.d"; echo "Backup: $B"; fi
 OLD_PROJECT=""; if [ -f "$APP/config/project.json" ]; then OLD_PROJECT=$(mktemp); cp "$APP/config/project.json" "$OLD_PROJECT"; fi
 mkdir -p "$APP" /home/odr/config /home/odr/logs /home/odr/pad "$APP/logs"
-rsync -a --delete --exclude config/project.json "$HERE/app/" "$APP/"
+# run/ (live audio levels) and logs/ are created on the server, not shipped: --delete must not remove them.
+rsync -a --delete --exclude config/project.json --exclude /run/ --exclude /logs/ "$HERE/app/" "$APP/"
 mkdir -p "$APP/config" "$APP/logs"
 if [ -n "$OLD_PROJECT" ]; then cp "$OLD_PROJECT" "$APP/config/project.json"; rm -f "$OLD_PROJECT"; else cp "$HERE/app/config/project.example.json" "$APP/config/project.json"; fi
 rm -rf "$APP/venv"
@@ -68,5 +69,10 @@ PYMUX
 chown -R odr:odr /home/odr/opendab-control-center /home/odr/config /home/odr/logs /home/odr/pad /home/odr/backups
 chmod +x "$APP"/scripts/*.py "$APP"/tools/*.py 2>/dev/null || true
 supervisorctl reread; supervisorctl update; supervisorctl restart opendab-control-center || supervisorctl start opendab-control-center
+# The odcc-* helper daemons run code from $APP, and `update` only restarts programs whose supervisor
+# config changed, so restart them to load what was just installed. odr-dabmux and the encoders keep running.
+for prog in $(sed -n 's/^\[program:\(odcc-[^]]*\)\]$/\1/p' "$HERE"/supervisor/odcc-*.conf); do
+  supervisorctl restart "$prog" || supervisorctl start "$prog" || echo "WARN: $prog kon niet herstarten"
+done
 sleep 3; "$HERE/healthcheck.sh"
 IP=$(hostname -I | awk '{print $1}'); echo "=========================================================="; echo " INSTALLATIE GESLAAGD"; echo " GUI: http://${IP:-127.0.0.1}:8090"; echo "=========================================================="

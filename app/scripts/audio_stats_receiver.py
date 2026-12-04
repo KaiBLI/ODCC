@@ -3,13 +3,13 @@ import json
 import os
 import selectors
 import socket
+import sys
 import time
 from pathlib import Path
 
 PROJECT = Path("/home/odr/opendab-control-center/config/project.json")
 RUN_DIR = Path("/home/odr/opendab-control-center/run")
 OUT = RUN_DIR / "audiolevels.json"
-RUN_DIR.mkdir(parents=True, exist_ok=True)
 
 sel = selectors.DefaultSelector()
 sockets = {}
@@ -69,38 +69,69 @@ def sync_sockets():
     for idx in sorted(wanted - current):
         add_socket(idx)
 
+_last_errors = {}
+
+
+def log_error(where, exc):
+    """Report a failure to stderr (supervisor's .err log), at most once a minute per kind."""
+    key = (where, type(exc).__name__, str(exc))
+    now = time.time()
+    if now - _last_errors.get(key, 0) >= 60:
+        _last_errors[key] = now
+        print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} audio stats {where}: {exc!r}", file=sys.stderr, flush=True)
+
+
 def save():
+    # Recreate the folder each time: a reinstall can delete it while this process keeps running.
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     tmp = OUT.with_name(OUT.name + ".tmp")
     tmp.write_text(json.dumps(latest))
     os.replace(tmp, OUT)
 
-sync_sockets()
-save()
 
-try:
-    while True:
-        now = time.time()
-        if now - last_sync >= 2:
-            sync_sockets()
-            last_sync = now
+def parse_stats(payload):
+    """Levels and drift counters from one odr-audioenc stats datagram (JSON)."""
+    data = json.loads(payload.decode("utf-8", errors="ignore"))
+    lv = data.get("audiolevels", {})
+    dc = data.get("driftcompensation", {})
+    return {
+        "left": int(lv.get("left", 0) or 0),
+        "right": int(lv.get("right", 0) or 0),
+        "underruns": int(dc.get("underruns", 0) or 0),
+        "overruns": int(dc.get("overruns", 0) or 0),
+        "updated": time.time(),
+    }
 
-        for key, _ in sel.select(timeout=0.5):
-            try:
-                payload = key.fileobj.recv(4096)
-                data = json.loads(payload.decode("utf-8", errors="ignore"))
-                lv = data.get("audiolevels", {})
-                dc = data.get("driftcompensation", {})
 
-                latest[str(key.data)] = {
-                    "left": int(lv.get("left", 0) or 0),
-                    "right": int(lv.get("right", 0) or 0),
-                    "underruns": int(dc.get("underruns", 0) or 0),
-                    "overruns": int(dc.get("overruns", 0) or 0),
-                    "updated": time.time(),
-                }
-                save()
-            except Exception:
-                pass
-finally:
-    for idx in list(sockets):
-        remove_socket(idx)
+def main():
+    global last_sync
+    sync_sockets()
+    try:
+        save()
+    except Exception as exc:
+        log_error("save", exc)
+
+    try:
+        while True:
+            now = time.time()
+            if now - last_sync >= 2:
+                sync_sockets()
+                last_sync = now
+
+            for key, _ in sel.select(timeout=0.5):
+                try:
+                    latest[str(key.data)] = parse_stats(key.fileobj.recv(4096))
+                except Exception as exc:
+                    log_error(f"radio{key.data} message", exc)
+                    continue
+                try:
+                    save()
+                except Exception as exc:
+                    log_error("save", exc)
+    finally:
+        for idx in list(sockets):
+            remove_socket(idx)
+
+
+if __name__ == "__main__":
+    main()

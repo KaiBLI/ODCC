@@ -7,9 +7,18 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-REPO = Path(__file__).resolve().parent.parent
-# The daemon scripts import "core.*" the way they do on the server.
-sys.path.insert(0, str(REPO / "app"))
+import app.core.audioenc_config  # noqa: E402,F401
+import app.core.codec_rules  # noqa: E402,F401
+import app.core.dabmux  # noqa: E402,F401
+
+# The daemon scripts import "core.*", as they do on the server where app/ is on the path.
+# Don't add app/ to sys.path here: app/ has no __init__.py, so with app/ anywhere on the path
+# "import app" finds app/app.py (FastAPI) instead of the package, breaking other test modules.
+# Instead, register each app.core module under its core.* name too, so both names share one
+# module (and one InvalidServicesError class).
+for _name, _mod in list(sys.modules.items()):
+    if _name == "app.core" or _name.startswith("app.core."):
+        sys.modules.setdefault(_name[len("app."):], _mod)
 
 from core import audioenc_config  # noqa: E402
 from core.codec_rules import InvalidServicesError, invalid_services, require_valid_services  # noqa: E402
@@ -74,7 +83,7 @@ class _StopLoop(Exception):
 
 class MuxSyncTests(unittest.TestCase):
     def setUp(self):
-        self.mux_sync = importlib.import_module("scripts.odcc_mux_sync")
+        self.mux_sync = importlib.import_module("app.scripts.odcc_mux_sync")
         self.tmp = tempfile.TemporaryDirectory()
         d = Path(self.tmp.name)
         self.project = d / "project.json"
@@ -127,7 +136,7 @@ class MuxSyncTests(unittest.TestCase):
 
 class AutoServicesTests(unittest.TestCase):
     def setUp(self):
-        self.auto = importlib.import_module("scripts.odcc_auto_services")
+        self.auto = importlib.import_module("app.scripts.odcc_auto_services")
         self.tmp = tempfile.TemporaryDirectory()
         d = Path(self.tmp.name)
         self.project = d / "project.json"
