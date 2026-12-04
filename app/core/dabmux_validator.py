@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+from .protection import default_profile, mode_from_mux_type, protection_error
+
 def _section_exists(text: str, name: str) -> bool:
     return re.search(rf'^\s*{re.escape(name)}\s*\{{', text, re.M) is not None
 
@@ -96,12 +98,35 @@ def analyze_dabmux_conf(path: Path):
     else:
         ok("geen dubbele poorten in configtekst gevonden")
 
-    dab_subchannels = len(re.findall(r'^\s*type\s+dab\s*$', text, re.I | re.M))
-    dabplus_subchannels = len(re.findall(r'^\s*type\s+dabplus\s*$', text, re.I | re.M))
-    if dab_subchannels:
-        ok(f"{dab_subchannels} legacy DAB (MP2) subchannel(s) gevonden")
-    if dabplus_subchannels:
-        ok(f"{dabplus_subchannels} DAB+ subchannel(s) gevonden")
+    mp2_subchannels = 0
+    aac_subchannels = 0
+    for sub_name, body in re.findall(r'(sub_[\w\d_]+)\s*\{(.*?)\n\s*\}', _section(text, "subchannels"), re.S):
+        def val(key):
+            m = re.search(rf'^\s*{re.escape(key)}\s+"?([^"\n]*?)"?\s*$', body, re.M)
+            return m.group(1).strip() if m else None
+
+        sub_type = (val("type") or "").lower()
+        if sub_type not in ("audio", "dabplus", "data", "packet", "enhancedpacket"):
+            err(f"{sub_name}: onbekend type {sub_type!r} (ODR-DabMux kent alleen audio, dabplus, data, packet, enhancedpacket)")
+            continue
+        if sub_type not in ("audio", "dabplus"):
+            continue
+
+        mode = mode_from_mux_type(sub_type)
+        if mode == "dab":
+            mp2_subchannels += 1
+        else:
+            aac_subchannels += 1
+
+        profile = (val("protection-profile") or default_profile(mode)).upper()
+        problem = protection_error(mode, profile, val("protection") or 0, val("bitrate") or 0)
+        if problem:
+            err(f"{sub_name}: {problem}")
+
+    if mp2_subchannels:
+        ok(f"{mp2_subchannels} legacy DAB (MP2) subchannel(s) gevonden")
+    if aac_subchannels:
+        ok(f"{aac_subchannels} DAB+ subchannel(s) gevonden")
 
     summary = {"services": services, "subchannels": subchannels, "components": components, "ports": sorted(set(ports)), "size": path.stat().st_size}
     is_ok = not any(c["level"] == "error" for c in checks)

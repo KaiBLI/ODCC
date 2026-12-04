@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+from .protection import default_profile, mode_from_mux_type, normalize_profile
+
 def _block(text: str, name: str) -> str:
     m = re.search(rf'{name}\s*\{{(.*?)\n\}}', text, re.S)
     return m.group(1) if m else ""
@@ -30,12 +32,14 @@ def parse_dabmux_conf(path: Path):
         pm = re.search(r':(\d+)"?$', inp)
         if pm:
             port = int(pm.group(1))
+        mode = mode_from_mux_type(_val(sub_body, "type", "dabplus"))
         sub_map[str(sid)] = {
             "sub_name": sub_name,
             "bitrate": int(_val(sub_body, "bitrate", 96)),
             "protection": int(_val(sub_body, "protection", 3)),
             "zmq_port": port,
-            "broadcast_mode": str(_val(sub_body, "type", "dabplus")).strip().lower().replace("+", "plus"),
+            "broadcast_mode": mode,
+            "protection_profile": normalize_profile(_val(sub_body, "protection-profile", ""), mode),
         }
 
     parsed_services = []
@@ -52,6 +56,7 @@ def parse_dabmux_conf(path: Path):
             "protection": int(sub.get("protection", 3)),
             "zmq_port": int(sub.get("zmq_port", 9000 + idx)),
             "broadcast_mode": sub.get("broadcast_mode", "dabplus"),
+            "protection_profile": sub.get("protection_profile", default_profile(sub.get("broadcast_mode", "dabplus"))),
         })
 
     return {

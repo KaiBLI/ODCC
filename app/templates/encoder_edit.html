@@ -11,6 +11,12 @@
     <span class="tag">{{ service.shortlabel }}</span>
   </div>
 
+  {% if request.query_params.get('error') %}
+  <div class="form-error" style="margin:0 0 12px;padding:10px 12px;border:1px solid #c0392b;border-radius:6px;color:#c0392b;">
+    {{ request.query_params.get('error') }}
+  </div>
+  {% endif %}
+
   <form method="post" action="/encoders/save/{{ index }}" class="form-grid">
 
     <label>Source URL

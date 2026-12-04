@@ -1,28 +1,33 @@
 import json
 from pathlib import Path
 
+from .protection import (
+    normalize_broadcast_mode,
+    service_profile,
+    service_protection_error,
+    subchannel_cu,
+)
+
 PROJECT = Path("/home/odr/opendab-control-center/config/project.json")
 TOTAL_CU = 864
-EEP_A_RATES = {1: 1/4, 2: 3/8, 3: 1/2, 4: 3/4}
-EEP_B_RATES = {1: 4/9, 2: 4/7, 3: 4/6, 4: 4/5}
+
 
 def _profile(service):
-    p = service.get("protection_profile") or service.get("protection-profile") or service.get("profile") or "EEP_A"
-    return str(p).upper().replace("-", "_")
+    return service_profile(service)
+
 
 def service_cu(service):
+    """Capacity units the service's subchannel takes up, or 0 if it can't be worked out.
+
+    An invalid combination (for example a UEP pair that isn't in Table 6) counts
+    as 0 here and is reported as an error by get_capacity_summary().
+    """
     bitrate = int(service.get("bitrate", 0) or 0)
     protection = int(service.get("protection", 3) or 3)
-    profile = _profile(service)
-    if bitrate <= 0:
+    if bitrate <= 0 or service_protection_error(service):
         return 0
-    if profile in ("EEP_A", "EEPA"):
-        rate = EEP_A_RATES.get(protection, EEP_A_RATES[3])
-    elif profile in ("EEP_B", "EEPB"):
-        rate = EEP_B_RATES.get(protection, EEP_B_RATES[3])
-    else:
-        rate = EEP_A_RATES.get(protection, EEP_A_RATES[3])
-    return int(round((bitrate * 24.0) / rate / 64.0))
+    return subchannel_cu(service_profile(service), protection, bitrate) or 0
+
 
 def get_capacity_summary():
     try:
@@ -32,17 +37,24 @@ def get_capacity_summary():
         services = []
 
     detail = []
+    errors = []
     used = 0
     for i, service in enumerate(services, 1):
         cu = service_cu(service)
         used += cu
+        name = service.get("name") or service.get("label") or f"Radio {i}"
+        error = service_protection_error(service)
+        if error:
+            errors.append(f"{name}: {error}")
         detail.append({
             "index": i,
-            "name": service.get("name") or service.get("label") or f"Radio {i}",
+            "name": name,
             "bitrate": int(service.get("bitrate", 0) or 0),
             "protection": int(service.get("protection", 3) or 3),
             "profile": _profile(service),
+            "mode": normalize_broadcast_mode(service),
             "cu": cu,
+            "error": error,
         })
 
     free = max(0, TOTAL_CU - used)
@@ -54,5 +66,6 @@ def get_capacity_summary():
         "percent": percent,
         "services": len(services),
         "detail": detail,
+        "errors": errors,
         "over_capacity": used > TOTAL_CU,
     }

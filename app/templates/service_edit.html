@@ -11,7 +11,13 @@
     <span class="tag">{{ service.shortlabel }}</span>
   </div>
 
-  <form method="post" action="/services/save/{{ index }}" class="form-grid">
+  {% if request.query_params.get('error') %}
+  <div class="form-error" style="margin:0 0 12px;padding:10px 12px;border:1px solid #c0392b;border-radius:6px;color:#c0392b;">
+    {{ request.query_params.get('error') }}
+  </div>
+  {% endif %}
+
+  <form method="post" action="/services/save/{{ index }}" class="form-grid" data-protection-form>
     <label>Service name
       <input name="name" value="{{ service.name }}">
     </label>
@@ -32,13 +38,23 @@
       </select>
     </label>
 
-    <label>Protection
-      <select name="protection">
-        <option value="1" {% if service.protection == 1 %}selected{% endif %}>1 - EEP 1-A</option>
-        <option value="2" {% if service.protection == 2 %}selected{% endif %}>2 - EEP 2-A</option>
-        <option value="3" {% if service.protection == 3 %}selected{% endif %}>3 - EEP 3-A</option>
-        <option value="4" {% if service.protection == 4 %}selected{% endif %}>4 - EEP 4-A</option>
+    {% set current_profile = service_profile(service) %}
+    {% set current_level = service.protection|int %}
+    <label>Protection profile
+      <select name="protection_profile">
+        <option value="UEP" {% if current_profile == 'UEP' %}selected{% endif %}>UEP (MP2 only)</option>
+        <option value="EEP_A" {% if current_profile == 'EEP_A' %}selected{% endif %}>EEP-A</option>
+        <option value="EEP_B" {% if current_profile == 'EEP_B' %}selected{% endif %}>EEP-B (bitrate multiple of 32)</option>
       </select>
+    </label>
+
+    <label>Protection level
+      <select name="protection">
+        {% for l in range(1, 6) %}
+        <option value="{{ l }}" {% if current_level == l %}selected{% endif %}>{{ l }}{% if l == 1 %} (strongest){% elif l == 5 %} (weakest, UEP only){% endif %}</option>
+        {% endfor %}
+      </select>
+      <small data-protection-hint></small>
     </label>
 
     <label>PTY
@@ -93,8 +109,8 @@
 
     <label>Broadcast mode
       <select name="broadcast_mode">
-        <option value="dabplus" {% if service.broadcast_mode|default('dabplus') == 'dabplus' %}selected{% endif %}>DAB+ / AAC</option>
-        <option value="dab" {% if service.broadcast_mode|default('dabplus') == 'dab' %}selected{% endif %}>Legacy DAB / MPEG-II MP2</option>
+        <option value="dabplus" {% if broadcast_mode(service) == 'dabplus' %}selected{% endif %}>DAB+ / AAC</option>
+        <option value="dab" {% if broadcast_mode(service) == 'dab' %}selected{% endif %}>Legacy DAB / MPEG-II MP2</option>
       </select>
     </label>
 
@@ -103,5 +119,8 @@
       <a class="button" href="/services">Cancel</a>
     </div>
   </form>
+
+<script>window.ODCC_PROTECTION = {{ protection_rules|tojson }};</script>
+<script src="/static/js/protection-form.js?v=uep1"></script>
 </section>
 {% endblock %}

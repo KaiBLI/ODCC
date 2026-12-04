@@ -15,6 +15,11 @@ from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
+from core.protection import (
+    DAB, DABPLUS, EEP_A, UEP, form_rules, normalize_broadcast_mode, normalize_profile,
+    protection_label, service_profile, service_protection_error,
+)
+from urllib.parse import quote
 
 BASE = Path("/home/odr/opendab-control-center")
 PROJECT = BASE / "config" / "project.json"
@@ -23,6 +28,19 @@ DABMUX_CONF = Path("/home/odr/config/dabmux.conf")
 app = FastAPI(title="OpenDAB Control Center")
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE / "templates"))
+templates.env.globals["protection_label"] = protection_label
+templates.env.globals["service_profile"] = service_profile
+templates.env.globals["broadcast_mode"] = normalize_broadcast_mode
+templates.env.globals["protection_rules"] = form_rules()
+
+
+def _form_mode(value, fallback=DABPLUS):
+    mode = str(value or fallback).strip().lower()
+    return mode if mode in (DAB, DABPLUS) else DABPLUS
+
+
+def _redirect_with_error(url, error):
+    return RedirectResponse(f"{url}?error={quote(error)}", status_code=303)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -149,15 +167,21 @@ async def service_save(index: int, request: Request):
     s["pty"] = int(form.get("pty", s["pty"]))
     s["language"] = int(form.get("language", s["language"]))
     s["zmq_port"] = int(form.get("zmq_port", s["zmq_port"]))
-    s["broadcast_mode"] = form.get("broadcast_mode", s.get("broadcast_mode", "dabplus")).strip().lower()
-    if s["broadcast_mode"] not in ("dab", "dabplus"):
-        s["broadcast_mode"] = "dabplus"
+    s["broadcast_mode"] = _form_mode(form.get("broadcast_mode"), normalize_broadcast_mode(s))
+    s["protection_profile"] = normalize_profile(
+        form.get("protection_profile", s.get("protection_profile")), s["broadcast_mode"])
+
+    error = service_protection_error(s)
+    if error:
+        return _redirect_with_error(f"/services/edit/{index}", error)
 
     enc = s.get("encoder") or {}
-    if s["broadcast_mode"] == "dab":
+    if s["broadcast_mode"] == DAB:
         enc["codec"] = "mp2"
     elif enc.get("codec") in ("mp2", "mpeg", "mpeg2", "dab", "mpeg-layer-2"):
         enc["codec"] = "aacplus"
+    if enc:
+        enc["bitrate"] = s["bitrate"]
     s["encoder"] = enc
 
     save_project(PROJECT, project)
@@ -210,9 +234,17 @@ async def service_new_save(request: Request):
     project = load_project(PROJECT)
     mux = project["multiplexes"][0]
 
-    broadcast_mode = form.get("broadcast_mode", "dabplus").strip().lower()
-    if broadcast_mode not in ("dab", "dabplus"):
-        broadcast_mode = "dabplus"
+    broadcast_mode = _form_mode(form.get("broadcast_mode"))
+    protection_profile = normalize_profile(form.get("protection_profile"), broadcast_mode)
+
+    error = service_protection_error({
+        "broadcast_mode": broadcast_mode,
+        "protection_profile": protection_profile,
+        "protection": form.get("protection", 3),
+        "bitrate": form.get("bitrate", 96),
+    })
+    if error:
+        return _redirect_with_error("/services/new", error)
 
     mux["services"].append({
         "name": form.get("name", "New Service"),
@@ -224,6 +256,7 @@ async def service_new_save(request: Request):
         "language": int(form.get("language", 9)),
         "zmq_port": int(form.get("zmq_port", _next_zmq_port(mux["services"]))),
         "broadcast_mode": broadcast_mode,
+        "protection_profile": protection_profile,
         "encoder": {
             "source_url": "",
             "input_type": "tcp",
@@ -362,6 +395,8 @@ async def encoder_save(index: int, request: Request):
         return RedirectResponse("/encoders", status_code=303)
 
     service = mux["services"][index]
+    # Record the current profile explicitly so a codec change can't swap it via the mode default.
+    previous_profile = service_profile(service)
     enc = {
         "source_url": form.get("source_url", ""),
         "input_type": form.get("input_type", "stream"),
@@ -382,7 +417,17 @@ async def encoder_save(index: int, request: Request):
     service["output_url"] = enc["output_url"]
 
     codec = str(enc.get("codec", "aacplus")).strip().lower().replace("_", "-")
-    service["broadcast_mode"] = "dab" if codec in ("mp2", "mpeg", "dab", "mpeg-layer-2", "mpeg2") else "dabplus"
+    service["broadcast_mode"] = DAB if codec in ("mp2", "mpeg", "dab", "mpeg-layer-2", "mpeg2") else DABPLUS
+
+    service["protection_profile"] = previous_profile
+    if service["broadcast_mode"] == DABPLUS and previous_profile == UEP:
+        # DAB+ can't use UEP: move to the nearest EEP-A level (UEP 5 has no EEP equivalent, so it becomes 4).
+        service["protection_profile"] = EEP_A
+        service["protection"] = min(int(service.get("protection", 3)), 4)
+
+    error = service_protection_error(service)
+    if error:
+        return _redirect_with_error(f"/encoders/edit/{index}", error)
 
     save_project(PROJECT, project)
     return RedirectResponse("/encoders", status_code=303)
@@ -416,10 +461,9 @@ def config_files_import():
         mux[key] = parsed[key]
 
     for service in mux.get("services", []):
-        broadcast_mode = str(service.get("broadcast_mode", "dabplus")).strip().lower()
-        if broadcast_mode not in ("dab", "dabplus"):
-            broadcast_mode = "dabplus"
+        broadcast_mode = _form_mode(service.get("broadcast_mode"))
         service["broadcast_mode"] = broadcast_mode
+        service["protection_profile"] = normalize_profile(service.get("protection_profile"), broadcast_mode)
 
         enc = service.get("encoder") or {}
         enc.setdefault("source_url", "")

@@ -34,7 +34,9 @@ class LegacyMp2SupportTests(unittest.TestCase):
         }
 
         conf = generate_dabmux(mux)
-        self.assertIn("type dab\n", conf)
+        # ODR-DabMux has no "dab" type: MP2 subchannels are "type audio".
+        self.assertIn("type audio\n", conf)
+        self.assertNotIn("type dab\n", conf)
         self.assertIn("type dabplus\n", conf)
         self.assertEqual(normalize_broadcast_mode(mux["services"][0]), "dab")
         self.assertEqual(normalize_broadcast_mode(mux["services"][1]), "dabplus")
@@ -71,7 +73,7 @@ services {
 }
 subchannels {
     sub_radio1 {
-        type dab
+        type audio
         inputfile \"tcp://*:9001\"
         bitrate 96
         id 1
