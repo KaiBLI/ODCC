@@ -35,7 +35,6 @@ def parse_dabmux_conf(path: Path):
             "bitrate": int(_val(sub_body, "bitrate", 96)),
             "protection": int(_val(sub_body, "protection", 3)),
             "zmq_port": port,
-            "broadcast_mode": str(_val(sub_body, "type", "dabplus")).strip().lower().replace("+", "plus"),
         }
 
     parsed_services = []
@@ -51,7 +50,6 @@ def parse_dabmux_conf(path: Path):
             "bitrate": int(sub.get("bitrate", 96)),
             "protection": int(sub.get("protection", 3)),
             "zmq_port": int(sub.get("zmq_port", 9000 + idx)),
-            "broadcast_mode": sub.get("broadcast_mode", "dabplus"),
         })
 
     return {

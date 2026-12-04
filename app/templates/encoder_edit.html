@@ -35,7 +35,7 @@
 
     <label>Bitrate
       <select name="bitrate">
-        {% for b in [32,48,56,64,72,80,88,96,112,128,144,160,192] %}
+        {% for b in [48,56,64,72,80,88,96,112,128,144,160,192] %}
         <option value="{{ b }}" {% if enc.bitrate == b %}selected{% endif %}>{{ b }} kbps</option>
         {% endfor %}
       </select>

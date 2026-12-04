@@ -1,22 +1,6 @@
 def _clean_key(index: int) -> str:
     return f"radio{index}"
 
-
-def normalize_broadcast_mode(service):
-    """Return 'dab' or 'dabplus' for a service, with backwards-compatible inference."""
-    value = str(service.get("broadcast_mode") or service.get("transmission_mode") or "").strip().lower()
-    if value in ("dab", "mp2", "mpeg", "legacy", "mpeg-layer-2"):
-        return "dab"
-    if value in ("dabplus", "dab+", "aac", "aacplus", "aac-lc"):
-        return "dabplus"
-
-    enc = service.get("encoder") or {}
-    codec = str(enc.get("codec") or service.get("codec") or "aacplus").strip().lower().replace("_", "-")
-    if codec in ("mp2", "mpeg", "dab", "mpeg-layer-2", "mpeg2"):
-        return "dab"
-    return "dabplus"
-
-
 def generate_dabmux(mux):
     """
     Generate a complete working ODR-DabMux 5.1 configuration.
@@ -94,11 +78,10 @@ def generate_dabmux(mux):
         bitrate = int(svc.get("bitrate", 96))
         protection = int(svc.get("protection", 3))
         port = int(svc.get("zmq_port", 9000 + idx))
-        broadcast_mode = normalize_broadcast_mode(svc)
 
         lines += [
             f"    sub_{key} {{",
-            f"        type {broadcast_mode}",
+            "        type dabplus",
             f'        inputfile "tcp://*:{port}"',
             "        zmq-buffer 96",
             "        zmq-prebuffering 48",

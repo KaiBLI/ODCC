@@ -149,16 +149,6 @@ async def service_save(index: int, request: Request):
     s["pty"] = int(form.get("pty", s["pty"]))
     s["language"] = int(form.get("language", s["language"]))
     s["zmq_port"] = int(form.get("zmq_port", s["zmq_port"]))
-    s["broadcast_mode"] = form.get("broadcast_mode", s.get("broadcast_mode", "dabplus")).strip().lower()
-    if s["broadcast_mode"] not in ("dab", "dabplus"):
-        s["broadcast_mode"] = "dabplus"
-
-    enc = s.get("encoder") or {}
-    if s["broadcast_mode"] == "dab":
-        enc["codec"] = "mp2"
-    elif enc.get("codec") in ("mp2", "mpeg", "mpeg2", "dab", "mpeg-layer-2"):
-        enc["codec"] = "aacplus"
-    s["encoder"] = enc
 
     save_project(PROJECT, project)
     return RedirectResponse("/services", status_code=303)
@@ -210,10 +200,6 @@ async def service_new_save(request: Request):
     project = load_project(PROJECT)
     mux = project["multiplexes"][0]
 
-    broadcast_mode = form.get("broadcast_mode", "dabplus").strip().lower()
-    if broadcast_mode not in ("dab", "dabplus"):
-        broadcast_mode = "dabplus"
-
     mux["services"].append({
         "name": form.get("name", "New Service"),
         "shortlabel": form.get("shortlabel", "NEWSRV")[:8].upper(),
@@ -223,20 +209,6 @@ async def service_new_save(request: Request):
         "pty": int(form.get("pty", 10)),
         "language": int(form.get("language", 9)),
         "zmq_port": int(form.get("zmq_port", _next_zmq_port(mux["services"]))),
-        "broadcast_mode": broadcast_mode,
-        "encoder": {
-            "source_url": "",
-            "input_type": "tcp",
-            "codec": "mp2" if broadcast_mode == "dab" else "aacplus",
-            "bitrate": int(form.get("bitrate", 96)),
-            "channels": 2,
-            "stereo_mode": "stereo",
-            "sample_rate": 48000,
-            "output_url": f"tcp://127.0.0.1:{form.get('zmq_port', _next_zmq_port(mux['services']))}",
-            "autostart": False,
-            "restart_on_fault": True,
-            "limiter_enabled": False,
-        },
     })
 
     save_project(PROJECT, project)
@@ -381,9 +353,6 @@ async def encoder_save(index: int, request: Request):
     service["channels"] = enc["channels"]
     service["output_url"] = enc["output_url"]
 
-    codec = str(enc.get("codec", "aacplus")).strip().lower().replace("_", "-")
-    service["broadcast_mode"] = "dab" if codec in ("mp2", "mpeg", "dab", "mpeg-layer-2", "mpeg2") else "dabplus"
-
     save_project(PROJECT, project)
     return RedirectResponse("/encoders", status_code=303)
 
@@ -414,26 +383,6 @@ def config_files_import():
     for key in ["label", "shortlabel", "ensemble_id", "ecc", "international_table",
                 "local_time_offset", "sfn", "tist_offset", "services"]:
         mux[key] = parsed[key]
-
-    for service in mux.get("services", []):
-        broadcast_mode = str(service.get("broadcast_mode", "dabplus")).strip().lower()
-        if broadcast_mode not in ("dab", "dabplus"):
-            broadcast_mode = "dabplus"
-        service["broadcast_mode"] = broadcast_mode
-
-        enc = service.get("encoder") or {}
-        enc.setdefault("source_url", "")
-        enc.setdefault("input_type", "tcp")
-        enc["codec"] = "mp2" if broadcast_mode == "dab" else "aacplus"
-        enc.setdefault("channels", 2)
-        enc.setdefault("stereo_mode", "stereo")
-        enc.setdefault("sample_rate", 48000)
-        enc.setdefault("output_url", f"tcp://127.0.0.1:{service.get('zmq_port', 9001)}")
-        enc.setdefault("autostart", False)
-        enc.setdefault("restart_on_fault", True)
-        enc.setdefault("limiter_enabled", False)
-        enc["bitrate"] = int(service.get("bitrate", 96))
-        service["encoder"] = enc
 
     if mux.get("ecc", "").lower() == "0xe3":
         mux["country"] = "Netherlands"
