@@ -143,13 +143,72 @@ def deploy_audioenc_supervisor(project):
     conf = generate_supervisor_config(project)
     TMP_CONF.write_text(conf)
 
-    subprocess.check_call([
-        "sudo", "-n", "install", "-m", "0644",
-        str(TMP_CONF), str(SUPERVISOR_CONF)
-    ])
-    subprocess.check_call(["sudo", "-n", "supervisorctl", "reread"])
-    subprocess.check_call(["sudo", "-n", "supervisorctl", "update"])
+    # check_output keeps the command's message, so a failure (sudo refused, supervisor down)
+    # can be shown on the page instead of becoming a bare server error.
+    for cmd in (
+        ["sudo", "-n", "install", "-m", "0644", str(TMP_CONF), str(SUPERVISOR_CONF)],
+        ["sudo", "-n", "supervisorctl", "reread"],
+        ["sudo", "-n", "supervisorctl", "update"],
+    ):
+        subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT)
     return conf
+
+
+def program_name(index):
+    return f"odcc-audioenc-radio{index}"
+
+
+def parse_status(text):
+    """{program name: state} from `supervisorctl status` output, e.g. {"odcc-audioenc-radio1": "RUNNING"}."""
+    states = {}
+    for line in (text or "").splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1].isupper() and parts[1].isalpha():
+            states[parts[0]] = parts[1]
+    return states
+
+
+def encoder_states(project, status_text):
+    """What each service's encoder is doing, for the encoders page.
+
+    Returns one dict per service: {"program", "state", "reason"}. state is the
+    supervisor state, or NO SOURCE / NOT DEPLOYED when there's no program for it.
+    """
+    states = parse_status(status_text)
+    out = []
+    for i, service in enumerate(project["multiplexes"][0].get("services", []), 1):
+        e = encoder_defaults(service, i)
+        name = program_name(i)
+        if not e["source_url"]:
+            out.append({"program": name, "state": "NO SOURCE", "reason": "No source URL set, so no program is deployed."})
+        elif name not in states:
+            out.append({"program": name, "state": "NOT DEPLOYED", "reason": "Not in supervisor yet: press Deploy AudioEnc Config."})
+        else:
+            state = states[name]
+            reason = ""
+            if state == "STOPPED" and not e["autostart"]:
+                reason = "Auto start is disabled for this encoder: use Start All, or enable Auto start."
+            elif state in ("FATAL", "BACKOFF", "EXITED"):
+                reason = f"Keeps failing: see logs/{name}.err."
+            out.append({"program": name, "state": state, "reason": reason})
+    return out
+
+
+def deploy_summary(project, status_text):
+    """One-line result of a deploy, naming encoders that won't be producing audio and why."""
+    rows = encoder_states(project, status_text)
+    deployed = [r for r in rows if r["state"] != "NO SOURCE"]
+    parts = [f"Deployed {len(deployed)} encoder program(s)."]
+    for label, match in (
+        ("Running", lambda r: r["state"] in ("RUNNING", "STARTING")),
+        ("Stopped, auto start disabled (use Start All)", lambda r: r["state"] == "STOPPED"),
+        ("Failing", lambda r: r["state"] in ("FATAL", "BACKOFF", "EXITED")),
+        ("Skipped, no source URL", lambda r: r["state"] == "NO SOURCE"),
+    ):
+        names = [r["program"].replace("odcc-audioenc-", "") for r in rows if match(r)]
+        if names:
+            parts.append(f"{label}: {', '.join(names)}.")
+    return " ".join(parts)
 
 def supervisor_status_text():
     try:
@@ -158,6 +217,10 @@ def supervisor_status_text():
             text=True,
             stderr=subprocess.STDOUT
         )
+    except subprocess.CalledProcessError as e:
+        # supervisorctl status exits 3 when any program isn't RUNNING. The output is
+        # still the full status table, and it's exactly what we need to see then.
+        return e.output or str(e)
     except Exception as e:
         return str(e)
 

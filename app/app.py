@@ -1,4 +1,5 @@
 import json
+import subprocess
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, PlainTextResponse
@@ -10,7 +11,9 @@ from core.supervisor import supervisor_status, supervisor_action
 from core.project import load_project, save_project, save_text
 from core.dabmux import generate_dabmux
 from core.audio_stats import read_audio_levels
-from core.audioenc_config import deploy_audioenc_supervisor, action_all, supervisor_status_text
+from core.audioenc_config import (
+    action_all, deploy_audioenc_supervisor, deploy_summary, encoder_states, supervisor_status_text,
+)
 from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
@@ -52,6 +55,15 @@ def _form_mode(value, fallback=DABPLUS):
 
 def _redirect_with_error(url, error):
     return RedirectResponse(f"{url}?error={quote(error)}", status_code=303)
+
+
+def _redirect_with_notice(url, notice):
+    return RedirectResponse(f"{url}?notice={quote(notice)}", status_code=303)
+
+
+def _short(text, limit=400):
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -313,11 +325,13 @@ def service_delete(index: int):
 def encoders_page(request: Request):
     project = load_project(PROJECT)
     mux = project["multiplexes"][0]
+    status_text = supervisor_status_text()
     return templates.TemplateResponse(request, "encoders.html", {
         "project": project,
         "mux": mux,
         "invalid_services": invalid_services(project),
-        "supervisor": supervisor_status_text(),
+        "encoder_states": encoder_states(project, status_text),
+        "supervisor": status_text,
         "page": "encoders",
     })
 
@@ -531,25 +545,34 @@ def encoders_deploy():
     except InvalidServicesError as exc:
         return _redirect_with_error(
             "/encoders", f"Deploy refused: {len(exc.errors)} invalid service(s). The running config was kept.")
-    return RedirectResponse("/encoders", status_code=303)
+    except subprocess.CalledProcessError as exc:
+        step = " ".join(exc.cmd[2:4]) if len(exc.cmd) > 3 else " ".join(exc.cmd)
+        return _redirect_with_error(
+            "/encoders", _short(f"Deploy failed at '{step}' (exit {exc.returncode}): {exc.output or ''}"))
+    return _redirect_with_notice("/encoders", deploy_summary(project, supervisor_status_text()))
+
+
+def _action_result(label, output):
+    """Show what supervisorctl said; any ERROR line makes it an error banner."""
+    text = _short(f"{label}: {output}")
+    if "ERROR" in str(output):
+        return _redirect_with_error("/encoders", text)
+    return _redirect_with_notice("/encoders", text)
 
 
 @app.post("/encoders/start-all")
 def encoders_start_all():
-    action_all("start")
-    return RedirectResponse("/encoders", status_code=303)
+    return _action_result("Start All", action_all("start"))
 
 
 @app.post("/encoders/stop-all")
 def encoders_stop_all():
-    action_all("stop")
-    return RedirectResponse("/encoders", status_code=303)
+    return _action_result("Stop All", action_all("stop"))
 
 
 @app.post("/encoders/restart-all")
 def encoders_restart_all():
-    action_all("restart")
-    return RedirectResponse("/encoders", status_code=303)
+    return _action_result("Restart All", action_all("restart"))
 
 
 @app.get("/api/audio-levels")

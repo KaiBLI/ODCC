@@ -53,7 +53,7 @@ class EncoderDeployTests(unittest.TestCase):
     def test_refuses_without_touching_supervisor(self):
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(audioenc_config, "TMP_CONF", Path(d) / "odcc-audioenc.conf"), \
-                mock.patch.object(audioenc_config.subprocess, "check_call") as check_call:
+                mock.patch.object(audioenc_config.subprocess, "check_output") as check_call:
             with self.assertRaises(InvalidServicesError):
                 audioenc_config.deploy_audioenc_supervisor(_project(GOOD, BAD))
             self.assertFalse((Path(d) / "odcc-audioenc.conf").exists())
@@ -62,7 +62,7 @@ class EncoderDeployTests(unittest.TestCase):
     def test_valid_project_still_deploys(self):
         with tempfile.TemporaryDirectory() as d, \
                 mock.patch.object(audioenc_config, "TMP_CONF", Path(d) / "odcc-audioenc.conf"), \
-                mock.patch.object(audioenc_config.subprocess, "check_call") as check_call:
+                mock.patch.object(audioenc_config.subprocess, "check_output") as check_call:
             audioenc_config.deploy_audioenc_supervisor(_project(GOOD))
             self.assertTrue((Path(d) / "odcc-audioenc.conf").exists())
             self.assertEqual(check_call.call_count, 3)
