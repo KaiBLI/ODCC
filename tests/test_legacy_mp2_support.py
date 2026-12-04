@@ -45,6 +45,11 @@ class LegacyMp2SupportTests(unittest.TestCase):
         service = {"encoder": {"codec": "mp2"}}
         self.assertEqual(normalize_broadcast_mode(service), "dab")
 
+    def test_transmission_mode_is_not_read_as_broadcast_mode(self):
+        # transmission_mode is DAB transmission mode I-IV, not the codec family.
+        self.assertEqual(normalize_broadcast_mode({"transmission_mode": "dab"}), "dabplus")
+        self.assertEqual(normalize_broadcast_mode({"transmission_mode": 1, "encoder": {"codec": "mp2"}}), "dab")
+
     def test_import_preserves_per_service_subchannel_type(self):
         conf = """general {
     tist false

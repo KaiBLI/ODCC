@@ -65,7 +65,8 @@ def normalize_broadcast_mode(service):
     Uses broadcast_mode if it is set. Otherwise works it out from the encoder
     codec, so older project files still work.
     """
-    value = str(service.get("broadcast_mode") or service.get("transmission_mode") or "").strip().lower()
+    # Not "transmission_mode": in DAB that means transmission mode I-IV (a multiplex setting).
+    value = str(service.get("broadcast_mode") or "").strip().lower()
     if value in _MP2_NAMES:
         return DAB
     if value in _AAC_NAMES:
