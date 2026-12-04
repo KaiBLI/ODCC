@@ -38,6 +38,7 @@
         <p>{{ s.shortlabel }} · Service ID {{ s.service_id }}</p>
 
         <div class="card-badges">
+          <span>{% if s.broadcast_mode|default('dabplus') == 'dab' %}DAB / MP2{% else %}DAB+ / AAC{% endif %}</span>
           <span>{{ s.bitrate }} kbps</span>
           <span>EEP {{ s.protection }}</span>
           <span>ZMQ {{ s.zmq_port }}</span>

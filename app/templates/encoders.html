@@ -51,6 +51,8 @@
       </div>
 
       <div class="encoder-metrics">
+        <div><span>Mode</span><b>{% if s.broadcast_mode|default('dabplus') == 'dab' or enc.codec|default('aacplus') == 'mp2' %}DAB / MP2{% else %}DAB+ / AAC{% endif %}</b></div>
+        <div><span>Codec</span><b>{{ enc.codec|default('aacplus')|upper }}</b></div>
         <div><span>Bitrate</span><b>{{ enc.bitrate if enc.bitrate is defined else s.bitrate }} kbps</b></div>
         <div><span>Channels</span><b>{% if enc.channels is defined and enc.channels == 1 %}Mono{% else %}Stereo{% endif %}</b></div>
         <div><span>Sample rate</span><b>{{ enc.sample_rate if enc.sample_rate is defined else 48000 }} Hz</b></div>
