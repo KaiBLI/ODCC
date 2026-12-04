@@ -96,6 +96,13 @@ def analyze_dabmux_conf(path: Path):
     else:
         ok("geen dubbele poorten in configtekst gevonden")
 
+    dab_subchannels = len(re.findall(r'^\s*type\s+dab\s*$', text, re.I | re.M))
+    dabplus_subchannels = len(re.findall(r'^\s*type\s+dabplus\s*$', text, re.I | re.M))
+    if dab_subchannels:
+        ok(f"{dab_subchannels} legacy DAB (MP2) subchannel(s) gevonden")
+    if dabplus_subchannels:
+        ok(f"{dabplus_subchannels} DAB+ subchannel(s) gevonden")
+
     summary = {"services": services, "subchannels": subchannels, "components": components, "ports": sorted(set(ports)), "size": path.stat().st_size}
     is_ok = not any(c["level"] == "error" for c in checks)
     return {"ok": is_ok, "checks": checks, "summary": summary}

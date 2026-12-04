@@ -26,7 +26,7 @@
 
     <label>Bitrate
       <select name="bitrate">
-        {% for b in [48,56,64,72,80,88,96,112,128,144,160,192] %}
+        {% for b in [32,48,56,64,72,80,88,96,112,128,144,160,192] %}
         <option value="{{ b }}" {% if b == 96 %}selected{% endif %}>{{ b }} kbps</option>
         {% endfor %}
       </select>
@@ -89,6 +89,13 @@
 
     <label>ZMQ/TCP input port
       <input name="zmq_port" value="{{ next_zmq_port }}">
+    </label>
+
+    <label>Broadcast mode
+      <select name="broadcast_mode">
+        <option value="dabplus" selected>DAB+ / AAC</option>
+        <option value="dab">Legacy DAB / MPEG-II MP2</option>
+      </select>
     </label>
 
     <div class="form-actions">
