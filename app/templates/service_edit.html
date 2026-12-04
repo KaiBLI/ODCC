@@ -17,7 +17,7 @@
   </div>
   {% endif %}
 
-  <form method="post" action="/services/save/{{ index }}" class="form-grid" data-protection-form>
+  <form method="post" action="/services/save/{{ index }}" class="form-grid" data-dab-form data-sample-rate="{{ service_sample_rate(service) }}" data-channels="{{ service_channels(service) }}" data-mp2-stereo-mode="{% if broadcast_mode(service) == 'dab' %}{{ service_stereo_mode(service) }}{% elif service_channels(service) == 1 %}mono{% else %}joint{% endif %}">
     <label>Service name
       <input name="name" value="{{ service.name }}">
     </label>
@@ -32,10 +32,11 @@
 
     <label>Bitrate
       <select name="bitrate">
-        {% for b in [32,48,56,64,72,80,88,96,112,128,144,160,192] %}
+        {% for b in all_bitrate_options(service.bitrate) %}
         <option value="{{ b }}" {% if service.bitrate == b %}selected{% endif %}>{{ b }} kbps</option>
         {% endfor %}
       </select>
+      <small data-format-hint></small>
     </label>
 
     {% set current_profile = service_profile(service) %}
@@ -120,7 +121,7 @@
     </div>
   </form>
 
-<script>window.ODCC_PROTECTION = {{ protection_rules|tojson }};</script>
-<script src="/static/js/protection-form.js?v=uep1"></script>
+<script>window.ODCC_FORM_RULES = {{ form_rules|tojson }};</script>
+<script src="/static/js/dab-form.js?v=codec1"></script>
 </section>
 {% endblock %}

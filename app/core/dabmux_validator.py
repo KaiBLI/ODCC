@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 
+from .codec_rules import MP2_BITRATES
 from .protection import default_profile, mode_from_mux_type, protection_error
 
 def _section_exists(text: str, name: str) -> bool:
@@ -122,6 +123,13 @@ def analyze_dabmux_conf(path: Path):
         problem = protection_error(mode, profile, val("protection") or 0, val("bitrate") or 0)
         if problem:
             err(f"{sub_name}: {problem}")
+
+        try:
+            kbps = int(val("bitrate") or 0)
+        except ValueError:
+            kbps = 0
+        if mode == "dab" and kbps and not any(kbps in rates for rates in MP2_BITRATES.values()):
+            warn(f"{sub_name}: geen MP2-encoder kan {kbps} kbps leveren (odr-audioenc stopt bij deze bitrate)")
 
     if mp2_subchannels:
         ok(f"{mp2_subchannels} legacy DAB (MP2) subchannel(s) gevonden")

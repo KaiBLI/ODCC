@@ -2,6 +2,8 @@ import shlex
 import subprocess
 from pathlib import Path
 
+from .codec_rules import dabmode_args, service_stereo_mode
+
 SUPERVISOR_CONF = Path("/etc/supervisor/conf.d/odcc-audioenc.conf")
 TMP_CONF = Path("/tmp/odcc-audioenc.conf")
 
@@ -35,6 +37,7 @@ def encoder_defaults(service, index):
         "source_url": source,
         "bitrate": int(enc.get("bitrate") or service.get("bitrate", 96)),
         "channels": int(enc.get("channels") or service.get("channels", 2)),
+        "stereo_mode": service_stereo_mode(service),
         "sample_rate": int(enc.get("sample_rate") or service.get("sample_rate", 48000)),
         "output_url": str(enc.get("output_url") or service.get("output_url") or f"tcp://127.0.0.1:{port}"),
         "input_type": typ,
@@ -76,6 +79,7 @@ def audioenc_command(service, index):
         cmd += ["-v", e["source_url"], "-C", str(e["vlc_cache"])]
 
     cmd += _codec_args(e.get("codec"))
+    cmd += dabmode_args(e.get("codec"), e["channels"], e["stereo_mode"])
 
     cmd += [
         "-b", str(e["bitrate"]),

@@ -17,7 +17,7 @@
   </div>
   {% endif %}
 
-  <form method="post" action="/encoders/save/{{ index }}" class="form-grid">
+  <form method="post" action="/encoders/save/{{ index }}" class="form-grid" data-dab-form data-original-mode="{{ broadcast_mode(service) }}" data-protection-profile="{{ service_profile(service) }}" data-protection-level="{{ service.protection }}">
 
     <label>Source URL
       <input name="source_url" value="{{ enc.source_url }}">
@@ -41,32 +41,39 @@
 
     <label>Bitrate
       <select name="bitrate">
-        {% for b in [32,48,56,64,72,80,88,96,112,128,144,160,192] %}
+        {% for b in all_bitrate_options(enc.bitrate) %}
         <option value="{{ b }}" {% if enc.bitrate == b %}selected{% endif %}>{{ b }} kbps</option>
         {% endfor %}
       </select>
     </label>
 
+    {% set current_channels = service_channels(service) %}
+    {% set current_stereo_mode = service_stereo_mode(service) %}
     <label>Channels
       <select name="channels">
-        <option value="1" {% if enc.channels == 1 %}selected{% endif %}>Mono</option>
-        <option value="2" {% if enc.channels == 2 %}selected{% endif %}>Stereo</option>
+        <option value="1" {% if current_channels == 1 %}selected{% endif %}>Mono</option>
+        <option value="2" {% if current_channels == 2 %}selected{% endif %}>Stereo</option>
       </select>
     </label>
 
     <label>Stereo mode
       <select name="stereo_mode">
-        <option value="stereo" {% if enc.stereo_mode == "stereo" %}selected{% endif %}>Stereo</option>
-        <option value="joint" {% if enc.stereo_mode == "joint" %}selected{% endif %}>Joint Stereo</option>
-        <option value="mono" {% if enc.stereo_mode == "mono" %}selected{% endif %}>Mono</option>
+        <option value="stereo" {% if current_stereo_mode == "stereo" %}selected{% endif %}>Stereo</option>
+        <option value="joint" {% if current_stereo_mode == "joint" %}selected{% endif %}>Joint Stereo</option>
+        <option value="dual" {% if current_stereo_mode == "dual" %}selected{% endif %}>Dual channel (MP2 only)</option>
+        <option value="mono" {% if current_stereo_mode == "mono" %}selected{% endif %}>Mono</option>
       </select>
+      <small data-channel-hint></small>
     </label>
 
     <label>Sample rate
       <select name="sample_rate">
-        <option value="48000" {% if enc.sample_rate == 48000 %}selected{% endif %}>48000 Hz</option>
-        <option value="32000" {% if enc.sample_rate == 32000 %}selected{% endif %}>32000 Hz</option>
+        {% set current_rate = enc.sample_rate|default(48000, true)|int %}
+        {% for r in all_sample_rate_options(current_rate) %}
+        <option value="{{ r }}" {% if current_rate == r %}selected{% endif %}>{{ r }} Hz</option>
+        {% endfor %}
       </select>
+      <small data-format-hint></small>
     </label>
 
     <label>Output URL
@@ -92,6 +99,8 @@
       <a class="button" href="/encoders">Cancel</a>
     </div>
   </form>
+<script>window.ODCC_FORM_RULES = {{ form_rules|tojson }};</script>
+<script src="/static/js/dab-form.js?v=codec1"></script>
 </section>
 
 <section class="panel">

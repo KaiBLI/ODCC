@@ -16,8 +16,13 @@ from core.dabmux_parser import parse_dabmux_conf
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
 from core.protection import (
-    DAB, DABPLUS, EEP_A, UEP, form_rules, normalize_broadcast_mode, normalize_profile,
-    protection_label, service_profile, service_protection_error,
+    DAB, DABPLUS, EEP_A, UEP, normalize_broadcast_mode, normalize_profile,
+    protection_label, service_profile,
+)
+from core.codec_rules import (
+    DEFAULT_SAMPLE_RATE, SAMPLE_RATES, all_bitrate_options, all_sample_rate_options,
+    dabmode_args, default_stereo_mode, form_rules, service_channels, service_config_error,
+    service_sample_rate, service_stereo_mode,
 )
 from urllib.parse import quote
 
@@ -31,7 +36,12 @@ templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.globals["protection_label"] = protection_label
 templates.env.globals["service_profile"] = service_profile
 templates.env.globals["broadcast_mode"] = normalize_broadcast_mode
-templates.env.globals["protection_rules"] = form_rules()
+templates.env.globals["service_sample_rate"] = service_sample_rate
+templates.env.globals["service_channels"] = service_channels
+templates.env.globals["service_stereo_mode"] = service_stereo_mode
+templates.env.globals["all_bitrate_options"] = all_bitrate_options
+templates.env.globals["all_sample_rate_options"] = all_sample_rate_options
+templates.env.globals["form_rules"] = form_rules()
 
 
 def _form_mode(value, fallback=DABPLUS):
@@ -167,13 +177,10 @@ async def service_save(index: int, request: Request):
     s["pty"] = int(form.get("pty", s["pty"]))
     s["language"] = int(form.get("language", s["language"]))
     s["zmq_port"] = int(form.get("zmq_port", s["zmq_port"]))
+    previous_mode = normalize_broadcast_mode(s)
     s["broadcast_mode"] = _form_mode(form.get("broadcast_mode"), normalize_broadcast_mode(s))
     s["protection_profile"] = normalize_profile(
         form.get("protection_profile", s.get("protection_profile")), s["broadcast_mode"])
-
-    error = service_protection_error(s)
-    if error:
-        return _redirect_with_error(f"/services/edit/{index}", error)
 
     enc = s.get("encoder") or {}
     if s["broadcast_mode"] == DAB:
@@ -182,7 +189,20 @@ async def service_save(index: int, request: Request):
         enc["codec"] = "aacplus"
     if enc:
         enc["bitrate"] = s["bitrate"]
+        # This form has no sample-rate field. If a mode change leaves the encoder's
+        # rate invalid (32 kHz for MP2, 24 kHz for DAB+), use 48 kHz, which both accept.
+        if service_sample_rate(s) not in SAMPLE_RATES[s["broadcast_mode"]]:
+            enc["sample_rate"] = DEFAULT_SAMPLE_RATE
+        # A DAB+ channel mode carries no MP2 choice (and the reverse), so a mode change
+        # resets it to the encoder's default: joint stereo for 2-channel MP2.
+        if s["broadcast_mode"] != previous_mode:
+            enc["stereo_mode"] = default_stereo_mode(s["broadcast_mode"], service_channels(s))
     s["encoder"] = enc
+
+    # Nothing is saved unless the service validates, so the changes above are discarded on error.
+    error = service_config_error(s)
+    if error:
+        return _redirect_with_error(f"/services/edit/{index}", error)
 
     save_project(PROJECT, project)
     return RedirectResponse("/services", status_code=303)
@@ -237,11 +257,12 @@ async def service_new_save(request: Request):
     broadcast_mode = _form_mode(form.get("broadcast_mode"))
     protection_profile = normalize_profile(form.get("protection_profile"), broadcast_mode)
 
-    error = service_protection_error({
+    error = service_config_error({
         "broadcast_mode": broadcast_mode,
         "protection_profile": protection_profile,
         "protection": form.get("protection", 3),
         "bitrate": form.get("bitrate", 96),
+        "encoder": {"sample_rate": DEFAULT_SAMPLE_RATE},
     })
     if error:
         return _redirect_with_error("/services/new", error)
@@ -263,7 +284,7 @@ async def service_new_save(request: Request):
             "codec": "mp2" if broadcast_mode == "dab" else "aacplus",
             "bitrate": int(form.get("bitrate", 96)),
             "channels": 2,
-            "stereo_mode": "stereo",
+            "stereo_mode": default_stereo_mode(broadcast_mode, 2),
             "sample_rate": 48000,
             "output_url": f"tcp://127.0.0.1:{form.get('zmq_port', _next_zmq_port(mux['services']))}",
             "autostart": False,
@@ -307,7 +328,7 @@ def _default_encoder(service):
         "codec": service.get("codec", "aacplus"),
         "bitrate": int(service.get("bitrate", 96)),
         "channels": int(service.get("channels", 2)),
-        "stereo_mode": service.get("stereo_mode", "stereo"),
+        "stereo_mode": service_stereo_mode(service),
         "sample_rate": int(service.get("sample_rate", 48000)),
         "output_url": service.get("output_url", f"tcp://127.0.0.1:{service.get('zmq_port', 9001)}"),
         "autostart": service.get("autostart", True),
@@ -355,6 +376,7 @@ def _encoder_command(enc):
         cmd += ["-v", source, "-C", str(enc.get("vlc_cache", 3000))]
 
     cmd += _encoder_codec_args(enc.get("codec"))
+    cmd += dabmode_args(enc.get("codec"), enc.get("channels", 2), enc.get("stereo_mode"))
     cmd += ["-b", str(enc.get("bitrate", 96))]
     cmd += ["-c", str(enc.get("channels", 2))]
     cmd += ["-r", str(enc.get("sample_rate", 48000))]
@@ -418,6 +440,8 @@ async def encoder_save(index: int, request: Request):
 
     codec = str(enc.get("codec", "aacplus")).strip().lower().replace("_", "-")
     service["broadcast_mode"] = DAB if codec in ("mp2", "mpeg", "dab", "mpeg-layer-2", "mpeg2") else DABPLUS
+    if service["broadcast_mode"] == DABPLUS:
+        enc["stereo_mode"] = default_stereo_mode(DABPLUS, enc["channels"])
 
     service["protection_profile"] = previous_profile
     if service["broadcast_mode"] == DABPLUS and previous_profile == UEP:
@@ -425,7 +449,7 @@ async def encoder_save(index: int, request: Request):
         service["protection_profile"] = EEP_A
         service["protection"] = min(int(service.get("protection", 3)), 4)
 
-    error = service_protection_error(service)
+    error = service_config_error(service)
     if error:
         return _redirect_with_error(f"/encoders/edit/{index}", error)
 
@@ -470,7 +494,7 @@ def config_files_import():
         enc.setdefault("input_type", "tcp")
         enc["codec"] = "mp2" if broadcast_mode == "dab" else "aacplus"
         enc.setdefault("channels", 2)
-        enc.setdefault("stereo_mode", "stereo")
+        enc.setdefault("stereo_mode", default_stereo_mode(broadcast_mode, enc["channels"]))
         enc.setdefault("sample_rate", 48000)
         enc.setdefault("output_url", f"tcp://127.0.0.1:{service.get('zmq_port', 9001)}")
         enc.setdefault("autostart", False)
