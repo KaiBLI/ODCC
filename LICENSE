@@ -1,0 +1,97 @@
+OpenDAB Control Center (ODCC)
+Source Available Non-Commercial License 1.0
+
+Copyright (c) 2026 Jeffrey Mackay (JMK)
+All rights reserved except as expressly granted below.
+
+1. DEFINITIONS
+
+"Software" means the OpenDAB Control Center (ODCC) source code, documentation,
+web assets, installation scripts, and other original ODCC material distributed
+under this license.
+
+"Non-Commercial Use" means use that is not primarily intended for or directed
+toward commercial advantage, monetary compensation, paid service delivery,
+resale, or revenue-generating activity.
+
+2. PERMISSION FOR NON-COMMERCIAL USE
+
+Subject to this license, you are granted a non-exclusive, worldwide,
+royalty-free permission to:
+(a) download and run the Software;
+(b) inspect and study the source code;
+(c) modify the Software for your own Non-Commercial Use; and
+(d) redistribute the Software or modified versions for Non-Commercial Use,
+provided that this license, the copyright notice, and attribution to the
+original ODCC project and author are retained.
+
+Examples of generally permitted use include personal experimentation,
+amateur-radio experimentation, hobby projects, education, research and
+non-commercial community demonstrations, provided that the activity is not
+being offered as a paid or revenue-generating service.
+
+3. COMMERCIAL USE REQUIRES PERMISSION
+
+Without separate prior written permission from the copyright holder, you may
+not use the Software:
+(a) as part of a product or service that is sold, licensed or rented;
+(b) to provide paid installation, hosting, operation, support or consultancy;
+(c) as part of a commercial broadcast, managed-service or revenue-generating
+offering where ODCC materially provides the control functionality;
+(d) in a product distributed for commercial advantage; or
+(e) in any other activity primarily intended for commercial advantage or
+monetary compensation.
+
+Commercial licensing or permission may be requested from the copyright holder.
+
+4. MODIFICATIONS AND REDISTRIBUTION
+
+Redistributed copies and modified versions must:
+(a) retain this license and copyright notice;
+(b) clearly state that changes were made when distributing a modified version;
+(c) not imply endorsement by Jeffrey Mackay, ODCC, Open Digital Radio, or the
+ODR-mmbTools project; and
+(d) not use the ODCC name or branding in a way that falsely represents a
+modified project as an official unmodified release.
+
+5. THIRD-PARTY SOFTWARE
+
+This license applies only to original ODCC material owned by the copyright
+holder. It does not relicense third-party software.
+
+ODR-mmbTools, FFmpeg, Python packages, Debian packages, libraries and other
+dependencies remain subject to their own licenses and copyright notices.
+Where third-party code is included in a distribution, its license terms take
+precedence for that third-party material.
+
+6. NO TRADEMARK GRANT
+
+No trademark or branding rights are granted except as necessary for accurate
+attribution and identification of the Software.
+
+7. DISCLAIMER OF WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, RELIABILITY, AVAILABILITY, OR
+FITNESS FOR BROADCAST OPERATION.
+
+8. LIMITATION OF LIABILITY
+
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE COPYRIGHT HOLDER SHALL NOT BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM OR RELATED TO
+THE SOFTWARE OR ITS USE, INCLUDING LOSS OF SERVICE, LOSS OF DATA, BROADCAST
+INTERRUPTION, REGULATORY CONSEQUENCES OR LOST REVENUE.
+
+9. TERMINATION
+
+Your rights under this license terminate automatically if you materially
+violate its terms. Rights may be restored only after the violation has ceased
+and any required permission has been obtained from the copyright holder.
+
+10. LICENSE CHARACTER
+
+This is a source-available, non-commercial license. It is intentionally not an
+OSI-approved open-source license.
+
+END OF LICENSE

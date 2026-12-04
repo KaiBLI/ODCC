@@ -1,0 +1,68 @@
+#!/bin/bash
+set -Eeuo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; APP=/home/odr/opendab-control-center; BACKROOT=/home/odr/backups; STAMP=$(date +%Y%m%d-%H%M%S)
+trap 'echo "ERROR: installatie gestopt op regel $LINENO."' ERR
+[ "$(id -u)" -eq 0 ] || { echo "Gebruik: sudo ./install.sh"; exit 1; }
+echo "=========================================================="; echo " ODCC v0.5.0-beta.3a UNIVERSAL PC / SERVER INSTALLER"; echo "=========================================================="
+"$HERE/preflight.sh"; export DEBIAN_FRONTEND=noninteractive
+apt-get update
+# ODR-AudioEnc is packaged by Debian in the non-free component.
+# Add a dedicated ODCC source file only when the package has no candidate.
+if ! apt-cache policy odr-audioenc 2>/dev/null | grep -q 'Candidate: [^()]'; then
+  echo "INFO: odr-audioenc heeft geen APT candidate; Debian non-free wordt ingeschakeld."
+  . /etc/os-release
+  CODENAME="${VERSION_CODENAME:-trixie}"
+  cat > /etc/apt/sources.list.d/odcc-non-free.sources <<EOF
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: ${CODENAME} ${CODENAME}-updates
+Components: non-free
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: ${CODENAME}-security
+Components: non-free
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+  apt-get update
+fi
+
+if ! apt-cache show odr-audioenc >/dev/null 2>&1; then
+cat >/etc/apt/sources.list.d/odcc-nonfree.sources <<'ODCCSOURCE'
+Types: deb
+URIs: https://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: non-free
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+ODCCSOURCE
+apt-get update
+fi
+apt-get install -y python3 python3-venv python3-pip supervisor ffmpeg curl ca-certificates rsync sudo odr-dabmux odr-audioenc odr-padenc
+for x in odr-dabmux odr-audioenc odr-padenc ffmpeg supervisorctl; do command -v "$x" >/dev/null || { echo "ERROR: $x ontbreekt"; exit 1; }; done
+ffmpeg -hide_banner -h filter=alimiter 2>&1 | grep -q '^Filter alimiter$' || { echo "ERROR: FFmpeg alimiter ontbreekt"; exit 1; }
+id odr >/dev/null 2>&1 || useradd --create-home --shell /bin/bash odr
+mkdir -p "$BACKROOT"
+if [ -d "$APP" ]; then B="$BACKROOT/portable-install-$STAMP"; mkdir -p "$B"; cp -a "$APP" "$B/opendab-control-center"; [ -f /home/odr/config/dabmux.conf ] && { mkdir -p "$B/config"; cp -a /home/odr/config/dabmux.conf "$B/config/"; }; cp -a /etc/supervisor/conf.d "$B/supervisor-conf.d"; echo "Backup: $B"; fi
+OLD_PROJECT=""; if [ -f "$APP/config/project.json" ]; then OLD_PROJECT=$(mktemp); cp "$APP/config/project.json" "$OLD_PROJECT"; fi
+mkdir -p "$APP" /home/odr/config /home/odr/logs /home/odr/pad "$APP/logs"
+rsync -a --delete --exclude config/project.json "$HERE/app/" "$APP/"
+mkdir -p "$APP/config" "$APP/logs"
+if [ -n "$OLD_PROJECT" ]; then cp "$OLD_PROJECT" "$APP/config/project.json"; rm -f "$OLD_PROJECT"; else cp "$HERE/app/config/project.example.json" "$APP/config/project.json"; fi
+python3 -m venv "$APP/venv"; "$APP/venv/bin/pip" install --upgrade pip; "$APP/venv/bin/pip" install -r "$HERE/requirements.txt"
+supervisorctl stop odcc-audio-limiter-manager >/dev/null 2>&1 || true
+rm -f /etc/supervisor/conf.d/odcc-audio-limiter-manager.conf "$APP/tools/odcc_audio_limiter_manager.py" "$APP/config/audio-limiter.json"
+for f in "$HERE"/supervisor/*.conf; do install -m 0644 "$f" /etc/supervisor/conf.d/; done
+install -m 0440 "$HERE/supervisor/odcc-sudoers" /etc/sudoers.d/odcc; visudo -cf /etc/sudoers.d/odcc >/dev/null
+PYTHONPATH="$APP" python3 - <<'PYMUX'
+from pathlib import Path
+from core.project import load_project
+from core.dabmux import generate_dabmux
+app=Path('/home/odr/opendab-control-center'); p=load_project(app/'config/project.json')
+Path('/home/odr/config/dabmux.conf').write_text(generate_dabmux(p['multiplexes'][0]))
+PYMUX
+chown -R odr:odr /home/odr/opendab-control-center /home/odr/config /home/odr/logs /home/odr/pad /home/odr/backups
+chmod +x "$APP"/scripts/*.py "$APP"/tools/*.py 2>/dev/null || true
+supervisorctl reread; supervisorctl update; supervisorctl restart opendab-control-center || supervisorctl start opendab-control-center
+sleep 3; "$HERE/healthcheck.sh"
+IP=$(hostname -I | awk '{print $1}'); echo "=========================================================="; echo " INSTALLATIE GESLAAGD"; echo " GUI: http://${IP:-127.0.0.1}:8090"; echo "=========================================================="
