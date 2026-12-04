@@ -49,7 +49,11 @@ mkdir -p "$APP" /home/odr/config /home/odr/logs /home/odr/pad "$APP/logs"
 rsync -a --delete --exclude config/project.json "$HERE/app/" "$APP/"
 mkdir -p "$APP/config" "$APP/logs"
 if [ -n "$OLD_PROJECT" ]; then cp "$OLD_PROJECT" "$APP/config/project.json"; rm -f "$OLD_PROJECT"; else cp "$HERE/app/config/project.example.json" "$APP/config/project.json"; fi
-python3 -m venv "$APP/venv"; "$APP/venv/bin/pip" install --upgrade pip; "$APP/venv/bin/pip" install -r "$HERE/requirements.txt"
+rm -rf "$APP/venv"
+python3 -m venv "$APP/venv"
+"$APP/venv/bin/pip" install --upgrade pip
+"$APP/venv/bin/pip" install --requirement "$HERE/requirements.txt"
+"$APP/venv/bin/pip" check
 supervisorctl stop odcc-audio-limiter-manager >/dev/null 2>&1 || true
 rm -f /etc/supervisor/conf.d/odcc-audio-limiter-manager.conf "$APP/tools/odcc_audio_limiter_manager.py" "$APP/config/audio-limiter.json"
 for f in "$HERE"/supervisor/*.conf; do install -m 0644 "$f" /etc/supervisor/conf.d/; done
