@@ -13,6 +13,7 @@ MAX_SERVICES=16
 
 sys.path.insert(0,str(APP))
 from core.audioenc_config import generate_supervisor_config
+from core.codec_rules import invalid_services, describe_invalid
 
 def log(msg):
     line=time.strftime("%Y-%m-%d %H:%M:%S ")+msg
@@ -89,6 +90,12 @@ def status():
 
 def sync(reason):
     project,services=load_project(); n=len(services)
+    bad=invalid_services(project)
+    if bad:
+        # Keep the running AudioEnc/PADEnc config. This is logged once; the next project.json change retries.
+        for item in bad: log("INVALID: "+describe_invalid(item))
+        log(f"SYNC REFUSED ({reason}): {len(bad)} invalid service(s); current config kept")
+        return
     ensure_dirs(services)
     audio=generate_supervisor_config(project)
     pad=pad_config(services)

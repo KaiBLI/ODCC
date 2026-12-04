@@ -2,7 +2,7 @@ import shlex
 import subprocess
 from pathlib import Path
 
-from .codec_rules import dabmode_args, service_stereo_mode
+from .codec_rules import dabmode_args, require_valid_services, service_stereo_mode
 
 SUPERVISOR_CONF = Path("/etc/supervisor/conf.d/odcc-audioenc.conf")
 TMP_CONF = Path("/tmp/odcc-audioenc.conf")
@@ -138,6 +138,8 @@ def generate_supervisor_config(project):
     return "\n".join(lines) + "\n"
 
 def deploy_audioenc_supervisor(project):
+    # Raises InvalidServicesError, leaving the running config alone, if any service is invalid.
+    require_valid_services(project)
     conf = generate_supervisor_config(project)
     TMP_CONF.write_text(conf)
 

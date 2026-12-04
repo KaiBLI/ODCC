@@ -188,6 +188,40 @@ def service_config_error(service):
     return service_audio_error(service) or service_protection_error(service)
 
 
+def invalid_services(project):
+    """Services that would stop the encoder or mux from running as configured.
+
+    Returns a list of {"index": 1-based, "name", "error"} for each invalid service.
+    """
+    services = project["multiplexes"][0].get("services", [])
+    found = []
+    for i, service in enumerate(services, 1):
+        error = service_config_error(service)
+        if error:
+            found.append({"index": i, "name": service.get("name") or f"Radio {i}", "error": error})
+    return found
+
+
+def describe_invalid(item):
+    return f"Service {item['index']} ({item['name']}): {item['error']}"
+
+
+class InvalidServicesError(ValueError):
+    """Raised instead of deploying a project that has invalid services."""
+
+    def __init__(self, services):
+        self.services = list(services)
+        self.errors = [describe_invalid(s) for s in self.services]
+        super().__init__("deploy refused, invalid services: " + "; ".join(self.errors))
+
+
+def require_valid_services(project):
+    """Raise InvalidServicesError if any service is invalid. Call before writing live config."""
+    found = invalid_services(project)
+    if found:
+        raise InvalidServicesError(found)
+
+
 def form_rules():
     """Data the form script uses to offer only valid choices."""
     rules = protection_form_rules()

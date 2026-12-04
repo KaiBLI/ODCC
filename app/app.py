@@ -21,7 +21,8 @@ from core.protection import (
 )
 from core.codec_rules import (
     DEFAULT_SAMPLE_RATE, SAMPLE_RATES, all_bitrate_options, all_sample_rate_options,
-    dabmode_args, default_stereo_mode, form_rules, service_channels, service_config_error,
+    InvalidServicesError, dabmode_args, default_stereo_mode, form_rules, invalid_services,
+    service_channels, service_config_error,
     service_sample_rate, service_stereo_mode,
 )
 from urllib.parse import quote
@@ -315,6 +316,7 @@ def encoders_page(request: Request):
     return templates.TemplateResponse(request, "encoders.html", {
         "project": project,
         "mux": mux,
+        "invalid_services": invalid_services(project),
         "supervisor": supervisor_status_text(),
         "page": "encoders",
     })
@@ -524,7 +526,11 @@ def validator_page(request: Request):
 @app.post("/encoders/deploy")
 def encoders_deploy():
     project = load_project(PROJECT)
-    deploy_audioenc_supervisor(project)
+    try:
+        deploy_audioenc_supervisor(project)
+    except InvalidServicesError as exc:
+        return _redirect_with_error(
+            "/encoders", f"Deploy refused: {len(exc.errors)} invalid service(s). The running config was kept.")
     return RedirectResponse("/encoders", status_code=303)
 
 
@@ -721,7 +727,8 @@ def odcc_audioenc_limiter(service_index: int, payload: dict = Body(...)):
         save_project(PROJECT, project)
         try: deploy_audioenc_supervisor(project)
         except Exception: pass
-        return _ODCCGainJSONResponse({"ok": False, "error": "limiter deploy failed: " + str(exc)}, status_code=500)
+        status = 409 if isinstance(exc, InvalidServicesError) else 500
+        return _ODCCGainJSONResponse({"ok": False, "error": "limiter deploy failed: " + str(exc)}, status_code=status)
     return _ODCCGainJSONResponse({"ok": True, "service_index": service_index, "enabled": enabled, "ceiling_dbfs": -1.0})
 # === END ODCC v0.42c PER-SERVICE AUDIO LIMITER API ===
 

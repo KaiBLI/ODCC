@@ -13,6 +13,7 @@ LOG = APP / "logs/odcc-mux-sync.log"
 
 sys.path.insert(0, str(APP))
 from core.dabmux import generate_dabmux
+from core.codec_rules import InvalidServicesError, require_valid_services
 
 def log(msg):
     line = time.strftime("%Y-%m-%d %H:%M:%S ") + msg
@@ -105,6 +106,9 @@ def sync_once():
 
     save_project(project, original)
 
+    # Raises InvalidServicesError before dabmux.conf is touched or the mux restarted.
+    require_valid_services(project)
+
     mux = project["multiplexes"][0]
     conf = generate_dabmux(mux)
     current = DABMUX_CONF.read_text(errors="ignore") if DABMUX_CONF.exists() else ""
@@ -141,6 +145,12 @@ def main():
                 if changed:
                     restart_mux()
                 log("SYNC OK: %d services" % count)
+            except InvalidServicesError as e:
+                # Logged once: wait for the next project.json change instead of retrying every 2 s.
+                last = signature()
+                for line in e.errors:
+                    log("INVALID: " + line)
+                log("SYNC REFUSED: %d invalid service(s); dabmux.conf kept" % len(e.errors))
             except Exception as e:
                 log("SYNC FOUT: %r" % e)
         time.sleep(2)

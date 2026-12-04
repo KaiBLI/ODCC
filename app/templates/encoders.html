@@ -5,6 +5,23 @@
 {% block subtitle %}ODR-AudioEnc source URLs · bitrate · mono/stereo · supervisor deploy{% endblock %}
 
 {% block content %}
+{% if request.query_params.get('error') %}
+<div class="form-error" style="margin:0 0 12px;padding:10px 12px;border:1px solid #c0392b;border-radius:6px;color:#c0392b;">
+  {{ request.query_params.get('error') }}
+</div>
+{% endif %}
+{% if invalid_services %}
+<div class="form-error" style="margin:0 0 12px;padding:10px 12px;border:1px solid #c0392b;border-radius:6px;color:#c0392b;">
+  <b>Deploy is blocked until these services are fixed.</b> The running encoder and mux config stay as they are.
+  <ul style="margin:6px 0 0 18px;">
+    {% for item in invalid_services %}
+    <li>Service {{ item.index }} ({{ item.name }}): {{ item.error }}
+      · <a href="/services/edit/{{ item.index - 1 }}">service</a>
+      · <a href="/encoders/edit/{{ item.index - 1 }}">encoder</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 <section class="dashboard-grid">
   <div class="panel wide">
     <div class="panel-head">
