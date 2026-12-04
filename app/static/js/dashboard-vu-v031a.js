@@ -2,7 +2,8 @@
 (function(){
 "use strict";
 
-const POLL_MS = 350;
+const POLL_MS = 100;  // matches the receiver's 150 ms peak window
+let inFlight = false;
 const STALE_MS = 5000;
 let timer = null;
 
@@ -124,6 +125,8 @@ function renderBar(meter,side,db){
 }
 
 async function update(){
+  if(inFlight) return;  // don't stack requests if the server is slow
+  inFlight=true;
   try{
     const r=await fetch("/api/audio-levels",{cache:"no-store"});
     if(!r.ok) throw new Error("HTTP "+r.status);
@@ -161,6 +164,8 @@ async function update(){
       st.classList.add("stale");
       st.textContent="● WAITING FOR AUDIO API";
     });
+  }finally{
+    inFlight=false;
   }
 }
 

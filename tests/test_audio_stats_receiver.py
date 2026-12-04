@@ -27,6 +27,30 @@ class ParseTests(unittest.TestCase):
             receiver.parse_stats(b"not json")
 
 
+class PeakWindowTests(unittest.TestCase):
+    def _msg(self, t, left, right):
+        return {"left": left, "right": right, "underruns": 0, "overruns": 0, "updated": t}
+
+    def test_reports_highest_peak_within_window(self):
+        with mock.patch.dict(receiver.latest, {}, clear=True), mock.patch.dict(receiver.history, {}, clear=True):
+            # MP2 sends every 24 ms; a 100 ms poll must still see the 30000 peak, not just the last 1000.
+            for i, (l, r) in enumerate([(5000, 4000), (30000, 8000), (2000, 26000), (1000, 1000)]):
+                receiver.record(1, self._msg(10.0 + i * 0.024, l, r))
+            self.assertEqual((receiver.latest["1"]["left"], receiver.latest["1"]["right"]), (30000, 26000))
+
+    def test_old_peaks_drop_out_of_the_window(self):
+        with mock.patch.dict(receiver.latest, {}, clear=True), mock.patch.dict(receiver.history, {}, clear=True):
+            receiver.record(1, self._msg(10.0, 30000, 30000))
+            receiver.record(1, self._msg(10.0 + receiver.PEAK_WINDOW_S + 0.01, 1200, 900))
+            self.assertEqual((receiver.latest["1"]["left"], receiver.latest["1"]["right"]), (1200, 900))
+
+    def test_services_are_kept_apart(self):
+        with mock.patch.dict(receiver.latest, {}, clear=True), mock.patch.dict(receiver.history, {}, clear=True):
+            receiver.record(1, self._msg(10.0, 30000, 30000))
+            receiver.record(2, self._msg(10.0, 100, 200))
+            self.assertEqual(receiver.latest["2"]["left"], 100)
+
+
 class SaveTests(unittest.TestCase):
     def test_save_recreates_a_deleted_run_folder(self):
         with tempfile.TemporaryDirectory() as d:

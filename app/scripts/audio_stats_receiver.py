@@ -5,6 +5,7 @@ import selectors
 import socket
 import sys
 import time
+from collections import deque
 from pathlib import Path
 
 PROJECT = Path("/home/odr/opendab-control-center/config/project.json")
@@ -14,6 +15,12 @@ OUT = RUN_DIR / "audiolevels.json"
 sel = selectors.DefaultSelector()
 sockets = {}
 latest = {}
+history = {}
+
+# Each odr-audioenc message holds the peak since its previous message: every 24 ms for MP2,
+# once per superframe for DAB+. The pages poll about every 100 ms, so report the highest
+# peak over a slightly longer window, or most MP2 peaks would fall between polls.
+PEAK_WINDOW_S = 0.15
 last_sync = 0.0
 
 def service_count():
@@ -57,6 +64,7 @@ def remove_socket(idx):
     except Exception:
         pass
     latest.pop(str(idx), None)
+    history.pop(idx, None)
 
 def sync_sockets():
     n = service_count()
@@ -103,6 +111,15 @@ def parse_stats(payload):
     }
 
 
+def record(idx, entry):
+    """Store one parsed message, with left/right as the peak over the last PEAK_WINDOW_S."""
+    h = history.setdefault(idx, deque())
+    h.append((entry["updated"], entry["left"], entry["right"]))
+    while h and entry["updated"] - h[0][0] > PEAK_WINDOW_S:
+        h.popleft()
+    latest[str(idx)] = dict(entry, left=max(x[1] for x in h), right=max(x[2] for x in h))
+
+
 def main():
     global last_sync
     sync_sockets()
@@ -120,7 +137,7 @@ def main():
 
             for key, _ in sel.select(timeout=0.5):
                 try:
-                    latest[str(key.data)] = parse_stats(key.fileobj.recv(4096))
+                    record(key.data, parse_stats(key.fileobj.recv(4096)))
                 except Exception as exc:
                     log_error(f"radio{key.data} message", exc)
                     continue
