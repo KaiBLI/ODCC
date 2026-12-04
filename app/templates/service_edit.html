@@ -18,6 +18,7 @@
   {% endif %}
 
   <form method="post" action="/services/save/{{ index }}" class="form-grid" data-dab-form data-sample-rate="{{ service_sample_rate(service) }}" data-channels="{{ service_channels(service) }}" data-mp2-stereo-mode="{% if broadcast_mode(service) == 'dab' %}{{ service_stereo_mode(service) }}{% elif service_channels(service) == 1 %}mono{% else %}joint{% endif %}">
+    <input type="hidden" name="mux" value="{{ mux.id }}">
     <label>Service name
       <input name="name" value="{{ service.name }}">
     </label>

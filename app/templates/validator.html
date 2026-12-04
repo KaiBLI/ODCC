@@ -2,7 +2,7 @@
 {% set page = "validator" %}
 {% block title %}Validator - OpenDAB{% endblock %}
 {% block header %}Configuration Validator{% endblock %}
-{% block subtitle %}/home/odr/config/dabmux.conf · ODR-DabMux checks{% endblock %}
+{% block subtitle %}{{ conf_file }} · {{ mux.label }} · ODR-DabMux checks{% endblock %}
 
 {% block content %}
 <section class="dashboard-grid">

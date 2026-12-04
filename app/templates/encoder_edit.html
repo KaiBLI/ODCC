@@ -18,6 +18,7 @@
   {% endif %}
 
   <form method="post" action="/encoders/save/{{ index }}" class="form-grid" data-dab-form data-original-mode="{{ broadcast_mode(service) }}" data-protection-profile="{{ service_profile(service) }}" data-protection-level="{{ service.protection }}">
+    <input type="hidden" name="mux" value="{{ mux.id }}">
 
     <label>Source URL
       <input name="source_url" value="{{ enc.source_url }}">

@@ -1,0 +1,10 @@
+{% if request.query_params.get('error') %}
+<div class="form-error" style="margin:0 0 12px;padding:10px 12px;border:1px solid #c0392b;border-radius:6px;color:#c0392b;">
+  {{ request.query_params.get('error') }}
+</div>
+{% endif %}
+{% if request.query_params.get('notice') %}
+<div class="form-notice" style="margin:0 0 12px;padding:10px 12px;border:1px solid #27ae60;border-radius:6px;color:#27ae60;">
+  {{ request.query_params.get('notice') }}
+</div>
+{% endif %}

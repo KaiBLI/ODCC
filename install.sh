@@ -43,7 +43,7 @@ for x in odr-dabmux odr-audioenc odr-padenc ffmpeg supervisorctl; do command -v 
 ffmpeg -hide_banner -h filter=alimiter 2>&1 | grep -q '^Filter alimiter$' || { echo "ERROR: FFmpeg alimiter ontbreekt"; exit 1; }
 id odr >/dev/null 2>&1 || useradd --create-home --shell /bin/bash odr
 mkdir -p "$BACKROOT"
-if [ -d "$APP" ]; then B="$BACKROOT/portable-install-$STAMP"; mkdir -p "$B"; cp -a "$APP" "$B/opendab-control-center"; [ -f /home/odr/config/dabmux.conf ] && { mkdir -p "$B/config"; cp -a /home/odr/config/dabmux.conf "$B/config/"; }; cp -a /etc/supervisor/conf.d "$B/supervisor-conf.d"; echo "Backup: $B"; fi
+if [ -d "$APP" ]; then B="$BACKROOT/portable-install-$STAMP"; mkdir -p "$B"; cp -a "$APP" "$B/opendab-control-center"; mkdir -p "$B/config"; cp -a /home/odr/config/dabmux*.conf "$B/config/" 2>/dev/null || true; cp -a /etc/supervisor/conf.d "$B/supervisor-conf.d"; echo "Backup: $B"; fi
 OLD_PROJECT=""; if [ -f "$APP/config/project.json" ]; then OLD_PROJECT=$(mktemp); cp "$APP/config/project.json" "$OLD_PROJECT"; fi
 mkdir -p "$APP" /home/odr/config /home/odr/logs /home/odr/pad "$APP/logs"
 # run/ (live audio levels) and logs/ are created on the server, not shipped: --delete must not remove them.
@@ -59,18 +59,16 @@ supervisorctl stop odcc-audio-limiter-manager >/dev/null 2>&1 || true
 rm -f /etc/supervisor/conf.d/odcc-audio-limiter-manager.conf "$APP/tools/odcc_audio_limiter_manager.py" "$APP/config/audio-limiter.json"
 for f in "$HERE"/supervisor/*.conf; do install -m 0644 "$f" /etc/supervisor/conf.d/; done
 install -m 0440 "$HERE/supervisor/odcc-sudoers" /etc/sudoers.d/odcc; visudo -cf /etc/sudoers.d/odcc >/dev/null
-PYTHONPATH="$APP" python3 - <<'PYMUX'
-from pathlib import Path
-from core.project import load_project
-from core.dabmux import generate_dabmux
-app=Path('/home/odr/opendab-control-center'); p=load_project(app/'config/project.json')
-Path('/home/odr/config/dabmux.conf').write_text(generate_dabmux(p['multiplexes'][0]))
-PYMUX
+# One ODR-DabMux per ensemble: write each dabmux-<id>.conf and its odr-dabmux-<id> program.
+# The same guarded sync as the daemon: an ensemble with invalid services keeps its running config,
+# and on the first install of this version the old dabmux.conf becomes the first ensemble's config
+# and the old single odr-dabmux program is replaced (a short mux restart).
+"$APP/venv/bin/python" "$APP/scripts/odcc_mux_sync_once.py" || echo "WARN: mux config niet (volledig) bijgewerkt, zie hierboven"
 chown -R odr:odr /home/odr/opendab-control-center /home/odr/config /home/odr/logs /home/odr/pad /home/odr/backups
 chmod +x "$APP"/scripts/*.py "$APP"/tools/*.py 2>/dev/null || true
 supervisorctl reread; supervisorctl update; supervisorctl restart opendab-control-center || supervisorctl start opendab-control-center
 # The odcc-* helper daemons run code from $APP, and `update` only restarts programs whose supervisor
-# config changed, so restart them to load what was just installed. odr-dabmux and the encoders keep running.
+# config changed, so restart them to load what was just installed. The odr-dabmux-* programs and the encoders keep running.
 for prog in $(sed -n 's/^\[program:\(odcc-[^]]*\)\]$/\1/p' "$HERE"/supervisor/odcc-*.conf); do
   supervisorctl restart "$prog" || supervisorctl start "$prog" || echo "WARN: $prog kon niet herstarten"
 done

@@ -29,10 +29,11 @@ def service_cu(service):
     return subchannel_cu(service_profile(service), protection, bitrate) or 0
 
 
-def get_capacity_summary():
+def get_capacity_summary(mux_index=0, project=None):
+    """Capacity of one ensemble (default: the first)."""
     try:
-        data = json.loads(PROJECT.read_text())
-        services = data["multiplexes"][0].get("services", [])
+        data = project if project is not None else json.loads(PROJECT.read_text())
+        services = data["multiplexes"][mux_index].get("services", [])
     except Exception:
         services = []
 

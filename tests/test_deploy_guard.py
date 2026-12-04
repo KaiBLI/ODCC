@@ -7,18 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import app.core.audioenc_config  # noqa: E402,F401
-import app.core.codec_rules  # noqa: E402,F401
-import app.core.dabmux  # noqa: E402,F401
-
-# The daemon scripts import "core.*", as they do on the server where app/ is on the path.
-# Don't add app/ to sys.path here: app/ has no __init__.py, so with app/ anywhere on the path
-# "import app" finds app/app.py (FastAPI) instead of the package, breaking other test modules.
-# Instead, register each app.core module under its core.* name too, so both names share one
-# module (and one InvalidServicesError class).
-for _name, _mod in list(sys.modules.items()):
-    if _name == "app.core" or _name.startswith("app.core."):
-        sys.modules.setdefault(_name[len("app."):], _mod)
+from tests import core_alias  # noqa: E402,F401  (registers app.core.* as core.*)
 
 from core import audioenc_config  # noqa: E402
 from core.codec_rules import InvalidServicesError, invalid_services, require_valid_services  # noqa: E402
@@ -84,15 +73,25 @@ class _StopLoop(Exception):
 class MuxSyncTests(unittest.TestCase):
     def setUp(self):
         self.mux_sync = importlib.import_module("app.scripts.odcc_mux_sync")
+        self.ens = sys.modules["core.ensembles"]
         self.tmp = tempfile.TemporaryDirectory()
         d = Path(self.tmp.name)
         self.project = d / "project.json"
-        self.conf = d / "dabmux.conf"
+        (d / "config").mkdir()
+        # The project below gets config name "t" (from its label), so its file is dabmux-t.conf.
+        self.conf = d / "config" / "dabmux-t.conf"
         self.conf.write_text("RUNNING CONFIG\n", encoding="utf-8")
+        self.run = mock.MagicMock(return_value=mock.Mock(stdout=""))
+        # odr-dabmux-t is already registered with supervisor, as on a running system.
+        (d / "odcc-dabmux.conf").write_text("[program:odr-dabmux-t]\ncommand=old\n", encoding="utf-8")
         self.patches = [
             mock.patch.object(self.mux_sync, "PROJECT", self.project),
-            mock.patch.object(self.mux_sync, "DABMUX_CONF", self.conf),
             mock.patch.object(self.mux_sync, "LOG", d / "mux-sync.log"),
+            mock.patch.object(self.mux_sync, "run", self.run),
+            mock.patch.object(self.ens, "CONFIG_DIR", d / "config"),
+            mock.patch.object(self.ens, "LEGACY_CONF", d / "config" / "dabmux.conf"),
+            mock.patch.object(self.ens, "SUPERVISOR_CONF", d / "odcc-dabmux.conf"),
+            mock.patch.object(self.ens, "LEGACY_SUPERVISOR_CONF", d / "odr-dabmux.conf"),
         ]
         for p in self.patches:
             p.start()
@@ -104,14 +103,15 @@ class MuxSyncTests(unittest.TestCase):
 
     def test_sync_once_refuses_and_keeps_dabmux_conf(self):
         self.project.write_text(json.dumps(_project(GOOD, BAD)), encoding="utf-8")
-        with self.assertRaises(InvalidServicesError):
-            self.mux_sync.sync_once()
+        changed, _, invalid = self.mux_sync.sync_once()
+        self.assertEqual(changed, [])
+        self.assertEqual([(i["index"], i["name"]) for i in invalid], [(2, "Bad")])
         self.assertEqual(self.conf.read_text(encoding="utf-8"), "RUNNING CONFIG\n")
 
     def test_sync_once_writes_valid_project(self):
         self.project.write_text(json.dumps(_project(GOOD)), encoding="utf-8")
-        changed, count = self.mux_sync.sync_once()
-        self.assertTrue(changed)
+        changed, count, invalid = self.mux_sync.sync_once()
+        self.assertEqual((changed, count, invalid), (["odr-dabmux-t"], 1, []))
         self.assertIn("type dabplus", self.conf.read_text(encoding="utf-8"))
 
     def test_daemon_logs_refusal_once_and_does_not_restart_mux(self):
@@ -123,9 +123,7 @@ class MuxSyncTests(unittest.TestCase):
             if len(sleeps) >= 3:
                 raise _StopLoop
 
-        with mock.patch.object(self.mux_sync, "restart_mux") as restart, \
-                mock.patch.object(self.mux_sync, "log") as log, \
-                mock.patch.object(self.mux_sync.time, "sleep", side_effect=fake_sleep):
+        with mock.patch.object(self.mux_sync, "restart_mux") as restart,                 mock.patch.object(self.mux_sync, "log") as log,                 mock.patch.object(self.mux_sync.time, "sleep", side_effect=fake_sleep):
             with self.assertRaises(_StopLoop):
                 self.mux_sync.main()
         restart.assert_not_called()

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -8,12 +9,13 @@ from pathlib import Path
 
 APP = Path("/home/odr/opendab-control-center")
 PROJECT = APP / "config/project.json"
-DABMUX_CONF = Path("/home/odr/config/dabmux.conf")
 LOG = APP / "logs/odcc-mux-sync.log"
 
 sys.path.insert(0, str(APP))
+from core import ensembles as ens
 from core.dabmux import generate_dabmux
-from core.codec_rules import InvalidServicesError, require_valid_services
+from core.project import migrate_project
+from core.codec_rules import describe_invalid, invalid_services
 
 def log(msg):
     line = time.strftime("%Y-%m-%d %H:%M:%S ") + msg
@@ -42,50 +44,41 @@ def is_subsequence(short, full):
 def derive_short(full):
     return full[:8]
 
-def repair_labels(project):
+def _repair_mux(mux, where):
     changed = []
-    muxes = project.get("multiplexes") or []
-    if not muxes:
-        raise RuntimeError("project.json bevat geen multiplex")
-    mux = muxes[0]
-
     label = str(mux.get("label") or "OpenDAB").strip()[:16]
     if mux.get("label") != label:
         mux["label"] = label
-        changed.append("ensemble label -> %r" % label)
+        changed.append("%sensemble label -> %r" % (where, label))
 
     short = str(mux.get("shortlabel") or "")
     if not (1 <= len(short) <= 8 and is_subsequence(short, label)):
         fixed = derive_short(label)
         mux["shortlabel"] = fixed
-        changed.append("ensemble shortlabel %r -> %r" % (short, fixed))
+        changed.append("%sensemble shortlabel %r -> %r" % (where, short, fixed))
 
     for i, s in enumerate(mux.get("services", []), 1):
         full = str(s.get("name") or ("Service%d" % i)).strip()[:16]
         if s.get("name") != full:
             s["name"] = full
-            changed.append("service%d label -> %r" % (i, full))
+            changed.append("%sservice%d label -> %r" % (where, i, full))
 
         short = str(s.get("shortlabel") or "")
         if not (1 <= len(short) <= 8 and is_subsequence(short, full)):
             fixed = derive_short(full)
             s["shortlabel"] = fixed
-            changed.append("service%d shortlabel %r -> %r" % (i, short, fixed))
-
+            changed.append("%sservice%d shortlabel %r -> %r" % (where, i, short, fixed))
     return changed
 
-def validate_unique(project):
-    mux = project["multiplexes"][0]
-    ids, ports = set(), set()
-    for i, s in enumerate(mux.get("services", []), 1):
-        sid = str(s.get("service_id") or "")
-        port = int(s.get("zmq_port", 9000+i))
-        if sid in ids:
-            raise RuntimeError("duplicate service_id: %s" % sid)
-        if port in ports:
-            raise RuntimeError("duplicate ZMQ port: %s" % port)
-        ids.add(sid)
-        ports.add(port)
+def repair_labels(project):
+    muxes = project.get("multiplexes") or []
+    if not muxes:
+        raise RuntimeError("project.json bevat geen multiplex")
+    changed = []
+    for mux in muxes:
+        where = "%s: " % ens.mux_name(mux) if len(muxes) > 1 else ""
+        changed += _repair_mux(mux, where)
+    return changed
 
 def save_project(project, original):
     new = json.dumps(project, indent=4, ensure_ascii=False) + "\n"
@@ -95,36 +88,84 @@ def save_project(project, original):
         os.chmod(tmp, 0o664)
         os.replace(tmp, PROJECT)
 
+def adopt_legacy_conf(project):
+    """First sync after the upgrade to one ODR-DabMux per ensemble: the running dabmux.conf
+    becomes the first ensemble's dabmux-<id>.conf, so its new program starts with the config
+    that was on air even if the project can't be written right now. The old file is left as is."""
+    muxes = project.get("multiplexes") or []
+    if muxes and ens.LEGACY_CONF.exists() and not ens.conf_path(muxes[0]).exists():
+        target = ens.conf_path(muxes[0])
+        atomic_write(target, ens.LEGACY_CONF.read_text(errors="ignore"))
+        log("%s overgenomen als %s" % (ens.LEGACY_CONF, target))
+
+def write_supervisor_conf(project):
+    """Register an odr-dabmux-<id> program for each ensemble that has a config file.
+
+    Returns the programs that supervisor added (and so started) just now."""
+    muxes = project.get("multiplexes") or []
+    ready = [m for m in muxes if ens.conf_path(m).exists()]
+    text = ens.supervisor_config(project, ready)
+    changed = False
+    if ens.LEGACY_SUPERVISOR_CONF.exists():
+        # The old single odr-dabmux program would hold the first ensemble's ports.
+        ens.LEGACY_SUPERVISOR_CONF.unlink()
+        log("%s verwijderd: vervangen door %s" % (ens.LEGACY_SUPERVISOR_CONF, ens.SUPERVISOR_CONF))
+        changed = True
+    current = ens.SUPERVISOR_CONF.read_text(errors="ignore") if ens.SUPERVISOR_CONF.exists() else None
+    if current != text:
+        atomic_write(ens.SUPERVISOR_CONF, text)
+        os.chmod(ens.SUPERVISOR_CONF, 0o644)
+        changed = True
+    if not changed:
+        return set()
+    before = set(re.findall(r"^\[program:([^\]]+)\]", current or "", re.M))
+    log("supervisor reread: " + run("/usr/bin/supervisorctl", "reread").stdout.strip())
+    log("supervisor update: " + run("/usr/bin/supervisorctl", "update").stdout.strip())
+    return {ens.program_name(m) for m in ready} - before
+
 def sync_once():
+    """Write each ensemble's dabmux-<id>.conf and register its odr-dabmux-<id> program.
+
+    Returns (programs whose config changed and that need a restart, number of services,
+    invalid services). An ensemble with an invalid service keeps its running config; the
+    others are still written. Raises EnsembleConfigError, writing nothing, if names or
+    ports clash."""
     original = PROJECT.read_text(encoding="utf-8")
     project = json.loads(original)
+    # Service numbers name the dabmux.conf blocks (sub_radioN, ...): make sure every service has one.
+    migrate_project(project)
     fixes = repair_labels(project)
-    validate_unique(project)
 
     for f in fixes:
         log("LABEL FIX: " + f)
 
     save_project(project, original)
 
-    # Raises InvalidServicesError before dabmux.conf is touched or the mux restarted.
-    require_valid_services(project)
+    ens.require_valid_ensembles(project)
+    adopt_legacy_conf(project)
 
-    mux = project["multiplexes"][0]
-    conf = generate_dabmux(mux)
-    current = DABMUX_CONF.read_text(errors="ignore") if DABMUX_CONF.exists() else ""
-    changed = current != conf
+    invalid = invalid_services(project)
+    refused = {item["mux"] for item in invalid}
+    changed, count = [], 0
+    for k, mux in enumerate(project["multiplexes"]):
+        path = ens.conf_path(mux)
+        if k in refused:
+            log("%s niet bijgewerkt: ongeldige service(s)" % path)
+            continue
+        conf = generate_dabmux(mux)
+        count += len(mux.get("services", []))
+        current = path.read_text(errors="ignore") if path.exists() else ""
+        if current != conf:
+            atomic_write(path, conf)
+            changed.append(ens.program_name(mux))
+            log("%s bijgewerkt vanuit project.json (%d services)" % (path, len(mux.get("services", []))))
 
-    if changed:
-        atomic_write(DABMUX_CONF, conf)
-        log("dabmux.conf bijgewerkt vanuit project.json (%d services)" % len(mux.get("services", [])))
-    else:
-        log("dabmux.conf is al gelijk aan project.json")
+    added = write_supervisor_conf(project)
+    return [p for p in changed if p not in added], count, invalid
 
-    return changed, len(mux.get("services", []))
-
-def restart_mux():
-    p = run("/usr/bin/supervisorctl", "restart", "odr-dabmux")
-    log("odr-dabmux restart: " + p.stdout.strip())
+def restart_mux(program):
+    p = run("/usr/bin/supervisorctl", "restart", program)
+    log(program + " restart: " + p.stdout.strip())
 
 def signature():
     try:
@@ -134,23 +175,29 @@ def signature():
         return None
 
 def main():
-    log("ODCC v0.32 Mux Sync gestart")
+    log("ODCC Mux Sync gestart: een ODR-DabMux per ensemble")
     last = None
     while True:
         sig = signature()
         if sig and sig != last:
             try:
-                changed, count = sync_once()
+                changed, count, invalid = sync_once()
                 last = signature()
-                if changed:
-                    restart_mux()
-                log("SYNC OK: %d services" % count)
-            except InvalidServicesError as e:
-                # Logged once: wait for the next project.json change instead of retrying every 2 s.
+                for program in changed:
+                    restart_mux(program)
+                if invalid:
+                    # Logged once: wait for the next project.json change instead of retrying every 2 s.
+                    for item in invalid:
+                        log("INVALID: " + describe_invalid(item))
+                    log("SYNC REFUSED: %d invalid service(s); those ensembles keep their running config"
+                        % len(invalid))
+                else:
+                    log("SYNC OK: %d services" % count)
+            except ens.EnsembleConfigError as e:
                 last = signature()
                 for line in e.errors:
                     log("INVALID: " + line)
-                log("SYNC REFUSED: %d invalid service(s); dabmux.conf kept" % len(e.errors))
+                log("SYNC REFUSED: ensembles clash; all mux config kept")
             except Exception as e:
                 log("SYNC FOUT: %r" % e)
         time.sleep(2)

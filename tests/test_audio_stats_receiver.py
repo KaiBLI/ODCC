@@ -7,7 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-# The receiver imports nothing from the app, so load it by its full name without touching sys.path.
+from tests import core_alias  # noqa: F401  (the receiver imports core.project)
+
 receiver = importlib.import_module("app.scripts.audio_stats_receiver")
 
 # What odr-audioenc's StatsPublish::send_stats() puts in one datagram.

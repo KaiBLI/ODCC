@@ -4,9 +4,13 @@ import json
 import os
 import re
 import ssl
+import sys
 import time
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, "/home/odr/opendab-control-center")
+from core.project import all_services, read_project, service_number  # noqa: E402
 
 APP = Path("/home/odr/opendab-control-center")
 PROJECT = APP / "config/project.json"
@@ -37,12 +41,9 @@ def log(msg):
         pass
 
 def load_project():
+    """[(number, service), ...] for every service in every ensemble; PAD folders are radio{number}."""
     try:
-        data = json.loads(PROJECT.read_text(encoding="utf-8"))
-        muxes = data.get("multiplexes") or []
-        if not muxes:
-            return []
-        return muxes[0].get("services") or []
+        return [(service_number(s), s) for _, _, s in all_services(read_project(PROJECT))]
     except Exception as e:
         log(f"PROJECT ERROR: {e!r}")
         return []
@@ -237,8 +238,7 @@ def main():
     log("ODCC v0.37c Metadata Engine gestart")
 
     while True:
-        services = load_project()[:MAX_SERVICES]
-        items = list(enumerate(services, 1))
+        items = load_project()[:MAX_SERVICES]
         results = []
 
         if items:

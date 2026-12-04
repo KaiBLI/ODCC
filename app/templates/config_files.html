@@ -2,13 +2,14 @@
 {% set page = "configfiles" %}
 {% block title %}Config Files - OpenDAB{% endblock %}
 {% block header %}Config Files{% endblock %}
-{% block subtitle %}View and import the current /home/odr/config/dabmux.conf{% endblock %}
+{% block subtitle %}View and import {{ conf_file }} ({{ mux.label }}){% endblock %}
 
 {% block content %}
+{% include "_banners.html" %}
 <section class="dashboard-grid">
   <div class="panel wide">
     <div class="panel-head">
-      <h2>Current dabmux.conf</h2>
+      <h2>Current {{ conf_file.split('/')[-1] }}</h2>
       <span class="tag">{{ size }} bytes</span>
     </div>
     <pre class="config-preview">{{ conf }}</pre>
@@ -19,12 +20,13 @@
     <div class="button-stack">
       <a class="button orange" href="/config-files">Reload</a>
       <form method="post" action="/config-files/import">
+        <input type="hidden" name="mux" value="{{ mux.id }}">
         <button class="button green">Import to ODCC project</button>
       </form>
       <a class="button" href="/preview/dabmux.conf" target="_blank">Generated Preview</a>
     </div>
     <div class="info-list">
-      <div><span>File</span><b>/home/odr/config/dabmux.conf</b></div>
+      <div><span>File</span><b>{{ conf_file }}</b></div>
       <div><span>Status</span><b class="ok">Readable</b></div>
       <div><span>Import</span><b>updates project.json</b></div>
     </div>

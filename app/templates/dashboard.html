@@ -84,7 +84,7 @@
           <div class="od33-cell"><b>—</b></div>
           <div class="od33-encoder-cell"><span>Encoder {{ loop.index }}</span><div class="pro-audio-slot"></div></div>
           <div class="od33-actions"><a href="/services/edit/{{ loop.index }}" title="Edit">✎</a><a href="/encoders/edit/{{ loop.index }}" title="Encoder">↻</a></div>
-          <div class="pro-meta-slot dashboard-pad-direct" data-pad-id="{{ loop.index }}"></div>
+          <div class="pro-meta-slot dashboard-pad-direct" data-pad-id="{{ s.number or loop.index }}"></div>
         </div>
         {% endfor %}
       </div>

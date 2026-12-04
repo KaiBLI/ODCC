@@ -1,6 +1,8 @@
 import base64, json, re, subprocess, urllib.request
 from pathlib import Path
 
+from .project import all_services, read_project, service_number
+
 PADROOT=Path("/home/odr/pad")
 PROJECT=Path("/home/odr/opendab-control-center/config/project.json")
 MUX=Path("/home/odr/config/dabmux.conf")
@@ -23,18 +25,19 @@ def _helper_post(path):
         return {"ok":False,"result":str(e)}
 
 def _names():
-    names=[]
+    """{service number: name} for every service, from project.json, else from dabmux.conf."""
+    names={}
     try:
-        data=json.loads(PROJECT.read_text())
-        for s in data["multiplexes"][0].get("services",[]):
-            names.append(s.get("name") or s.get("label") or f"Radio {len(names)+1}")
+        project=read_project(PROJECT)
+        for _,pos,s in all_services(project):
+            names[service_number(s)]=s.get("name") or s.get("label") or f"Radio {pos}"
     except Exception: pass
     if names:return names
     try:
         txt=MUX.read_text()
-        for block in re.findall(r'srv_radio\d+\s*\{(.*?)\}',txt,re.S):
+        for n,block in re.findall(r'srv_radio(\d+)\s*\{(.*?)\}',txt,re.S):
             m=re.search(r'^\s*label\s+"([^"]+)"',block,re.M)
-            names.append(m.group(1) if m else f"Radio {len(names)+1}")
+            names[int(n)]=m.group(1) if m else f"Radio {n}"
     except Exception: pass
     return names
 
@@ -85,9 +88,11 @@ def list_pad_services():
     names=_names()
     stat=_helper_get("/status")
     programs=stat.get("programs",{})
-    count=max(len(names),len([k for k in programs if k.startswith("odcc-audioenc-radio")]))
+    numbers=list(names) or sorted(int(k[len("odcc-audioenc-radio"):]) for k in programs
+                                    if re.fullmatch(r"odcc-audioenc-radio\d+",k))
     out=[]
-    for i in range(1,count+1):
+    # "id" is the service's permanent number: /api/pad/*/{id} and /home/odr/pad/radio{id}.
+    for i in numbers:
         d=PADROOT/f"radio{i}"
         meta={}
         try: meta=json.loads((d/"metadata.json").read_text())
@@ -101,7 +106,7 @@ def list_pad_services():
         title=dls["title"] if (mode=="AUTO" and dls["valid"]) else (meta.get("title","") if mode=="MANUAL" else "")
         out.append({
             "id":i,
-            "name":names[i-1] if i-1<len(names) else f"Radio {i}",
+            "name":names.get(i) or f"Radio {i}",
             "artist":artist,
             "title":title,
             "dls":dls["display"] if dls["valid"] else "",

@@ -1,8 +1,11 @@
+from .ensembles import mux_ports
+from .project import service_number
 from .protection import mux_type, normalize_broadcast_mode, service_profile  # noqa: F401 (re-exported)
 
 
-def _clean_key(index: int) -> str:
-    return f"radio{index}"
+def _clean_key(index: int, svc=None) -> str:
+    """Block name: radioN from the service's permanent number, else from its position."""
+    return f"radio{service_number(svc or {}) or index}"
 
 
 def generate_dabmux(mux):
@@ -13,6 +16,7 @@ def generate_dabmux(mux):
     general -> remotecontrol -> ensemble -> services -> subchannels -> components -> outputs
     """
     services = mux.get("services", [])
+    ports = mux_ports(mux)
 
     sfn = bool(mux.get("sfn", True))
     tist_value = "true" if sfn else "false"
@@ -32,13 +36,13 @@ def generate_dabmux(mux):
         "    syslog false",
         f"    tist {tist_value}",
         f"    tist_offset {tist_offset}",
-        "    managementport 12720",
+        f"    managementport {ports['management']}",
         "    new_fig_carousel false",
         "}",
         "",
         "remotecontrol {",
-        "    telnetport 12721",
-        '    zmqendpoint "tcp://*:12722"',
+        f"    telnetport {ports['telnet']}",
+        f'    zmqendpoint "tcp://*:{ports["zmq_remote"]}"',
         "}",
         "",
         "ensemble {",
@@ -54,7 +58,7 @@ def generate_dabmux(mux):
     ]
 
     for idx, svc in enumerate(services, start=1):
-        key = _clean_key(idx)
+        key = _clean_key(idx, svc)
         name = svc.get("name", f"Radio {idx}")
         short = svc.get("shortlabel", name[:8]).replace(" ", "")[:8]
         sid = svc.get("service_id", hex(0x8030 + idx))
@@ -78,7 +82,7 @@ def generate_dabmux(mux):
     ]
 
     for idx, svc in enumerate(services, start=1):
-        key = _clean_key(idx)
+        key = _clean_key(idx, svc)
         bitrate = int(svc.get("bitrate", 96))
         protection = int(svc.get("protection", 3))
         port = int(svc.get("zmq_port", 9000 + idx))
@@ -105,7 +109,7 @@ def generate_dabmux(mux):
     ]
 
     for idx, svc in enumerate(services, start=1):
-        key = _clean_key(idx)
+        key = _clean_key(idx, svc)
         lines += [
             f"    comp_{key} {{",
             f"        service srv_{key}",
@@ -118,7 +122,7 @@ def generate_dabmux(mux):
         "}",
         "",
         "outputs {",
-        '    zmq "zmq+tcp://*:9088"',
+        f'    zmq "zmq+tcp://*:{ports["output"]}"',
         '    throttle "simul://"',
         "}",
         "",
