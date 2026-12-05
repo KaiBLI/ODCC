@@ -88,7 +88,7 @@ class DeleteTests(unittest.TestCase):
         self.assertEqual(_programs(self.p), ["odcc-audioenc-radio1", "odcc-audioenc-radio3"])
         conf = audioenc_config.generate_supervisor_config(self.p)
         self.assertIn("/tmp/odcc-audioenc-radio3.stats", conf)
-        self.assertIn("/home/odr/pad/radio3/dls.txt", conf)
+        self.assertNotIn("dls.txt", conf)  # the metadata engine writes DLS, not audioenc
         self.assertIn("-P odcc-pad-radio3", conf)
 
     def test_mux_blocks_follow_the_number(self):

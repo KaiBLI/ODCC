@@ -2,6 +2,22 @@
 
 All notable ODCC release changes are documented here.
 
+## [Unreleased]
+
+### Added
+- DLS rotation per station (PAD page, **DLS rotation** button): now playing, custom
+  lines, a weather/clock line and RSS headlines rotate at a set interval, with an
+  optional top-of-hour line. Now playing can also be set to always-on or off.
+- Central **DLS Sources** on the PAD page: RSS/Atom feeds and weather/clock
+  locations (Open-Meteo, no API key). Each station picks any number of feeds, with
+  its own headline count per feed, and one weather location.
+- DL+ artist/title tags for now playing are written by the metadata engine.
+
+### Changed
+- `odcc-metadata-engine` is now the only writer of `radioN/dls.txt`.
+- ODR-AudioEnc no longer gets `-w`/`-W`: it would overwrite the rotation with the
+  stream title. Every encoder restarts once when this version is deployed.
+
 ## [0.5.0-beta.3] - 2026-09-08
 
 ### Fixed

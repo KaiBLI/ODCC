@@ -2,15 +2,17 @@ import json
 import subprocess
 from pathlib import Path
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from core.system import system_info
 from core.supervisor import supervisor_status, supervisor_action
 from core.project import (
-    load_project, migrate_project, new_service_number, number_at, save_project, save_text, service_number,
+    all_services, load_project, migrate_project, new_service_number, number_at, save_project, save_text,
+    service_number,
 )
+from core.dls_rotation import DLS_MAX, normalize_central, normalize_station, station_settings
 from core.dabmux import generate_dabmux
 from core.audio_stats import read_audio_levels
 from core.audioenc_config import (
@@ -769,6 +771,60 @@ def api_pad_restart(index: int):
 async def api_pad_logo(index: int, request: Request):
     data = await request.json()
     return save_logo(index, data.get("data", ""))
+
+
+# DLS rotation settings: central feeds/weather in project["dls"], per station in service["dls"].
+# The metadata engine picks up changes to project.json within a second.
+def _dls_central(project):
+    try:
+        return normalize_central(project.get("dls"))
+    except ValueError:
+        return {"feeds": [], "weather": []}
+
+
+@app.get("/api/dls/config")
+def api_dls_config():
+    project = load_project(PROJECT)
+    central = _dls_central(project)
+    stations = [{
+        "id": service_number(s),
+        "name": s.get("name") or s.get("label") or f"Radio {service_number(s)}",
+        "settings": station_settings(s, central),
+    } for _, _, s in all_services(project)]
+    return {"central": central, "stations": stations, "dls_max": DLS_MAX}
+
+
+@app.post("/api/dls/central")
+async def api_dls_central(request: Request):
+    data = await request.json()
+    try:
+        central = normalize_central(data)
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    project = load_project(PROJECT)
+    project["dls"] = central
+    # Stations drop references to feeds or locations that no longer exist.
+    for _, _, s in all_services(project):
+        if s.get("dls"):
+            s["dls"] = station_settings(s, central)
+    save_project(PROJECT, project)
+    return {"ok": True, "central": central}
+
+
+@app.post("/api/dls/station/{number}")
+async def api_dls_station(number: int, request: Request):
+    data = await request.json()
+    project = load_project(PROJECT)
+    service = next((s for _, _, s in all_services(project) if service_number(s) == number), None)
+    if service is None:
+        return JSONResponse({"ok": False, "error": f"no service radio{number}"}, status_code=404)
+    try:
+        settings = normalize_station(data, _dls_central(project))
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    service["dls"] = settings
+    save_project(PROJECT, project)
+    return {"ok": True, "settings": settings}
 
 
 @app.get("/api/capacity")

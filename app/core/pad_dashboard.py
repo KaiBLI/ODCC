@@ -102,8 +102,22 @@ def list_pad_services():
         try: forced=(d/"metadata_mode.txt").read_text(errors="ignore").strip().upper()
         except Exception: pass
         mode="MANUAL" if forced=="MANUAL" else "AUTO"
-        artist=dls["artist"] if (mode=="AUTO" and dls["valid"]) else (meta.get("artist","") if mode=="MANUAL" else "")
-        title=dls["title"] if (mode=="AUTO" and dls["valid"]) else (meta.get("title","") if mode=="MANUAL" else "")
+        if mode=="AUTO":
+            # dls.txt may be showing another line of the rotation: take now playing from the
+            # metadata engine's last ICY result instead.
+            auto={}
+            try: auto=json.loads((d/"auto_metadata.json").read_text())
+            except Exception: pass
+            if auto.get("ok"):
+                artist,title=auto.get("artist",""),auto.get("title","")
+            elif auto:
+                artist=title=""
+            else:
+                artist,title=(dls["artist"],dls["title"]) if dls["valid"] else ("","")
+            has_meta=bool(artist or title)
+        else:
+            artist,title=meta.get("artist",""),meta.get("title","")
+            has_meta=dls["valid"]
         out.append({
             "id":i,
             "name":names.get(i) or f"Radio {i}",
@@ -111,7 +125,7 @@ def list_pad_services():
             "title":title,
             "dls":dls["display"] if dls["valid"] else "",
             "mode":mode,
-            "has_metadata":dls["valid"],
+            "has_metadata":has_meta,
             "pad_running":programs.get(f"odcc-padenc-radio{i}",{}).get("state")=="RUNNING",
             "audio_running":programs.get(f"odcc-audioenc-radio{i}",{}).get("state")=="RUNNING",
             "logo_data":_logo_data(d/"slides/station-logo.png")

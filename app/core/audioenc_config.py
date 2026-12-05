@@ -46,7 +46,6 @@ def encoder_defaults(service, index):
         "codec": str(enc.get("codec") or service.get("codec") or "aacplus").strip().lower(),
         "vlc_cache": int(enc.get("vlc_cache", 3000)),
         "stats_socket": f"/tmp/odcc-audioenc-radio{index}.stats",
-        "dls_file": f"/home/odr/pad/radio{index}/dls.txt",
         "pad_socket": f"odcc-pad-radio{index}",
         "autostart": bool(enc.get("autostart", True)),
         "restart_on_fault": bool(enc.get("restart_on_fault", True)),
@@ -83,13 +82,13 @@ def audioenc_command(service, index):
     cmd += _codec_args(e.get("codec"))
     cmd += dabmode_args(e.get("codec"), e["channels"], e["stereo_mode"])
 
+    # No -w/-W: the metadata engine is the only writer of dls.txt (it fetches the ICY
+    # title itself and rotates it with the station's other DLS lines).
     cmd += [
         "-b", str(e["bitrate"]),
         "-c", str(e["channels"]),
         "-r", str(e["sample_rate"]),
         "-S", e["stats_socket"],
-        "-w", e["dls_file"],
-        "-W",
         "-p", "58",
         "-P", e["pad_socket"],
         "-o", e["output_url"],

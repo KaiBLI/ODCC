@@ -1,0 +1,26 @@
+.dlsr-summary{margin-top:6px;font-size:12px}
+.dlsr-dim{color:#7f93aa;font-weight:400;font-size:11px}
+.dlsr-h{margin:16px 0 6px;font-size:13px;color:#dce6f0}
+.dlsr-row,.dlsr-head{display:grid;gap:8px;align-items:center;margin-bottom:6px}
+.dlsr-head{color:#8fa1b5;font-size:10px;margin-bottom:4px}
+.dlsr-feed{grid-template-columns:160px 1fr 120px 64px 36px}
+.dlsr-wx{grid-template-columns:140px 90px 90px 150px 64px 52px 1fr 36px}
+.dlsr-panel input,.dlsr-panel select,.dlsr-dialog input,.dlsr-dialog select,.dlsr-dialog textarea{width:100%;box-sizing:border-box;background:#0c121a;border:1px solid #304052;border-radius:8px;color:#fff;padding:8px;font:inherit}
+.dlsr-panel input[type=checkbox],.dlsr-dialog input[type=checkbox]{width:auto}
+.dlsr-del{background:#3a1f22;color:#ff8a8e;padding:7px 0}
+.dlsr-add{background:#1b2633;color:#dce6f0;margin-top:2px}
+.dlsr-chk{display:flex;align-items:center;gap:6px;color:#dce6f0;font-size:12px;white-space:nowrap}
+.dlsr-msg{align-self:center;font-size:12px;margin-left:6px}.dlsr-msg.ok{color:#54eb70}.dlsr-msg.bad{color:#ff5f64}
+.dlsr-dialog{background:#121922;color:#dce6f0;border:1px solid #283442;border-radius:14px;padding:20px;width:min(680px,94vw)}
+.dlsr-dialog::backdrop{background:rgba(0,0,0,.6)}
+.dlsr-dialog h2{margin:0 0 14px;font-size:18px;color:#fff}
+.dlsr-form>label,.dlsr-grid label,.dlsr-label{display:block;color:#8fa1b5;font-size:11px;margin-bottom:12px}
+.dlsr-form label>input,.dlsr-form label>select,.dlsr-form label>textarea{margin-top:4px}
+.dlsr-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dlsr-label{margin-bottom:4px}
+.dlsr-feeds{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.dlsr-feedpick{display:flex;justify-content:space-between;align-items:center;background:#0a1017;border:1px solid #293646;border-radius:8px;padding:6px 10px}
+.dlsr-inline{display:flex;align-items:center;gap:6px;font-size:11px;color:#8fa1b5}
+.dlsr-inline input{width:64px}
+.dlsr-count{display:block;margin-top:3px;font-size:10px;color:#7f93aa}.dlsr-count.bad{color:#ff5f64}
+@media(max-width:1000px){.dlsr-feed,.dlsr-wx{grid-template-columns:1fr 1fr}.dlsr-head{display:none}}
