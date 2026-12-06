@@ -65,6 +65,22 @@ def eti_tcp_port(mux):
     return None if value in (None, "", 0) else value
 
 
+def zmq_output_enabled(mux):
+    """ZMQ output (what the modulators read). On unless switched off: older projects have no key."""
+    return mux.get("zmq_output", True) is not False
+
+
+def edi_output_enabled(mux):
+    return bool(mux.get("edi_output"))
+
+
+def edi_settings(mux):
+    """{"tcp_port", "udp_destination", "udp_port"}: a missing or empty value is None."""
+    edi = mux.get("edi") or {}
+    return {key: (None if edi.get(key) in (None, "", 0) else edi.get(key))
+            for key in ("tcp_port", "udp_destination", "udp_port")}
+
+
 def _int_port(value):
     try:
         port = int(str(value).strip())
@@ -80,15 +96,41 @@ def _owners(project):
     for mux in muxes:
         name = mux.get("label") or mux_name(mux)
         for key, value in mux_ports(mux).items():
+            if key == "output" and not zmq_output_enabled(mux):
+                continue
             out.append((_int_port(value), value, f"{name}: {PORT_LABELS[key].lower()}"))
         eti = eti_tcp_port(mux)
         if eti is not None:
             out.append((_int_port(eti), eti, f"{name}: ETI TCP output port"))
+        edi_tcp = edi_settings(mux)["tcp_port"]
+        if edi_output_enabled(mux) and edi_tcp is not None:
+            out.append((_int_port(edi_tcp), edi_tcp, f"{name}: EDI TCP output port"))
         for pos, service in enumerate(mux.get("services") or [], 1):
             value = service.get("zmq_port", 9000 + pos)
             out.append((_int_port(value), value,
                         f"{name}: input of service {pos} ({service.get('name') or 'unnamed'})"))
     return out
+
+
+def output_errors(mux):
+    """Problems with the ensemble's ZMQ / EDI / ETI outputs (port clashes are checked host-wide)."""
+    errors = []
+    if edi_output_enabled(mux):
+        edi = edi_settings(mux)
+        if edi["udp_destination"] is None and edi["udp_port"] is not None:
+            errors.append("EDI UDP needs a destination address as well as a port.")
+        if edi["udp_destination"] is not None:
+            if not re.match(r"^[A-Za-z0-9.:-]+$", str(edi["udp_destination"])):
+                errors.append(f"EDI UDP destination '{edi['udp_destination']}' is not a host name or IP address.")
+            if edi["udp_port"] is None:
+                errors.append("EDI UDP needs a destination port as well as an address.")
+            elif _int_port(edi["udp_port"]) is None:
+                errors.append(f"EDI UDP port '{edi['udp_port']}' is not a port number (1-65535).")
+        if edi["tcp_port"] is None and edi["udp_destination"] is None:
+            errors.append("EDI output is on but has no TCP port and no UDP destination.")
+    if not zmq_output_enabled(mux) and not edi_output_enabled(mux) and eti_tcp_port(mux) is None:
+        errors.append("ZMQ and EDI output are both off and there is no ETI TCP port: the mux would send nothing.")
+    return errors
 
 
 def ensemble_errors(project):
@@ -110,6 +152,8 @@ def ensemble_errors(project):
         if eid and eid in eids:
             errors.append(f"{label}: ensemble ID {mux.get('ensemble_id')} is already used by {eids[eid]}.")
         eids.setdefault(eid, label)
+
+        errors += [f"{label}: {e}" for e in output_errors(mux)]
 
         # Imported here: components imports project, which imports this module.
         from .components import component_errors

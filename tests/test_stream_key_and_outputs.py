@@ -85,6 +85,45 @@ class MuxOutputTests(unittest.TestCase):
         self.assertIn('    tcp "tcp://*:9205"', conf)
         self.assertNotIn("zmq+tcp", conf)
 
+    def test_edi_tcp_and_udp(self):
+        conf = generate_dabmux(self._mux(edi_output=True, edi={"tcp_port": 13000, "udp_destination": "239.1.1.1",
+                                                                "udp_port": 12000}))
+        self.assertIn('    zmq "zmq+tcp://*:10205"', conf)
+        self.assertIn("    edi {\n        destinations {\n"
+                      "            edi_tcp {\n                protocol tcp\n                listenport 13000\n"
+                      "            }\n"
+                      "            edi_udp {\n                protocol udp\n                destination \"239.1.1.1\"\n"
+                      "                port 12000\n            }\n"
+                      "        }\n    }\n    throttle", conf)
+
+    def test_edi_settings_kept_while_edi_is_off(self):
+        conf = generate_dabmux(self._mux(edi_output=False, edi={"tcp_port": 13000}))
+        self.assertNotIn("edi {", conf)
+
+    def test_zmq_off(self):
+        mux = self._mux(zmq_output=False, edi_output=True, edi={"tcp_port": 13000})
+        outputs = generate_dabmux(mux).split("outputs {", 1)[1]
+        self.assertNotIn("zmq", outputs)
+        self.assertNotIn("zeromq", outputs)
+        self.assertEqual(ensemble_errors({"multiplexes": [mux]}), [])
+
+    def test_zmq_off_frees_its_port(self):
+        a = self._mux(zmq_output=False, eti_tcp_port=9205)
+        b = self._mux(id="b", label="B", ports={"management": 12726, "telnet": 13726, "zmq_remote": 14726,
+                                                  "output": 10205})
+        self.assertEqual(ensemble_errors({"multiplexes": [a, b]}), [])
+
+    def test_output_errors(self):
+        def errors(**kw):
+            return ensemble_errors({"multiplexes": [self._mux(**kw)]})
+        self.assertTrue(any("send nothing" in e for e in errors(zmq_output=False)))
+        self.assertTrue(any("no TCP port and no UDP" in e for e in errors(edi_output=True)))
+        self.assertTrue(any("destination port" in e
+                            for e in errors(edi_output=True, edi={"udp_destination": "10.0.0.1"})))
+        self.assertTrue(any("destination address" in e for e in errors(edi_output=True, edi={"udp_port": 12000})))
+        self.assertTrue(any("EDI TCP output port" in e
+                            for e in errors(edi_output=True, edi={"tcp_port": 10205})))
+
     def test_short_label_keeps_its_spaces(self):
         svc = _service(1, BAUER)
         svc.update(name="BBC Radio 1", shortlabel="BBC R1")

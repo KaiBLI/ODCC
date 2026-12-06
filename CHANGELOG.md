@@ -16,6 +16,10 @@ All notable ODCC release changes are documented here.
   timestamp) to the stream URL every time supervisor starts the encoder.
 - Per-ensemble **ETI TCP output port** and **ZMQ output metadata** (`allowmetadata`) on the
   multiplex page.
+- **EDI output** per ensemble (multiplex page): tick "EDI output" and give a TCP port that
+  EDI receivers connect to, a UDP destination address and port, or both.
+- **ZMQ output** can be switched off per ensemble (on by default). Its port is then free. ODCC
+  refuses a config with ZMQ and EDI both off and no ETI TCP port.
 - United States and Canada in the multiplex page's country list.
 - **Secondary service components**: tick "This is a secondary component" on a service and
   pick its primary. Radios list it under the primary service (like BBC Radio 4's Daily

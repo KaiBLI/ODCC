@@ -1,5 +1,5 @@
 from .components import component_order
-from .ensembles import eti_tcp_port, mux_ports
+from .ensembles import edi_output_enabled, edi_settings, eti_tcp_port, mux_ports, zmq_output_enabled
 from .project import service_number
 from .protection import mux_type, normalize_broadcast_mode, service_profile  # noqa: F401 (re-exported)
 
@@ -12,6 +12,29 @@ def _clean_key(index: int, svc=None) -> str:
 def subchannel_name(service):
     """The service's subchannel block name, which is also its input's remote-control name."""
     return f"sub_{_clean_key(0, service)}"
+
+
+def _edi_output(edi):
+    """The outputs.edi block: a TCP server EDI receivers connect to, and/or UDP to one address."""
+    destinations = []
+    if edi["tcp_port"] is not None:
+        destinations += [
+            "            edi_tcp {",
+            "                protocol tcp",
+            f"                listenport {edi['tcp_port']}",
+            "            }",
+        ]
+    if edi["udp_destination"] is not None and edi["udp_port"] is not None:
+        destinations += [
+            "            edi_udp {",
+            "                protocol udp",
+            f'                destination "{edi["udp_destination"]}"',
+            f"                port {edi['udp_port']}",
+            "            }",
+        ]
+    if not destinations:
+        return []
+    return ["    edi {", "        destinations {", *destinations, "        }", "    }"]
 
 
 def generate_dabmux(mux):
@@ -33,8 +56,8 @@ def generate_dabmux(mux):
 
     ensemble_id = mux.get("ensemble_id", "0x8037")
     ecc = mux.get("ecc", "0xE3")
-    label = mux.get("label", "DAB Lokaal 35")
-    shortlabel = mux.get("shortlabel", "Lokaal35")[:8]
+    label = mux.get("label", "DAB Ensemble")
+    shortlabel = mux.get("shortlabel", "DAB Ens")[:8]
     international_table = mux.get("international_table", 1)
     local_time_offset = mux.get("local_time_offset", "auto")
 
@@ -144,19 +167,22 @@ def generate_dabmux(mux):
         ]
 
     lines += ["}", "", "outputs {"]
-    if mux.get("zmq_metadata"):
-        # Block form: the ZMQ output also carries metadata (e.g. timestamps for ODR-DabMod).
-        lines += [
-            "    zeromq {",
-            f'        endpoint "tcp://*:{ports["output"]}"',
-            "        allowmetadata true",
-            "    }",
-        ]
-    else:
-        lines.append(f'    zmq "zmq+tcp://*:{ports["output"]}"')
+    if zmq_output_enabled(mux):
+        if mux.get("zmq_metadata"):
+            # Block form: the ZMQ output also carries metadata (e.g. timestamps for ODR-DabMod).
+            lines += [
+                "    zeromq {",
+                f'        endpoint "tcp://*:{ports["output"]}"',
+                "        allowmetadata true",
+                "    }",
+            ]
+        else:
+            lines.append(f'    zmq "zmq+tcp://*:{ports["output"]}"')
     eti_port = eti_tcp_port(mux)
     if eti_port:
         lines.append(f'    tcp "tcp://*:{eti_port}"')  # raw ETI over a TCP server socket
+    if edi_output_enabled(mux):
+        lines += _edi_output(edi_settings(mux))
     lines += ['    throttle "simul://"', "}", ""]
 
     return "\n".join(lines)
