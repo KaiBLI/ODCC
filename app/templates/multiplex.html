@@ -234,11 +234,37 @@
              title="Raw ETI on a TCP server socket, e.g. for a modulator. Empty = off.">
     </label>
 
+    <input type="hidden" name="outputs_form" value="1">
+    <label style="display:flex;gap:8px;align-items:center;">
+      <input type="checkbox" name="zmq_output" {% if zmq_output_enabled(mux) %}checked{% endif %}>
+      ZMQ output (port {{ p.output }}, read by the modulators)
+    </label>
+
     <label>ZMQ output metadata
       <select name="zmq_metadata">
         <option value="false" {% if not mux.zmq_metadata %}selected{% endif %}>Off</option>
         <option value="true" {% if mux.zmq_metadata %}selected{% endif %}>On (allowmetadata)</option>
       </select>
+    </label>
+
+    {% set edi = edi_settings(mux) %}
+    <label style="display:flex;gap:8px;align-items:center;">
+      <input type="checkbox" name="edi_output" {% if edi_output_enabled(mux) %}checked{% endif %}>
+      EDI output
+    </label>
+
+    <label>EDI TCP port
+      <input name="edi_tcp_port" value="{{ edi.tcp_port or '' }}" inputmode="numeric" pattern="[0-9]{0,5}"
+             title="ODR-DabMux listens here; EDI receivers connect in. Empty = no TCP.">
+    </label>
+
+    <label>EDI UDP destination
+      <input name="edi_udp_destination" value="{{ edi.udp_destination or '' }}" placeholder="e.g. 192.168.1.50 or 239.1.1.1"
+             title="Address the mux sends EDI over UDP to (unicast or multicast). Empty = no UDP.">
+    </label>
+
+    <label>EDI UDP port
+      <input name="edi_udp_port" value="{{ edi.udp_port or '' }}" inputmode="numeric" pattern="[0-9]{0,5}">
     </label>
 
     <div class="country-help" id="country-help">

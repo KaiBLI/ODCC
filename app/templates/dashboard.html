@@ -47,7 +47,8 @@
     <article class="od33-panel">
       <div class="od33-panel-title">☷ <b>Outputs</b></div>
       <div class="od33-kv">
-        <div><span>ZMQ (TCP)</span><b class="ok">● ACTIVE</b></div>
+        <div><span>ZMQ (TCP)</span>{% if zmq_output_enabled(mux) %}<b class="ok">● ACTIVE</b>{% else %}<b>○ OFF</b>{% endif %}</div>
+        <div><span>EDI</span>{% if edi_output_enabled(mux) %}<b class="ok">● ACTIVE</b>{% else %}<b>○ OFF</b>{% endif %}</div>
         <div><span>Service inputs</span><b>{{ mux.services|length }}</b></div>
         <div><span>PAD/SLS</span><b class="ok">● ACTIVE</b></div>
         <div><span>Multiplex</span><b class="ok">● ACTIVE</b></div>
