@@ -8,7 +8,11 @@ import time
 from collections import deque
 from pathlib import Path
 
-PROJECT = Path("/home/odr/opendab-control-center/config/project.json")
+sys.path.insert(0, "/home/odr/opendab-control-center")
+from core.project import all_services, read_project, service_number  # noqa: E402
+
+APP = Path("/home/odr/opendab-control-center")
+PROJECT = APP / "config" / "project.json"
 RUN_DIR = Path("/home/odr/opendab-control-center/run")
 OUT = RUN_DIR / "audiolevels.json"
 
@@ -24,12 +28,13 @@ history = {}
 PEAK_WINDOW_S = 0.06
 last_sync = 0.0
 
-def service_count():
+def service_numbers():
+    """Permanent numbers of all services in all ensembles; their encoders send to radioN sockets."""
     try:
-        d = json.loads(PROJECT.read_text())
-        return len(d["multiplexes"][0].get("services", []))
-    except Exception:
-        return 0
+        return {service_number(s) for _, _, s in all_services(read_project(PROJECT))}
+    except Exception as exc:
+        log_error("project", exc)
+        return None
 
 def socket_path(idx):
     return f"/tmp/odcc-audioenc-radio{idx}.stats"
@@ -68,8 +73,9 @@ def remove_socket(idx):
     history.pop(idx, None)
 
 def sync_sockets():
-    n = service_count()
-    wanted = set(range(1, n + 1))
+    wanted = service_numbers()
+    if wanted is None:
+        return  # Unreadable project (mid-write?): keep the sockets we have.
     current = set(sockets)
 
     for idx in sorted(current - wanted):

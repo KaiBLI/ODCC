@@ -2,13 +2,17 @@ import json
 import subprocess
 from pathlib import Path
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from core.system import system_info
 from core.supervisor import supervisor_status, supervisor_action
-from core.project import load_project, save_project, save_text
+from core.project import (
+    all_services, load_project, migrate_project, new_service_number, number_at, save_project, save_text,
+    service_number,
+)
+from core.dls_rotation import DLS_MAX, normalize_central, normalize_station, station_settings
 from core.dabmux import generate_dabmux
 from core.audio_stats import read_audio_levels
 from core.audioenc_config import (
@@ -18,6 +22,10 @@ from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
+from core.ensembles import (
+    DEFAULT_PORTS, LEGACY_CONF, PORT_FIELDS, conf_path, ensemble_errors, mux_index, mux_name, mux_ports,
+    program_name, suggest_input_port, suggest_ports, unique_name,
+)
 from core.protection import (
     DAB, DABPLUS, EEP_A, UEP, normalize_broadcast_mode, normalize_profile,
     protection_label, service_profile,
@@ -46,6 +54,12 @@ templates.env.globals["service_stereo_mode"] = service_stereo_mode
 templates.env.globals["all_bitrate_options"] = all_bitrate_options
 templates.env.globals["all_sample_rate_options"] = all_sample_rate_options
 templates.env.globals["form_rules"] = form_rules()
+templates.env.globals["dabmux_conf"] = lambda mux: str(conf_path(mux))
+templates.env.globals["dabmux_program"] = program_name
+templates.env.globals["mux_ports"] = mux_ports
+templates.env.globals["port_fields"] = PORT_FIELDS
+
+MUX_COOKIE = "odcc_mux"
 
 
 def _form_mode(value, fallback=DABPLUS):
@@ -53,12 +67,49 @@ def _form_mode(value, fallback=DABPLUS):
     return mode if mode in (DAB, DABPLUS) else DABPLUS
 
 
-def _redirect_with_error(url, error):
-    return RedirectResponse(f"{url}?error={quote(error)}", status_code=303)
+def _select(request, project, form=None):
+    """(index, mux) of the ensemble being worked on.
+
+    A form's hidden "mux" field wins, so a form always saves to the ensemble it was opened
+    for even if another tab switched ensembles; then ?mux=, then the cookie, then the first.
+    """
+    for name in ((form or {}).get("mux"), request.query_params.get("mux"), request.cookies.get(MUX_COOKIE)):
+        if name:
+            k = mux_index(project, name)
+            if k is not None:
+                return k, project["multiplexes"][k]
+    return 0, project["multiplexes"][0]
 
 
-def _redirect_with_notice(url, notice):
-    return RedirectResponse(f"{url}?notice={quote(notice)}", status_code=303)
+def _redirect(url, mux=None, **params):
+    """303 redirect; with mux, also make that ensemble the selected one."""
+    query = "&".join(f"{key}={quote(str(value))}" for key, value in params.items() if value)
+    response = RedirectResponse(f"{url}?{query}" if query else url, status_code=303)
+    if mux is not None:
+        response.set_cookie(MUX_COOKIE, mux_name(mux), max_age=10 * 365 * 24 * 3600, samesite="lax")
+    return response
+
+
+def _redirect_with_error(url, error, mux=None):
+    return _redirect(url, mux, error=error)
+
+
+def _redirect_with_notice(url, notice, mux=None):
+    return _redirect(url, mux, notice=notice)
+
+
+def _host_error(project):
+    """First problem that stops the ensembles running side by side (ports, names, IDs), or None."""
+    errors = ensemble_errors(project)
+    return errors[0] if errors else None
+
+
+def _mux_conf_file(k, mux):
+    """The ensemble's dabmux-<id>.conf; before the first sync the first ensemble's is still dabmux.conf."""
+    path = conf_path(mux)
+    if not path.exists() and k == 0 and LEGACY_CONF.exists():
+        return LEGACY_CONF
+    return path
 
 
 def _short(text, limit=400):
@@ -69,7 +120,7 @@ def _short(text, limit=400):
 @app.get("/", response_class=HTMLResponse)
 def dashboard(request: Request):
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project)
     status = supervisor_status()
     return templates.TemplateResponse(request, "dashboard.html", {
         "project": project,
@@ -82,22 +133,104 @@ def dashboard(request: Request):
 @app.get("/multiplex", response_class=HTMLResponse)
 def multiplex_page(request: Request):
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project)
     return templates.TemplateResponse(request, "multiplex.html", {
         "project": project,
         "mux": mux,
+        "mux_index": k,
         "page": "multiplex",
     })
+
+
+@app.get("/ensembles/select")
+def ensemble_select(request: Request):
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    target = request.query_params.get("next") or "/"
+    if not target.startswith("/") or target.startswith("//"):
+        target = "/"
+    # Edit pages are per ensemble: after switching, go to its list instead.
+    for prefix, page in (("/services/", "/services"), ("/encoders/edit/", "/encoders")):
+        if target.startswith(prefix):
+            target = page
+    return _redirect(target, mux)
+
+
+@app.post("/ensembles/new")
+async def ensemble_new(request: Request):
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, current = _select(request, project, form)
+    label = str(form.get("label") or "New Ensemble").strip()[:16] or "New Ensemble"
+
+    used_eids = {str(m.get("ensemble_id", "")).lower() for m in project["multiplexes"]}
+    eid = int(str(current.get("ensemble_id") or "0x8040"), 16) if str(current.get("ensemble_id", "")).lower().startswith("0x") else 0x8040
+    while hex(eid) in used_eids:
+        eid += 1
+
+    mux = {
+        "id": unique_name(project, form.get("config_name") or label),
+        "label": label,
+        "shortlabel": label[:8],
+        "ensemble_id": hex(eid),
+        "channel": current.get("channel", "7B"),
+        "frequency_mhz": current.get("frequency_mhz", "190.640"),
+        "ports": suggest_ports(project),
+        "services": [],
+    }
+    for key in ("ecc", "country", "itu_code", "country_id", "international_table", "local_time_offset",
+                "channel", "frequency_mhz", "transmission_mode", "sfn", "tist_offset"):
+        if key in current:
+            mux[key] = current[key]
+    project["multiplexes"].append(mux)
+
+    error = _host_error(project)
+    if error:
+        return _redirect_with_error("/multiplex", error)
+    save_project(PROJECT, project)
+    return _redirect_with_notice(
+        "/multiplex", f"Ensemble {label} added as {program_name(mux)}. Check its ports and channel.", mux)
+
+
+@app.post("/ensembles/delete")
+async def ensemble_delete(request: Request):
+    form = await request.form()
+    project = load_project(PROJECT)
+    k, mux = _select(request, project, form)
+    if len(project["multiplexes"]) < 2:
+        return _redirect_with_error("/multiplex", "The last ensemble can't be deleted.", mux)
+    if mux.get("services"):
+        return _redirect_with_error(
+            "/multiplex", f"Delete or move the {len(mux['services'])} service(s) of {mux.get('label')} first.", mux)
+    project["multiplexes"].pop(k)
+    save_project(PROJECT, project)
+    return _redirect_with_notice(
+        "/multiplex", f"Ensemble {mux.get('label')} deleted; {program_name(mux)} will be stopped.",
+        project["multiplexes"][0])
 
 
 @app.post("/multiplex/save")
 async def multiplex_save(request: Request):
     form = await request.form()
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project, form)
+
+    config_name = str(form.get("config_name", mux_name(mux))).strip().lower()
+    mux["id"] = config_name
+    ports = dict(mux_ports(mux))
+    for key in DEFAULT_PORTS:
+        value = str(form.get(f"port_{key}", ports[key])).strip()
+        ports[key] = int(value) if value.isdigit() else value
+    mux["ports"] = ports
+    eti = str(form.get("eti_tcp_port", mux.get("eti_tcp_port") or "")).strip()
+    if eti:
+        mux["eti_tcp_port"] = int(eti) if eti.isdigit() else eti
+    else:
+        mux.pop("eti_tcp_port", None)
+    mux["zmq_metadata"] = form.get("zmq_metadata", "true" if mux.get("zmq_metadata") else "false") == "true"
 
     mux["label"] = form.get("label", mux.get("label", "MUX"))
-    mux["shortlabel"] = form.get("shortlabel", mux.get("shortlabel", "MUX"))[:8].upper()
+    mux["shortlabel"] = form.get("shortlabel", mux.get("shortlabel", "MUX"))[:8]
     mux["ensemble_id"] = form.get("ensemble_id", mux.get("ensemble_id", "0x8040"))
 
     country_pack = form.get("country_pack", "")
@@ -125,8 +258,12 @@ async def multiplex_save(request: Request):
     mux["international_table"] = int(form.get("international_table", mux.get("international_table", 1)))
     mux["local_time_offset"] = form.get("local_time_offset", mux.get("local_time_offset", "auto"))
 
+    # Nothing is saved if the ensembles would clash: the form shows the problem instead.
+    error = _host_error(project)
+    if error:
+        return _redirect_with_error("/multiplex", error)
     save_project(PROJECT, project)
-    return RedirectResponse("/multiplex", status_code=303)
+    return _redirect("/multiplex", mux)
 
 
 
@@ -134,7 +271,7 @@ async def multiplex_save(request: Request):
 @app.get("/services", response_class=HTMLResponse)
 def services_page(request: Request):
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project)
     return templates.TemplateResponse(request, "services.html", {
         "project": project,
         "mux": mux,
@@ -146,12 +283,13 @@ def services_page(request: Request):
 @app.get("/config", response_class=HTMLResponse)
 def config_page(request: Request):
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project)
     conf = generate_dabmux(mux)
     return templates.TemplateResponse(request, "config.html", {
         "project": project,
         "mux": mux,
         "conf": conf,
+        "capacity": get_capacity_summary(k, project),
         "page": "config",
     })
 
@@ -160,7 +298,7 @@ def config_page(request: Request):
 @app.get("/services/edit/{index}", response_class=HTMLResponse)
 def service_edit_page(index: int, request: Request):
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project)
     if index < 0 or index >= len(mux["services"]):
         return RedirectResponse("/services", status_code=303)
     return templates.TemplateResponse(request, "service_edit.html", {
@@ -176,14 +314,14 @@ def service_edit_page(index: int, request: Request):
 async def service_save(index: int, request: Request):
     form = await request.form()
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project, form)
 
     if index < 0 or index >= len(mux["services"]):
-        return RedirectResponse("/services", status_code=303)
+        return _redirect("/services", mux)
 
     s = mux["services"][index]
     s["name"] = form.get("name", s["name"])
-    s["shortlabel"] = form.get("shortlabel", s["shortlabel"])[:8].upper()
+    s["shortlabel"] = form.get("shortlabel", s["shortlabel"])[:8]
     s["service_id"] = form.get("service_id", s["service_id"])
     s["bitrate"] = int(form.get("bitrate", s["bitrate"]))
     s["protection"] = int(form.get("protection", s["protection"]))
@@ -213,12 +351,12 @@ async def service_save(index: int, request: Request):
     s["encoder"] = enc
 
     # Nothing is saved unless the service validates, so the changes above are discarded on error.
-    error = service_config_error(s)
+    error = service_config_error(s) or _host_error(project)
     if error:
-        return _redirect_with_error(f"/services/edit/{index}", error)
+        return _redirect_with_error(f"/services/edit/{index}", error, mux)
 
     save_project(PROJECT, project)
-    return RedirectResponse("/services", status_code=303)
+    return _redirect("/services", mux)
 
 
 
@@ -235,28 +373,20 @@ def _next_service_id(services):
     return hex(n)
 
 
-def _next_zmq_port(services):
-    used = set()
-    for item in services:
-        try:
-            used.add(int(item.get("zmq_port", 9000)))
-        except Exception:
-            pass
-    port = 9001
-    while port in used:
-        port += 1
-    return port
+def _next_zmq_port(project):
+    # Inputs of every ensemble's ODR-DabMux share the host, so the port must be free host-wide.
+    return suggest_input_port(project)
 
 
 @app.get("/services/new", response_class=HTMLResponse)
 def service_new_page(request: Request):
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project)
     return templates.TemplateResponse(request, "service_new.html", {
         "project": project,
         "mux": mux,
         "next_service_id": _next_service_id(mux["services"]),
-        "next_zmq_port": _next_zmq_port(mux["services"]),
+        "next_zmq_port": _next_zmq_port(project),
         "page": "services",
     })
 
@@ -265,7 +395,8 @@ def service_new_page(request: Request):
 async def service_new_save(request: Request):
     form = await request.form()
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project, form)
+    next_port = _next_zmq_port(project)
 
     broadcast_mode = _form_mode(form.get("broadcast_mode"))
     protection_profile = normalize_profile(form.get("protection_profile"), broadcast_mode)
@@ -278,17 +409,18 @@ async def service_new_save(request: Request):
         "encoder": {"sample_rate": DEFAULT_SAMPLE_RATE},
     })
     if error:
-        return _redirect_with_error("/services/new", error)
+        return _redirect_with_error("/services/new", error, mux)
 
     mux["services"].append({
+        "number": new_service_number(project),
         "name": form.get("name", "New Service"),
-        "shortlabel": form.get("shortlabel", "NEWSRV")[:8].upper(),
+        "shortlabel": form.get("shortlabel", "NEWSRV")[:8],
         "service_id": form.get("service_id", _next_service_id(mux["services"])),
         "bitrate": int(form.get("bitrate", 96)),
         "protection": int(form.get("protection", 3)),
         "pty": int(form.get("pty", 10)),
         "language": int(form.get("language", 9)),
-        "zmq_port": int(form.get("zmq_port", _next_zmq_port(mux["services"]))),
+        "zmq_port": int(form.get("zmq_port", next_port)),
         "broadcast_mode": broadcast_mode,
         "protection_profile": protection_profile,
         "encoder": {
@@ -299,38 +431,42 @@ async def service_new_save(request: Request):
             "channels": 2,
             "stereo_mode": default_stereo_mode(broadcast_mode, 2),
             "sample_rate": 48000,
-            "output_url": f"tcp://127.0.0.1:{form.get('zmq_port', _next_zmq_port(mux['services']))}",
+            "output_url": f"tcp://127.0.0.1:{form.get('zmq_port', next_port)}",
             "autostart": False,
             "restart_on_fault": True,
             "limiter_enabled": False,
         },
     })
 
+    error = _host_error(project)
+    if error:
+        return _redirect_with_error("/services/new", error, mux)
     save_project(PROJECT, project)
-    return RedirectResponse("/services", status_code=303)
+    return _redirect("/services", mux)
 
 
 @app.post("/services/delete/{index}")
-def service_delete(index: int):
+async def service_delete(index: int, request: Request):
+    form = await request.form()
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project, form)
     if 0 <= index < len(mux["services"]):
         mux["services"].pop(index)
         save_project(PROJECT, project)
-    return RedirectResponse("/services", status_code=303)
+    return _redirect("/services", mux)
 
 
 
 @app.get("/encoders", response_class=HTMLResponse)
 def encoders_page(request: Request):
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project)
     status_text = supervisor_status_text()
     return templates.TemplateResponse(request, "encoders.html", {
         "project": project,
         "mux": mux,
         "invalid_services": invalid_services(project),
-        "encoder_states": encoder_states(project, status_text),
+        "encoder_states": encoder_states(project, status_text, k),
         "supervisor": status_text,
         "page": "encoders",
     })
@@ -389,6 +525,8 @@ def _encoder_command(enc):
     elif input_type == "raw":
         cmd += ["-i", source, "-f", "raw"]
     else:
+        if enc.get("stream_key"):
+            source = f"$(odcc_streamkey.sh -u {source})"  # keyed URL is built at each start
         cmd += ["-v", source, "-C", str(enc.get("vlc_cache", 3000))]
 
     cmd += _encoder_codec_args(enc.get("codec"))
@@ -404,9 +542,9 @@ def _encoder_command(enc):
 @app.get("/encoders/edit/{index}", response_class=HTMLResponse)
 def encoder_edit_page(index: int, request: Request):
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project)
     if index < 0 or index >= len(mux["services"]):
-        return RedirectResponse("/encoders", status_code=303)
+        return _redirect("/encoders", mux)
 
     service = mux["services"][index]
     enc = service.get("encoder", _default_encoder(service))
@@ -427,10 +565,10 @@ def encoder_edit_page(index: int, request: Request):
 async def encoder_save(index: int, request: Request):
     form = await request.form()
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project, form)
 
     if index < 0 or index >= len(mux["services"]):
-        return RedirectResponse("/encoders", status_code=303)
+        return _redirect("/encoders", mux)
 
     service = mux["services"][index]
     # Record the current profile explicitly so a codec change can't swap it via the mode default.
@@ -447,6 +585,7 @@ async def encoder_save(index: int, request: Request):
         "autostart": form.get("autostart", "true") == "true",
         "restart_on_fault": form.get("restart_on_fault", "true") == "true",
         "limiter_enabled": bool((service.get("encoder") or {}).get("limiter_enabled", False)),
+        "stream_key": form.get("stream_key", "false") == "true",
     }
 
     service["encoder"] = enc
@@ -467,34 +606,40 @@ async def encoder_save(index: int, request: Request):
 
     error = service_config_error(service)
     if error:
-        return _redirect_with_error(f"/encoders/edit/{index}", error)
+        return _redirect_with_error(f"/encoders/edit/{index}", error, mux)
 
     save_project(PROJECT, project)
-    return RedirectResponse("/encoders", status_code=303)
+    return _redirect("/encoders", mux)
 
 
 @app.get("/config-files", response_class=HTMLResponse)
 def config_files_page(request: Request):
-    path = Path("/home/odr/config/dabmux.conf")
-    conf = path.read_text(errors="ignore") if path.exists() else "dabmux.conf not found"
+    project = load_project(PROJECT)
+    k, mux = _select(request, project)
+    path = _mux_conf_file(k, mux)
+    conf = path.read_text(errors="ignore") if path.exists() else f"{path.name} not found"
     size = path.stat().st_size if path.exists() else 0
     return templates.TemplateResponse(request, "config_files.html", {
+        "project": project,
+        "mux": mux,
         "conf": conf,
+        "conf_file": str(path),
         "size": size,
         "page": "configfiles",
     })
 
 
 @app.post("/config-files/import")
-def config_files_import():
-    source = Path("/home/odr/config/dabmux.conf")
+async def config_files_import(request: Request):
+    form = await request.form()
     project_file = PROJECT
+    project = load_project(project_file)
+    k, mux = _select(request, project, form)
+    source = _mux_conf_file(k, mux)
     if not source.exists():
-        return RedirectResponse("/config-files", status_code=303)
+        return _redirect_with_error("/config-files", f"{source} not found.", mux)
 
     parsed = parse_dabmux_conf(source)
-    project = load_project(project_file)
-    mux = project["multiplexes"][0]
 
     for key in ["label", "shortlabel", "ensemble_id", "ecc", "international_table",
                 "local_time_offset", "sfn", "tist_offset", "services"]:
@@ -519,19 +664,31 @@ def config_files_import():
         enc["bitrate"] = int(service.get("bitrate", 96))
         service["encoder"] = enc
 
+    # Imported services are new: give them fresh numbers, never a deleted service's.
+    migrate_project(project)
+
     if mux.get("ecc", "").lower() == "0xe3":
         mux["country"] = "Netherlands"
         mux["itu_code"] = "HOL"
         mux["country_id"] = "0x8"
 
+    error = _host_error(project)
+    if error:
+        return _redirect_with_error("/config-files", f"Import refused: {error}", mux)
     save_project(project_file, project)
-    return RedirectResponse("/multiplex", status_code=303)
+    return _redirect("/multiplex", mux)
 
 
 @app.get("/validator", response_class=HTMLResponse)
 def validator_page(request: Request):
-    result = analyze_dabmux_conf(Path("/home/odr/config/dabmux.conf"))
+    project = load_project(PROJECT)
+    k, mux = _select(request, project)
+    path = _mux_conf_file(k, mux)
+    result = analyze_dabmux_conf(path)
     return templates.TemplateResponse(request, "validator.html", {
+        "project": project,
+        "mux": mux,
+        "conf_file": str(path),
         "result": result,
         "page": "validator",
     })
@@ -576,8 +733,18 @@ def encoders_restart_all():
 
 
 @app.get("/api/audio-levels")
-def api_audio_levels():
-    return read_audio_levels()
+def api_audio_levels(request: Request):
+    # The stats receiver keys levels by service number (radioN); the pages count services
+    # by position in the selected ensemble, so translate.
+    project = load_project(PROJECT)
+    k, mux = _select(request, project)
+    levels = read_audio_levels()
+    out = {}
+    for pos, service in enumerate(mux.get("services", []), 1):
+        level = levels.get(str(service_number(service)))
+        if level is not None:
+            out[str(pos)] = level
+    return out
 
 
 @app.get("/pad", response_class=HTMLResponse)
@@ -615,9 +782,65 @@ async def api_pad_logo(index: int, request: Request):
     return save_logo(index, data.get("data", ""))
 
 
+# DLS rotation settings: central feeds/weather in project["dls"], per station in service["dls"].
+# The metadata engine picks up changes to project.json within a second.
+def _dls_central(project):
+    try:
+        return normalize_central(project.get("dls"))
+    except ValueError:
+        return {"feeds": [], "weather": []}
+
+
+@app.get("/api/dls/config")
+def api_dls_config():
+    project = load_project(PROJECT)
+    central = _dls_central(project)
+    stations = [{
+        "id": service_number(s),
+        "name": s.get("name") or s.get("label") or f"Radio {service_number(s)}",
+        "settings": station_settings(s, central),
+    } for _, _, s in all_services(project)]
+    return {"central": central, "stations": stations, "dls_max": DLS_MAX}
+
+
+@app.post("/api/dls/central")
+async def api_dls_central(request: Request):
+    data = await request.json()
+    try:
+        central = normalize_central(data)
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    project = load_project(PROJECT)
+    project["dls"] = central
+    # Stations drop references to feeds or locations that no longer exist.
+    for _, _, s in all_services(project):
+        if s.get("dls"):
+            s["dls"] = station_settings(s, central)
+    save_project(PROJECT, project)
+    return {"ok": True, "central": central}
+
+
+@app.post("/api/dls/station/{number}")
+async def api_dls_station(number: int, request: Request):
+    data = await request.json()
+    project = load_project(PROJECT)
+    service = next((s for _, _, s in all_services(project) if service_number(s) == number), None)
+    if service is None:
+        return JSONResponse({"ok": False, "error": f"no service radio{number}"}, status_code=404)
+    try:
+        settings = normalize_station(data, _dls_central(project))
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    service["dls"] = settings
+    save_project(PROJECT, project)
+    return {"ok": True, "settings": settings}
+
+
 @app.get("/api/capacity")
-def api_capacity():
-    return get_capacity_summary()
+def api_capacity(request: Request):
+    project = load_project(PROJECT)
+    k, _ = _select(request, project)
+    return get_capacity_summary(k, project)
 
 @app.get("/api/system")
 def api_system():
@@ -625,19 +848,22 @@ def api_system():
 
 
 @app.get("/api/status")
-def api_status():
+def api_status(request: Request):
     project = load_project(PROJECT)
-    mux = project["multiplexes"][0]
+    k, mux = _select(request, project)
+    capacity = get_capacity_summary(k, project)
     return {
         "system": system_info(),
         "mux": {
-            "label": mux["label"],
-            "shortlabel": mux["shortlabel"],
-            "channel": mux["channel"],
+            "label": mux.get("label", ""),
+            "shortlabel": mux.get("shortlabel", ""),
+            "channel": mux.get("channel", ""),
             "services": len(mux["services"]),
-            "capacity_used": get_capacity_summary()["used"],
-            "capacity_total": get_capacity_summary()["total"],
-            "capacity_free": get_capacity_summary()["free"],
+            "id": mux_name(mux),
+            "program": program_name(mux),
+            "capacity_used": capacity["used"],
+            "capacity_total": capacity["total"],
+            "capacity_free": capacity["free"],
         },
         "supervisor": supervisor_status(),
     }
@@ -645,35 +871,40 @@ def api_status():
 
 @app.post("/generate")
 def generate():
-    import subprocess
+    # Writes every ensemble's dabmux-<id>.conf (all of them: they share ports and the supervisor config).
     tool="/home/odr/opendab-control-center/scripts/odcc_mux_sync_once.py"
     r=subprocess.run(["/home/odr/opendab-control-center/venv/bin/python", tool], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if r.returncode != 0:
-        raise RuntimeError("Mux sync failed: " + r.stdout)
-    return RedirectResponse("/", status_code=303)
+        return _redirect_with_error("/config", _short("Mux sync: " + r.stdout))
+    return _redirect_with_notice("/config", _short(r.stdout))
 
 @app.get("/preview/dabmux.conf", response_class=PlainTextResponse)
-def preview_dabmux():
+def preview_dabmux(request: Request):
     project = load_project(PROJECT)
-    return generate_dabmux(project["multiplexes"][0])
+    _, mux = _select(request, project)
+    return generate_dabmux(mux)
+
+
+def _back(request, fallback="/"):
+    """Where a start/stop/restart button was pressed (same host only), else the dashboard."""
+    ref = request.headers.get("referer", "")
+    base = str(request.base_url)
+    return ref[len(base) - 1:] if ref.startswith(base) else fallback
 
 
 @app.post("/start/{name}")
-def start(name: str):
-    supervisor_action("start", name)
-    return RedirectResponse("/", status_code=303)
+def start(name: str, request: Request):
+    return _redirect_with_notice(_back(request).split("?")[0], _short(f"{name}: {supervisor_action('start', name)}"))
 
 
 @app.post("/stop/{name}")
-def stop(name: str):
-    supervisor_action("stop", name)
-    return RedirectResponse("/", status_code=303)
+def stop(name: str, request: Request):
+    return _redirect_with_notice(_back(request).split("?")[0], _short(f"{name}: {supervisor_action('stop', name)}"))
 
 
 @app.post("/restart/{name}")
-def restart(name: str):
-    supervisor_action("restart", name)
-    return RedirectResponse("/", status_code=303)
+def restart(name: str, request: Request):
+    return _redirect_with_notice(_back(request).split("?")[0], _short(f"{name}: {supervisor_action('restart', name)}"))
 
 
 # === ODCC v0.35 AUDIO GAIN API ===
@@ -702,13 +933,24 @@ def _odcc_save_gains(d):
     _odcc_gain_os.chmod(tmp, 0o664)
     _odcc_gain_os.replace(tmp, _ODCC_GAIN_FILE)
 
+# audio-gain.json is keyed by service number (the gain manager matches it to odcc-audioenc-radioN);
+# the encoders page counts services by position, so these two routes translate.
 @app.get("/api/audioenc/gains")
-def odcc_audioenc_gains():
-    return _ODCCGainJSONResponse(_odcc_load_gains())
+def odcc_audioenc_gains(request: Request):
+    project = load_project(PROJECT)
+    k, mux = _select(request, project)
+    gains = _odcc_load_gains()
+    services = mux.get("services", [])
+    return _ODCCGainJSONResponse({
+        str(pos): gains[str(service_number(s))]
+        for pos, s in enumerate(services, 1) if str(service_number(s)) in gains})
 
 @app.post("/api/audioenc/gain/{service_index}")
-def odcc_audioenc_gain(service_index: int, payload: dict = Body(...)):
-    if service_index < 1 or service_index > 64:
+def odcc_audioenc_gain(service_index: int, request: Request, payload: dict = Body(...)):
+    project = load_project(PROJECT)
+    k, _ = _select(request, project)
+    number = number_at(project, service_index, k)
+    if number is None:
         return _ODCCGainJSONResponse({"ok": False, "error": "invalid service index"}, status_code=400)
     try:
         gain = round(float(payload.get("gain", 0.0)), 1)
@@ -716,22 +958,24 @@ def odcc_audioenc_gain(service_index: int, payload: dict = Body(...)):
         return _ODCCGainJSONResponse({"ok": False, "error": "invalid gain"}, status_code=400)
     gain = max(-20.0, min(6.0, gain))
     gains = _odcc_load_gains()
-    gains[str(service_index)] = gain
+    gains[str(number)] = gain
     _odcc_save_gains(gains)
     return _ODCCGainJSONResponse({"ok": True, "service_index": service_index, "gain": gain})
 # === END ODCC v0.35 AUDIO GAIN API ===
 
 # === ODCC v0.42c PER-SERVICE AUDIO LIMITER API ===
 @app.get("/api/audioenc/limiters")
-def odcc_audioenc_limiters():
+def odcc_audioenc_limiters(request: Request):
     project = load_project(PROJECT)
-    services = project["multiplexes"][0].get("services", [])
+    _, mux = _select(request, project)
+    services = mux.get("services", [])
     return _ODCCGainJSONResponse({str(i): bool((s.get("encoder") or {}).get("limiter_enabled", False)) for i, s in enumerate(services, 1)})
 
 @app.post("/api/audioenc/limiter/{service_index}")
-def odcc_audioenc_limiter(service_index: int, payload: dict = Body(...)):
+def odcc_audioenc_limiter(service_index: int, request: Request, payload: dict = Body(...)):
     project = load_project(PROJECT)
-    services = project["multiplexes"][0].get("services", [])
+    _, mux = _select(request, project)
+    services = mux.get("services", [])
     if service_index < 1 or service_index > len(services):
         return _ODCCGainJSONResponse({"ok": False, "error": "invalid service index"}, status_code=400)
     enabled = payload.get("enabled")

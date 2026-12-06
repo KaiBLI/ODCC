@@ -2,6 +2,34 @@
 
 All notable ODCC release changes are documented here.
 
+## [Unreleased]
+
+### Added
+- DLS rotation per station (PAD page, **DLS rotation** button): now playing, custom
+  lines, a weather/clock line and RSS headlines rotate at a set interval, with an
+  optional top-of-hour line. Now playing can also be set to always-on or off.
+- Central **DLS Sources** on the PAD page: RSS/Atom feeds and weather/clock
+  locations (Open-Meteo, no API key). Each station picks any number of feeds, with
+  its own headline count per feed, and one weather location.
+- DL+ artist/title tags for now playing are written by the metadata engine.
+- **Bauer stream key** per encoder: `tools/odcc_streamkey.sh` adds a fresh skey (UNIX
+  timestamp) to the stream URL every time supervisor starts the encoder.
+- Per-ensemble **ETI TCP output port** and **ZMQ output metadata** (`allowmetadata`) on the
+  multiplex page.
+- United States and Canada in the multiplex page's country list.
+
+### Fixed
+- Stream URLs containing `%` (such as BBC `...audio%3d96000...`) broke the supervisor config;
+  they are now escaped as `%%`.
+
+### Changed
+- `odcc-metadata-engine` is now the only writer of `radioN/dls.txt`.
+- ODR-AudioEnc no longer gets `-w`/`-W`: it would overwrite the rotation with the
+  stream title. Every encoder restarts once when this version is deployed.
+- Short labels are kept as typed: spaces stay in dabmux.conf (`BBC R1` was written as
+  `BBCR1`), and saving a service or ensemble no longer turns them into capitals.
+- Services per host raised from 16 to 96 (`odcc-auto-services`, metadata engine).
+
 ## [0.5.0-beta.3] - 2026-09-08
 
 ### Fixed

@@ -81,6 +81,19 @@
 
   <main class="main">
     <header class="topbar">
+{% if project is defined and mux is defined and project.multiplexes %}
+      <form class="ensemble-switch" method="get" action="/ensembles/select" title="Ensemble you are working on">
+        <input type="hidden" name="next" value="{{ request.url.path }}">
+        <label>Ensemble
+          <select name="mux" onchange="this.form.submit()">
+            {% for m in project.multiplexes %}
+            <option value="{{ m.id }}" {% if m.id == mux.id %}selected{% endif %}>{{ m.label }} · {{ m.channel }} · {{ dabmux_program(m) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <noscript><button>Switch</button></noscript>
+      </form>
+{% endif %}
 <div class="top-status system-live">
         <span class="sys-pill">🕒 <b id="sys-time">--:--</b></span>
         <span class="sys-pill">CPU <b id="sys-cpu">--</b></span>

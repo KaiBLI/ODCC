@@ -191,19 +191,26 @@ def service_config_error(service):
 def invalid_services(project):
     """Services that would stop the encoder or mux from running as configured.
 
-    Returns a list of {"index": 1-based, "name", "error"} for each invalid service.
+    Checks every ensemble. Returns a list of {"mux": ensemble index, "ensemble": its label,
+    "index": 1-based position in the ensemble, "name", "error"} for each invalid service.
     """
-    services = project["multiplexes"][0].get("services", [])
+    muxes = project.get("multiplexes") or []
     found = []
-    for i, service in enumerate(services, 1):
-        error = service_config_error(service)
-        if error:
-            found.append({"index": i, "name": service.get("name") or f"Radio {i}", "error": error})
+    for k, mux in enumerate(muxes):
+        for i, service in enumerate(mux.get("services") or [], 1):
+            error = service_config_error(service)
+            if error:
+                found.append({"mux": k, "ensemble": mux.get("label") or f"Ensemble {k + 1}",
+                              "index": i, "name": service.get("name") or f"Radio {i}", "error": error})
+    if len(muxes) < 2:
+        for item in found:
+            item["ensemble"] = ""
     return found
 
 
 def describe_invalid(item):
-    return f"Service {item['index']} ({item['name']}): {item['error']}"
+    where = f"{item['ensemble']}: " if item.get("ensemble") else ""
+    return f"{where}Service {item['index']} ({item['name']}): {item['error']}"
 
 
 class InvalidServicesError(ValueError):

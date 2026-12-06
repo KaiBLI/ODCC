@@ -1,0 +1,201 @@
+general {
+	dabmode 1
+	nbframes 0
+	tist true
+	managementport 12724
+}
+remotecontrol {
+	telnetport 13724
+	zmqendpoint tcp://lo:14724
+ensemble {
+	id 0xcffd
+	ecc 0xe1 ; Extended Country Code	
+	local-time-offset auto
+	international-table 1
+	label "MXR West & Wales"
+	shortlabel "MXR W&W"
+}
+services {
+	srv-n70 { 
+		label "Nation 70s"
+		shortlabel "Natn 70s"
+		pty 10
+	}
+	srv-n80 { 
+		label "Nation 80s"
+		shortlabel "Natn 80s"
+		pty 10
+	}
+	srv-n90 { 
+		label "Nation 90s"
+		shortlabel "Natn 90s"
+		pty 10
+	}
+	srv-nrok {
+		label "Nation Rocks"
+		shortlabel "NatnRck"
+		pty 11
+	}
+	srv-capw { 
+		label "Capital Wales"
+		shortlabel "Cap W"
+		pty 10
+	}
+	srv-hrtw { 
+		label "Heart Wales"
+		shortlabel "Heart W"
+		pty 10
+	}
+	srv-bbcrw { 
+		label "BBC R. Wales"
+		shortlabel "BBC Wls"
+		pty 9
+	}
+	srv-bbcrc { 
+		label "BBC R. Cymru"
+		shortlabel "BBCymru"
+		pty 9
+	}
+	srv-smtw { 
+		label "Smooth Wales"
+		shortlabel "Smooth W"
+		pty 10
+	}
+	srv-brdg {
+		label "Bridge FM"
+		shortlabel "BridgeFM"
+		pty 10
+	}
+}
+subchannels {
+	srv-n70-sub1 {
+		type audio
+		bitrate 128
+		id 1
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12001"
+	}
+	srv-n80-sub1 {
+		type audio
+		bitrate 128
+		id 2
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12002"
+	}
+	srv-n90-sub1 {
+		type audio
+		bitrate 128
+		id 3
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12003"
+	}
+	srv-nrok-sub1 {
+		type audio
+		bitrate 128
+		id 4
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12004"
+	}
+	srv-capw-sub1 {
+		type audio
+		bitrate 128
+		id 5
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12005"
+	}
+	srv-hrtw-sub1 {
+		type audio
+		bitrate 128
+		id 6
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12006"
+	}
+	srv-bbcrw-sub1 {
+		type audio
+		bitrate 128
+		id 7
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12007"
+	}
+	srv-bbcrc-sub1 {
+		type audio
+		bitrate 128
+		id 8
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12008"
+	}
+	srv-smtw-sub1 {
+		type audio
+		bitrate 128
+		id 9
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12009"
+	}
+	srv-brdg-sub1 {
+		type audio
+		bitrate 128
+		id 10
+		protection 5
+		inputproto edi
+		inputuri "tcp://*:12010"
+	}
+}
+components {
+	comp-n70 {
+		service srv-n70
+		subchannel srv-n70-sub1
+	}
+	comp-n80 {
+		service srv-n80
+		subchannel srv-n80-sub1
+	}
+	comp-n90 {
+		service srv-n90
+		subchannel srv-n90-sub1
+	}
+	comp-nrok {
+		service srv-nrok
+		subchannel srv-nrok-sub1
+	}
+	comp-capw {
+		service srv-capw
+		subchannel srv-capw-sub1
+	}
+	comp-hrtw {
+		service srv-hrtw
+		subchannel srv-hrtw-sub1
+	}
+	comp-bbcrw {
+		service srv-bbcrw
+		subchannel srv-bbcrw-sub1
+	}
+	comp-bbcrc {
+		service srv-bbcrc
+		subchannel srv-bbcrc-sub1
+	}
+	comp-smtw {
+		service srv-smtw
+		subchannel srv-smtw-sub1
+	}
+	comp-brdg {
+		service srv-brdg
+		subchannel srv-brdg-sub1
+	}
+}
+outputs {
+	throttle "simul://"
+	net "tcp://*:9204"
+	zeromq {
+	endpoint "tcp://*:10204"
+	allowmetadata true
+	}	
+}

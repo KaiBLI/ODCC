@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-import base64, json, re, subprocess
+import base64, json, re, subprocess, sys
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse
+
+sys.path.insert(0, "/home/odr/opendab-control-center")
+from core.project import all_services, read_project, service_number  # noqa: E402
 
 PADROOT=Path("/home/odr/pad")
 MUX=Path("/home/odr/config/dabmux.conf")
@@ -31,19 +34,19 @@ def parse_dls(path):
     return {"display":display,"artist":artist,"title":title,"has_metadata":bool(display)}
 
 def service_names():
-    names=[]
+    """{service number: name}; the number is the N in radioN everywhere on the host."""
+    names={}
     try:
-        data=json.loads(PROJECT.read_text())
-        for s in data["multiplexes"][0].get("services",[]):
-            names.append(s.get("name") or s.get("label") or f"Radio {len(names)+1}")
+        for _,pos,s in all_services(read_project(PROJECT)):
+            names[service_number(s)]=s.get("name") or s.get("label") or f"Radio {pos}"
     except Exception:
         pass
     if names: return names
     try:
         txt=MUX.read_text()
-        for block in re.findall(r'srv_radio\d+\s*\{(.*?)\}',txt,re.S):
+        for n,block in re.findall(r'srv_radio(\d+)\s*\{(.*?)\}',txt,re.S):
             m=re.search(r'^\s*label\s+"([^"]+)"',block,re.M)
-            names.append(m.group(1) if m else f"Radio {len(names)+1}")
+            names[int(n)]=m.group(1) if m else f"Radio {n}"
     except Exception:
         pass
     return names
@@ -51,8 +54,7 @@ def service_names():
 def services():
     names=service_names()
     status=sh("/usr/bin/supervisorctl","status")
-    idxs=sorted({int(x) for x in re.findall(r'odcc-audioenc-radio(\d+)',status)})
-    if not idxs: idxs=list(range(1,max(1,len(names))+1))
+    idxs=list(names) or sorted({int(x) for x in re.findall(r'odcc-audioenc-radio(\d+)',status)})
     out=[]
     for i in idxs:
         d=PADROOT/f"radio{i}"
@@ -67,7 +69,7 @@ def services():
         astat=next((x for x in status.splitlines() if x.startswith(f"odcc-audioenc-radio{i} ")), "")
         out.append({
             "id":i,
-            "name":names[i-1] if i-1<len(names) else f"Radio {i}",
+            "name":names.get(i) or f"Radio {i}",
             "artist":artist,"title":title,"dls":dls["display"],"mode":mode,
             "has_metadata":dls["has_metadata"],
             "pad_running":"RUNNING" in pstat,

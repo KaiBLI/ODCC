@@ -2,9 +2,10 @@
 {% set page = "config" %}
 {% block title %}Config Manager - OpenDAB{% endblock %}
 {% block header %}Config Manager{% endblock %}
-{% block subtitle %}Preview · Validate · Deploy · dabmux.conf{% endblock %}
+{% block subtitle %}{{ mux.label }} · Preview · Validate · Deploy · {{ dabmux_conf(mux).split('/')[-1] }}{% endblock %}
 
 {% block content %}
+{% include "_banners.html" %}
 <section class="dashboard-grid">
   <div class="panel wide">
     <div class="panel-head">
@@ -18,20 +19,23 @@
       <div class="validate-item ok">✓ Services <b>{{ mux.services|length }}</b></div>
       <div class="validate-item ok">✓ Subchannels <b>{{ mux.services|length }}</b></div>
       <div class="validate-item ok">✓ Components <b>{{ mux.services|length }}</b></div>
-      <div class="validate-item ok">✓ Capacity <b>576 / 864 CU</b></div>
-      <div class="validate-item ok">✓ ZMQ Output <b>9088</b></div>
-      <div class="validate-item ok">✓ Remote Control <b>12721 / 12722</b></div>
+      {% set ports = mux_ports(mux) %}
+      <div class="validate-item {{ 'ok' if not capacity.over_capacity else 'bad' }}">{{ '✓' if not capacity.over_capacity else '✗' }} Capacity <b>{{ capacity.used }} / {{ capacity.total }} CU</b></div>
+      <div class="validate-item ok">✓ ZMQ Output <b>{{ ports.output }}</b></div>
+      <div class="validate-item ok">✓ Remote Control <b>{{ ports.telnet }} / {{ ports.zmq_remote }}</b></div>
+      <div class="validate-item ok">✓ Management <b>{{ ports.management }}</b></div>
     </div>
   </div>
 
   <div class="panel">
     <div class="panel-head"><h2>Deploy</h2></div>
     <div class="button-stack">
-      <form method="post" action="/generate"><button class="button green">Generate dabmux.conf</button></form>
-      <form method="post" action="/restart/odr-dabmux"><button class="button yellow">Restart ODR-DabMux</button></form>
+      <form method="post" action="/generate"><button class="button green">Generate all ensemble configs</button></form>
+      <form method="post" action="/restart/{{ dabmux_program(mux) }}"><button class="button yellow">Restart {{ dabmux_program(mux) }}</button></form>
     </div>
     <div class="info-list">
-      <div><span>Target</span><b>/home/odr/config/dabmux.conf</b></div>
+      <div><span>Target</span><b>{{ dabmux_conf(mux) }}</b></div>
+      <div><span>Program</span><b>{{ dabmux_program(mux) }}</b></div>
       <div><span>Status</span><b class="ok">Valid</b></div>
       <div><span>Mode</span><b>Preview first</b></div>
     </div>
@@ -40,7 +44,7 @@
 
 <section class="panel">
   <div class="panel-head">
-    <h2>dabmux.conf Preview</h2>
+    <h2>{{ dabmux_conf(mux).split('/')[-1] }} Preview</h2>
     <a class="button orange" href="/preview/dabmux.conf" target="_blank">Open raw preview</a>
   </div>
   <pre class="config-preview">{{ conf }}</pre>

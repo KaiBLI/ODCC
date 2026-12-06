@@ -50,7 +50,7 @@
       <div class="service-card-status">
         <div class="ready-dot">● READY</div>
         <a class="button orange small-button" href="/services/edit/{{ loop.index0 }}">Edit</a>
-        <form method="post" action="/services/delete/{{ loop.index0 }}" onsubmit="return confirm('Service verwijderen?')">
+        <form method="post" action="/services/delete/{{ loop.index0 }}" onsubmit="return confirm('Service verwijderen?')"><input type="hidden" name="mux" value="{{ mux.id }}">
           <button class="button red small-button">Delete</button>
         </form>
       </div>

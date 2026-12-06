@@ -1,12 +1,29 @@
 #!/usr/bin/env python3
+"""The only writer of every station's /home/odr/pad/radioN/dls.txt.
+
+Each second it picks what every station shows: the top-of-hour line, or the next line in
+its rotation of now playing (ICY title in AUTO mode, manual text in MANUAL mode), custom
+lines, weather/clock and RSS headlines. Settings: core/dls_rotation.py. Network sources are
+fetched in background threads, so a slow stream or feed never holds up the rotation.
+"""
 import concurrent.futures
 import json
 import os
 import re
 import ssl
+import sys
 import time
 import urllib.request
+from datetime import datetime
 from pathlib import Path
+
+sys.path.insert(0, "/home/odr/opendab-control-center")
+from core.project import all_services, read_project, service_number  # noqa: E402
+from core.audioenc_config import stream_key_url  # noqa: E402
+from core.dls_rotation import (  # noqa: E402
+    Entry, RotationState, fetch_headlines, fetch_weather, headline_entries, normalize_central,
+    now_playing_entry, pick_entry, station_settings, weather_clock_entry,
+)
 
 APP = Path("/home/odr/opendab-control-center")
 PROJECT = APP / "config/project.json"
@@ -14,12 +31,17 @@ PADROOT = Path("/home/odr/pad")
 LOG = APP / "logs/odcc-metadata-engine.log"
 STATE = APP / "config/metadata-engine-state.json"
 
-POLL_SECONDS = 10
+TICK = 1.0             # seconds between rotation checks
+POLL_SECONDS = 10      # ICY title poll, and state file refresh
+NP_STALE = 120         # keep the last good ICY title this long while fetches fail
+WEATHER_POLL = 600
+WEATHER_STALE = 3600   # then the weather line falls back to date/time only
+FEED_STALE = 7200      # then a feed's headlines drop out
 CONNECT_TIMEOUT = 7
 SCAN_SECONDS = 15
 MAX_BLOCKS = 20
 MAX_METAINT = 2 * 1024 * 1024
-MAX_SERVICES = 16
+MAX_SERVICES = 96
 
 INVALID = {
     "", "-", "--", "unknown", "unknown artist", "unknown title",
@@ -37,12 +59,9 @@ def log(msg):
         pass
 
 def load_project():
+    """[(number, service), ...] for every service in every ensemble; PAD folders are radio{number}."""
     try:
-        data = json.loads(PROJECT.read_text(encoding="utf-8"))
-        muxes = data.get("multiplexes") or []
-        if not muxes:
-            return []
-        return muxes[0].get("services") or []
+        return [(service_number(s), s) for _, _, s in all_services(read_project(PROJECT))]
     except Exception as e:
         log(f"PROJECT ERROR: {e!r}")
         return []
@@ -50,6 +69,9 @@ def load_project():
 def source_url(service):
     enc = service.get("encoder") or {}
     return str(enc.get("source_url") or service.get("source_url") or "").strip()
+
+def uses_stream_key(service):
+    return bool((service.get("encoder") or {}).get("stream_key"))
 
 def service_name(service, index):
     return str(service.get("name") or service.get("label") or service.get("shortlabel") or f"Radio {index}").strip()
@@ -180,80 +202,222 @@ def fetch_icy(url):
             "empty_blocks": empty_blocks,
         }
 
-def write_result(index, name, url, result):
-    d = PADROOT / f"radio{index}"
-    d.mkdir(parents=True, exist_ok=True)
 
-    if mode_for(index) == "MANUAL":
-        return {"index": index, "name": name, "mode": "MANUAL", "ok": True, "reason": "manual mode"}
-
-    state = {
-        "index": index,
-        "name": name,
-        "source_url": url,
-        "mode": "AUTO",
-        "updated": int(time.time()),
-        **result,
-    }
-    atomic_json(d / "auto_metadata.json", state)
-
-    if result.get("ok"):
-        display = result.get("display", "").strip()
-        old = ""
+# --------------------------------------------------------------------------
+# Now playing: ICY title (AUTO) or the manual text (MANUAL)
+# --------------------------------------------------------------------------
+def icy_job(index, name, url, stream_key=False):
+    """Worker: fetch the ICY title and record it in auto_metadata.json. Never raises."""
+    if not url.startswith(("http://", "https://")):
+        result = {"ok": False, "reason": "not an HTTP stream"}
+    else:
         try:
-            old = (d / "dls.txt").read_text(errors="ignore").strip()
-        except Exception:
-            pass
-        if display and old != display:
-            atomic_text(d / "dls.txt", display + "\n")
-            log(f"radio{index} {name}: {display}")
-
+            result = fetch_icy(stream_key_url(url) if stream_key else url)
+        except Exception as e:
+            result = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
+    state = {"index": index, "name": name, "source_url": url, "mode": "AUTO",
+             "updated": int(time.time()), **result}
+    try:
+        atomic_json(PADROOT / f"radio{index}" / "auto_metadata.json", state)
+    except Exception as e:
+        log(f"radio{index}: cannot write auto_metadata.json: {e!r}")
     return state
 
-def check_one(item):
-    index, service = item
-    name = service_name(service, index)
-    url = source_url(service)
-
-    if mode_for(index) == "MANUAL":
-        return {"index": index, "name": name, "mode": "MANUAL", "ok": True, "reason": "manual mode"}
-
-    if not url.startswith(("http://", "https://")):
-        return write_result(index, name, url, {"ok": False, "reason": "not an HTTP stream"})
-
+def manual_entry(index):
     try:
-        result = fetch_icy(url)
-    except Exception as e:
-        result = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
+        meta = json.loads((PADROOT / f"radio{index}" / "metadata.json").read_text(errors="ignore"))
+    except Exception:
+        return None
+    if str(meta.get("radiotext") or "").strip():
+        return now_playing_entry(text=meta["radiotext"])
+    return now_playing_entry(meta.get("artist", ""), meta.get("title", ""))
 
-    return write_result(index, name, url, result)
+# --------------------------------------------------------------------------
+# Background sources
+# --------------------------------------------------------------------------
+class Poller:
+    """Runs fn(*args) in the pool every `interval`; poll() never blocks."""
 
-def save_state(results):
-    atomic_json(STATE, {"updated": int(time.time()), "services": results})
+    def __init__(self, key, fn, args, interval, stale_after):
+        self.key, self.fn, self.args = key, fn, args
+        self.interval, self.stale_after = interval, stale_after
+        self.future = None
+        self.next_due = 0.0
+        self.value = None
+        self.fetched_at = float("-inf")
+        self.failing = False
+
+    def poll(self, pool, mono):
+        """(latest value or None if stale, True if a fetch finished on this call)."""
+        finished = False
+        if self.future is not None and self.future.done():
+            finished = True
+            try:
+                self.value = self.future.result()
+                self.fetched_at = mono
+                if self.failing:
+                    log(f"{self.key}: source recovered")
+                self.failing = False
+            except Exception as e:
+                if not self.failing:
+                    log(f"{self.key}: fetch failed: {e}")
+                self.failing = True
+                self.next_due = min(self.next_due, mono + 60)  # retry sooner
+            self.future = None
+        if self.future is None and mono >= self.next_due:
+            self.next_due = mono + self.interval
+            self.future = pool.submit(self.fn, *self.args)
+        return (self.value if mono - self.fetched_at <= self.stale_after else None), finished
+
+class Engine:
+    def __init__(self):
+        self.pool = concurrent.futures.ThreadPoolExecutor(max_workers=12, thread_name_prefix="dls")
+        self.project_sig = None
+        self.items = []            # [(number, service)]
+        self.central = {"feeds": [], "weather": []}
+        self.pollers = {}          # key -> Poller
+        self.rotation = {}         # number -> RotationState
+        self.np_good = {}          # number -> (Entry, mono): last good ICY title
+        self.icy = {}              # number -> last ICY result, for the state file
+        self.on_air = {}           # number -> text on air
+        self.last_state = 0.0
+
+    def reload(self):
+        try:
+            st = PROJECT.stat()
+            sig = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            sig = None
+        if sig == self.project_sig:
+            return
+        self.project_sig = sig
+        try:
+            project = read_project(PROJECT)
+        except Exception as e:
+            log(f"PROJECT ERROR: {e!r}")
+            return
+        self.items = [(service_number(s), s) for _, _, s in all_services(project)][:MAX_SERVICES]
+        try:
+            self.central = normalize_central(project.get("dls"))
+        except ValueError as e:
+            log(f"DLS SOURCES ERROR (feeds/weather disabled): {e}")
+            self.central = {"feeds": [], "weather": []}
+
+    def poller(self, key, fn, args, interval, stale_after, used):
+        used.add(key)
+        p = self.pollers.get(key)
+        if p is None or p.args != args:
+            p = self.pollers[key] = Poller(key, fn, args, interval, stale_after)
+        return p
+
+    def now_playing(self, index, service, mode, mono, used):
+        if mode == "MANUAL":
+            self.np_good.pop(index, None)
+            return manual_entry(index)
+        name, url = service_name(service, index), source_url(service)
+        p = self.poller(f"radio{index} icy", icy_job, (index, name, url, uses_stream_key(service)),
+                        POLL_SECONDS, float("inf"), used)
+        result, finished = p.poll(self.pool, mono)
+        if finished and result:
+            self.icy[index] = result
+            if result.get("ok"):
+                entry = now_playing_entry(result.get("artist", ""), result.get("title", ""),
+                                          result.get("display", ""))
+                old = self.np_good.get(index, (None, 0))[0]
+                if entry and entry != old:
+                    log(f"radio{index} {name}: {entry.text}")
+                self.np_good[index] = (entry, mono)
+        good = self.np_good.get(index)
+        if good and mono - good[1] <= NP_STALE:
+            return good[0]
+        return None
+
+    def shared_slots(self, cfg, mono, used):
+        slots = []
+        for w in self.central["weather"]:
+            if w["id"] != cfg["weather"]:
+                continue
+            p = self.poller(f"weather {w['id']}", fetch_weather, (w,), WEATHER_POLL, WEATHER_STALE, used)
+            slots.append(weather_clock_entry(w, p.poll(self.pool, mono)[0]))
+        feeds = {f["id"]: f for f in self.central["feeds"]}
+        for pick in cfg["feeds"]:
+            f = feeds.get(pick["id"])
+            if not f:
+                continue
+            p = self.poller(f"feed {f['id']}", fetch_headlines, (f,), f["poll_interval"],
+                            max(FEED_STALE, f["poll_interval"] * 3), used)
+            slots.extend(headline_entries(f, p.poll(self.pool, mono)[0], pick["count"]))
+        return slots
+
+    def tick(self):
+        self.reload()
+        mono = time.monotonic()
+        now = datetime.now()
+        used = set()
+        for index, service in self.items:
+            if index is None:
+                continue
+            d = PADROOT / f"radio{index}"
+            cfg = station_settings(service, self.central)
+            mode = mode_for(index)
+            np_entry = self.now_playing(index, service, mode, mono, used)
+            slots = [Entry(t) for t in cfg["lines"]] + self.shared_slots(cfg, mono, used)
+            st = self.rotation.setdefault(index, RotationState(last_switch=mono))
+            entry = pick_entry(cfg, st, now, mono, np_entry, slots)
+            if entry is None:
+                continue  # nothing to show: leave dls.txt as it is
+            rendered = entry.render()
+            try:
+                current = (d / "dls.txt").read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                current = None
+            if current != rendered:
+                try:
+                    atomic_text(d / "dls.txt", rendered)
+                except Exception as e:
+                    log(f"radio{index}: cannot write dls.txt: {e!r}")
+                    continue
+            self.on_air[index] = entry.text
+
+        for k in [k for k in self.pollers if k not in used]:
+            del self.pollers[k]
+        live = {i for i, _ in self.items}
+        for table in (self.rotation, self.np_good, self.icy, self.on_air):
+            for k in [k for k in table if k not in live]:
+                del table[k]
+
+        if mono - self.last_state >= POLL_SECONDS:
+            self.last_state = mono
+            self.save_state()
+
+    def save_state(self):
+        results = []
+        for index, service in self.items:
+            mode = mode_for(index)
+            base = {"index": index, "name": service_name(service, index), "mode": mode}
+            if mode == "MANUAL":
+                base.update(ok=True, reason="manual mode")
+            else:
+                base.update(self.icy.get(index) or {"ok": False, "reason": "not fetched yet"})
+            base["on_air"] = self.on_air.get(index, "")
+            results.append(base)
+        results.sort(key=lambda x: x.get("index") or 999)
+        try:
+            atomic_json(STATE, {"updated": int(time.time()), "services": results})
+        except Exception as e:
+            log(f"STATE ERROR: {e!r}")
 
 def main():
     APP.joinpath("logs").mkdir(parents=True, exist_ok=True)
     PADROOT.mkdir(parents=True, exist_ok=True)
-    log("ODCC v0.37c Metadata Engine gestart")
-
+    log("ODCC metadata engine started (DLS rotation)")
+    engine = Engine()
     while True:
-        services = load_project()[:MAX_SERVICES]
-        items = list(enumerate(services, 1))
-        results = []
-
-        if items:
-            workers = min(8, len(items))
-            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
-                futures = [ex.submit(check_one, item) for item in items]
-                for f in concurrent.futures.as_completed(futures):
-                    try:
-                        results.append(f.result())
-                    except Exception as e:
-                        log(f"WORKER ERROR: {e!r}")
-
-        results.sort(key=lambda x: x.get("index", 999))
-        save_state(results)
-        time.sleep(POLL_SECONDS)
+        try:
+            engine.tick()
+        except Exception as e:
+            log(f"ENGINE ERROR: {e!r}")
+        time.sleep(TICK)
 
 if __name__ == "__main__":
     main()

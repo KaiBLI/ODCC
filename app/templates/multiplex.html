@@ -5,13 +5,50 @@
 {% block subtitle %}{{ mux.label }} · {{ mux.channel }} · {{ mux.frequency_mhz if mux.frequency_mhz is defined else "190.640" }} MHz{% endblock %}
 
 {% block content %}
+{% include "_banners.html" %}
+
 <section class="panel form-panel">
   <div class="panel-head">
-    <h2>Ensemble</h2>
+    <h2>Ensembles on this host</h2>
+    <span class="tag">{{ project.multiplexes|length }} × ODR-DabMux</span>
+  </div>
+  <table class="ensemble-table" style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+    <tr><th align="left">Ensemble</th><th align="left">Channel</th><th align="left">Services</th><th align="left">Program</th><th align="left">Config file</th><th align="left">Ports (mgmt / telnet / zmq / output)</th></tr>
+    {% for m in project.multiplexes %}
+    {% set p = mux_ports(m) %}
+    <tr{% if m.id == mux.id %} style="font-weight:bold"{% endif %}>
+      <td><a href="/ensembles/select?mux={{ m.id }}&amp;next=/multiplex">{{ m.label }}</a></td>
+      <td>{{ m.channel }}</td>
+      <td>{{ m.services|length }}</td>
+      <td>{{ dabmux_program(m) }}</td>
+      <td>{{ dabmux_conf(m) }}</td>
+      <td>{{ p.management }} / {{ p.telnet }} / {{ p.zmq_remote }} / {{ p.output }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <form method="post" action="/ensembles/new" class="form-grid">
+    <input type="hidden" name="mux" value="{{ mux.id }}">
+    <label>New ensemble label
+      <input name="label" maxlength="16" placeholder="e.g. DAB Regio 2" required>
+    </label>
+    <label>Config name (optional)
+      <input name="config_name" maxlength="32" pattern="[a-z0-9][a-z0-9-]*" placeholder="from the label">
+    </label>
+    <div class="form-actions">
+      <button class="button green">Add ensemble</button>
+    </div>
+  </form>
+  <p style="opacity:.75;margin:6px 0 0;">A new ensemble copies this one's country and channel settings and gets free ports; change them below after switching to it.</p>
+</section>
+
+<section class="panel form-panel">
+  <div class="panel-head">
+    <h2>Ensemble: {{ mux.label }}</h2>
     <span class="tag">WorldDAB / ITU Region 1</span>
   </div>
 
   <form method="post" action="/multiplex/save" class="form-grid" id="mux-form">
+    <input type="hidden" name="mux" value="{{ mux.id }}">
     <label>Label
       <input name="label" value="{{ mux.label }}">
     </label>
@@ -35,6 +72,7 @@
         <option value="Belarus|BLR|0xE3|0xF" {% if mux.country == "Belarus" or (mux.country is not defined and "Belarus" == "Netherlands") %}selected{% endif %}>Belarus — ITU BLR — ECC 0xE3 — Country ID 0xF</option>
         <option value="Bosnia i Hercegovina|BIH|0xE4|0xF" {% if mux.country == "Bosnia i Hercegovina" or (mux.country is not defined and "Bosnia i Hercegovina" == "Netherlands") %}selected{% endif %}>Bosnia i Hercegovina — ITU BIH — ECC 0xE4 — Country ID 0xF</option>
         <option value="Bulgaria|BUL|0xE1|0x8" {% if mux.country == "Bulgaria" or (mux.country is not defined and "Bulgaria" == "Netherlands") %}selected{% endif %}>Bulgaria — ITU BUL — ECC 0xE1 — Country ID 0x8</option>
+        <option value="Canada|CAN|0xA1|0xC" {% if mux.country == "Canada" %}selected{% endif %}>Canada — ITU CAN — ECC 0xA1 — Country ID 0xC</option>
         <option value="Canaries (Spain)|CNR|0xE0|0xE" {% if mux.country == "Canaries (Spain)" or (mux.country is not defined and "Canaries (Spain)" == "Netherlands") %}selected{% endif %}>Canaries (Spain) — ITU CNR — ECC 0xE0 — Country ID 0xE</option>
         <option value="Croatia|HRV|0xE3|0xC" {% if mux.country == "Croatia" or (mux.country is not defined and "Croatia" == "Netherlands") %}selected{% endif %}>Croatia — ITU HRV — ECC 0xE3 — Country ID 0xC</option>
         <option value="Cyprus|CYP|0xE1|0x2" {% if mux.country == "Cyprus" or (mux.country is not defined and "Cyprus" == "Netherlands") %}selected{% endif %}>Cyprus — ITU CYP — ECC 0xE1 — Country ID 0x2</option>
@@ -86,6 +124,7 @@
         <option value="Tunisia|TUN|0xE2|0x7" {% if mux.country == "Tunisia" or (mux.country is not defined and "Tunisia" == "Netherlands") %}selected{% endif %}>Tunisia — ITU TUN — ECC 0xE2 — Country ID 0x7</option>
         <option value="Turkey|TUR|0xE3|0x3" {% if mux.country == "Turkey" or (mux.country is not defined and "Turkey" == "Netherlands") %}selected{% endif %}>Turkey — ITU TUR — ECC 0xE3 — Country ID 0x3</option>
         <option value="Ukraine|UKR|0xE4|0x6" {% if mux.country == "Ukraine" or (mux.country is not defined and "Ukraine" == "Netherlands") %}selected{% endif %}>Ukraine — ITU UKR — ECC 0xE4 — Country ID 0x6</option>
+        <option value="United States|USA|0xA0|0xA" {% if mux.country == "United States" %}selected{% endif %}>United States — ITU USA — ECC 0xA0 — Country ID 0xA</option>
         <option value="United Kingdom|G|0xE1|0xC" {% if mux.country == "United Kingdom" or (mux.country is not defined and "United Kingdom" == "Netherlands") %}selected{% endif %}>United Kingdom — ITU G — ECC 0xE1 — Country ID 0xC</option>
         <option value="Vatican|CVA|0xE2|0x4" {% if mux.country == "Vatican" or (mux.country is not defined and "Vatican" == "Netherlands") %}selected{% endif %}>Vatican — ITU CVA — ECC 0xE2 — Country ID 0x4</option>
       </select>
@@ -175,6 +214,31 @@
       </select>
     </label>
 
+    <label>Config name
+      <input name="config_name" value="{{ mux.id }}" maxlength="32" pattern="[a-z0-9][a-z0-9-]*" required
+             title="Lower-case letters, digits and '-'. Names the config file and the ODR-DabMux program.">
+      <small>{{ dabmux_conf(mux) }} · program {{ dabmux_program(mux) }}</small>
+    </label>
+
+    {% set p = mux_ports(mux) %}
+    {% for key, label, default in port_fields %}
+    <label>{{ label }}
+      <input name="port_{{ key }}" value="{{ p[key] }}" inputmode="numeric" pattern="[0-9]{1,5}" required>
+    </label>
+    {% endfor %}
+
+    <label>ETI TCP output port (optional)
+      <input name="eti_tcp_port" value="{{ mux.eti_tcp_port or '' }}" inputmode="numeric" pattern="[0-9]{0,5}"
+             title="Raw ETI on a TCP server socket, e.g. for a modulator. Empty = off.">
+    </label>
+
+    <label>ZMQ output metadata
+      <select name="zmq_metadata">
+        <option value="false" {% if not mux.zmq_metadata %}selected{% endif %}>Off</option>
+        <option value="true" {% if mux.zmq_metadata %}selected{% endif %}>On (allowmetadata)</option>
+      </select>
+    </label>
+
     <div class="country-help">
       <b>Default Netherlands</b><br>
       Netherlands gebruikt in de ITU Region 1 tabel: <b>ECC 0xE3</b>, <b>Country ID 0x8</b>, <b>ITU HOL</b>.<br>
@@ -185,7 +249,22 @@
       <button class="button orange">Save configuration</button>
     </div>
   </form>
+  <p style="opacity:.75;margin:6px 0 0;">Ports must be unique on this host, across all ensembles and their service inputs. Changing a port or the config name restarts this ensemble's ODR-DabMux.</p>
 </section>
+
+{% if project.multiplexes|length > 1 %}
+<section class="panel form-panel">
+  <div class="panel-head"><h2>Delete ensemble</h2></div>
+  {% if mux.services %}
+  <p>{{ mux.label }} still has {{ mux.services|length }} service(s). Delete them first.</p>
+  {% else %}
+  <form method="post" action="/ensembles/delete" onsubmit="return confirm('Delete ensemble {{ mux.label }} and stop {{ dabmux_program(mux) }}?')">
+    <input type="hidden" name="mux" value="{{ mux.id }}">
+    <button class="button red">Delete {{ mux.label }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
 
 <script src="/static/js/multiplex-dabdb.js"></script>
 {% endblock %}
