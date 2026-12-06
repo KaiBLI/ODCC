@@ -1,3 +1,4 @@
+from .components import component_order
 from .ensembles import eti_tcp_port, mux_ports
 from .project import service_number
 from .protection import mux_type, normalize_broadcast_mode, service_profile  # noqa: F401 (re-exported)
@@ -16,6 +17,9 @@ def generate_dabmux(mux):
     general -> remotecontrol -> ensemble -> services -> subchannels -> components -> outputs
     """
     services = mux.get("services", [])
+    # Each primary service followed by its secondary components. Without secondary
+    # components this is the services list as it is.
+    ordered = component_order(services)
     ports = mux_ports(mux)
 
     sfn = bool(mux.get("sfn", True))
@@ -57,7 +61,8 @@ def generate_dabmux(mux):
         "services {",
     ]
 
-    for idx, svc in enumerate(services, start=1):
+    # Only primary services get a services block; a secondary component uses its primary's.
+    for idx, svc in enumerate([s for s, primary in ordered if primary is None], start=1):
         key = _clean_key(idx, svc)
         name = svc.get("name", f"Radio {idx}")
         short = svc.get("shortlabel", name[:8])[:8]
@@ -81,7 +86,7 @@ def generate_dabmux(mux):
         "subchannels {",
     ]
 
-    for idx, svc in enumerate(services, start=1):
+    for idx, (svc, _) in enumerate(ordered, start=1):
         key = _clean_key(idx, svc)
         bitrate = int(svc.get("bitrate", 96))
         protection = int(svc.get("protection", 3))
@@ -108,12 +113,27 @@ def generate_dabmux(mux):
         "components {",
     ]
 
-    for idx, svc in enumerate(services, start=1):
+    # Order matters: ODR-DabMux makes a service's first component its primary (SCIdS 0) and
+    # numbers the rest. Only secondary components may have a label (FIG 1/4).
+    for idx, (svc, primary) in enumerate(ordered, start=1):
         key = _clean_key(idx, svc)
+        if primary is None:
+            lines += [
+                f"    comp_{key} {{",
+                f"        service srv_{key}",
+                f"        subchannel sub_{key}",
+                "        figtype 0x2",
+                "    }",
+            ]
+            continue
+        name = svc.get("name") or f"Component {idx}"
+        short = (svc.get("shortlabel") or name[:8])[:8]
         lines += [
             f"    comp_{key} {{",
-            f"        service srv_{key}",
+            f"        service srv_{_clean_key(0, primary)}",
             f"        subchannel sub_{key}",
+            f'        label "{name}"',
+            f'        shortlabel "{short}"',
             "        figtype 0x2",
             "    }",
         ]

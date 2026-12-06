@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 from pathlib import Path
 from fastapi import FastAPI, Request
@@ -23,6 +24,11 @@ from core.dabmux_parser import parse_dabmux_conf
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
 from core.languages import LANGUAGES
+from core.components import (
+    LABEL_MAX, find_primary, insert_position, is_secondary, secondaries_of,
+)
+from core.schedule import DAY_NAMES, ScheduleError, describe_slot, normalize_schedule
+from core.schedule import status as schedule_status
 from core.ensembles import (
     DEFAULT_PORTS, LEGACY_CONF, PORT_FIELDS, conf_path, ensemble_errors, mux_index, mux_name, mux_ports,
     program_name, suggest_input_port, suggest_ports, unique_name,
@@ -55,6 +61,13 @@ templates.env.globals["service_stereo_mode"] = service_stereo_mode
 templates.env.globals["all_bitrate_options"] = all_bitrate_options
 templates.env.globals["all_sample_rate_options"] = all_sample_rate_options
 templates.env.globals["languages"] = LANGUAGES
+templates.env.globals["is_secondary"] = is_secondary
+templates.env.globals["find_primary"] = find_primary
+templates.env.globals["secondaries_of"] = secondaries_of
+templates.env.globals["schedule_status"] = schedule_status
+templates.env.globals["describe_slot"] = describe_slot
+templates.env.globals["day_names"] = DAY_NAMES
+templates.env.globals["label_max"] = LABEL_MAX
 templates.env.globals["form_rules"] = form_rules()
 templates.env.globals["dabmux_conf"] = lambda mux: str(conf_path(mux))
 templates.env.globals["dabmux_program"] = program_name
@@ -303,13 +316,52 @@ def service_edit_page(index: int, request: Request):
     k, mux = _select(request, project)
     if index < 0 or index >= len(mux["services"]):
         return RedirectResponse("/services", status_code=303)
+    service = mux["services"][index]
     return templates.TemplateResponse(request, "service_edit.html", {
         "project": project,
         "mux": mux,
-        "service": mux["services"][index],
+        "service": service,
+        "primary": find_primary(mux["services"], service),
+        "server_timezone": _server_timezone(),
         "index": index,
         "page": "services",
     })
+
+
+def _server_timezone():
+    from datetime import datetime
+    return datetime.now().astimezone().tzname() or "server local time"
+
+
+def _schedule_from_form(form):
+    """The schedule from the editor's fields (slot_start_N, slot_days_N, ...). Raises ScheduleError."""
+    rows = sorted({int(m.group(1)) for key in form.keys() for m in [re.match(r"slot_start_(\d+)$", key)] if m})
+    slots = []
+    for i in rows:
+        start = str(form.get(f"slot_start_{i}") or "").strip()
+        end = str(form.get(f"slot_end_{i}") or "").strip()
+        days = form.getlist(f"slot_days_{i}")
+        if not (start or end or days):
+            continue  # an empty row
+        slots.append({
+            "days": days,
+            "start": start,
+            "end": end,
+            "every_weeks": form.get(f"slot_every_{i}") or 1,
+            "from": form.get(f"slot_from_{i}") or "",
+            "until": form.get(f"slot_until_{i}") or "",
+        })
+    return normalize_schedule({"enabled": form.get("schedule_enabled") == "on", "slots": slots})
+
+
+def _apply_component_fields(s, form):
+    """Secondary component settings from the form. Raises ScheduleError."""
+    s["fallback_url"] = str(form.get("fallback_url") or "").strip()
+    s["offair_text"] = str(form.get("offair_text") or "").strip()
+    s["schedule"] = _schedule_from_form(form)
+    # Radios take these from the primary service.
+    for key in ("service_id", "pty", "language"):
+        s.pop(key, None)
 
 
 @app.post("/services/save/{index}")
@@ -324,11 +376,18 @@ async def service_save(index: int, request: Request):
     s = mux["services"][index]
     s["name"] = form.get("name", s["name"])
     s["shortlabel"] = form.get("shortlabel", s["shortlabel"])[:8]
-    s["service_id"] = form.get("service_id", s["service_id"])
     s["bitrate"] = int(form.get("bitrate", s["bitrate"]))
     s["protection"] = int(form.get("protection", s["protection"]))
-    s["pty"] = int(form.get("pty", s["pty"]))
-    s["language"] = int(form.get("language", s["language"]))
+    if is_secondary(s):
+        s["name"] = s["name"][:LABEL_MAX]
+        try:
+            _apply_component_fields(s, form)
+        except ScheduleError as e:
+            return _redirect_with_error(f"/services/edit/{index}", f"Schedule {e}.", mux)
+    else:
+        s["service_id"] = form.get("service_id", s.get("service_id"))
+        s["pty"] = int(form.get("pty", s.get("pty", 10)))
+        s["language"] = int(form.get("language", s.get("language", 9)))
     s["zmq_port"] = int(form.get("zmq_port", s["zmq_port"]))
     previous_mode = normalize_broadcast_mode(s)
     s["broadcast_mode"] = _form_mode(form.get("broadcast_mode"), normalize_broadcast_mode(s))
@@ -384,13 +443,24 @@ def _next_zmq_port(project):
 def service_new_page(request: Request):
     project = load_project(PROJECT)
     k, mux = _select(request, project)
+    primary = _primary_from(mux, request.query_params.get("primary"))
     return templates.TemplateResponse(request, "service_new.html", {
         "project": project,
         "mux": mux,
+        "primary": primary,
         "next_service_id": _next_service_id(mux["services"]),
         "next_zmq_port": _next_zmq_port(project),
         "page": "services",
     })
+
+
+def _primary_from(mux, number):
+    """The primary service with this permanent number in the ensemble, or None."""
+    try:
+        n = int(number)
+    except (TypeError, ValueError):
+        return None
+    return find_primary(mux["services"], {"primary": n})
 
 
 @app.post("/services/new/save")
@@ -399,6 +469,10 @@ async def service_new_save(request: Request):
     project = load_project(PROJECT)
     k, mux = _select(request, project, form)
     next_port = _next_zmq_port(project)
+    primary = _primary_from(mux, form.get("primary"))
+    if form.get("primary") and primary is None:
+        return _redirect_with_error("/services", "That primary service no longer exists.", mux)
+    new_url = f"/services/new?primary={primary['number']}" if primary else "/services/new"
 
     broadcast_mode = _form_mode(form.get("broadcast_mode"))
     protection_profile = normalize_profile(form.get("protection_profile"), broadcast_mode)
@@ -411,9 +485,9 @@ async def service_new_save(request: Request):
         "encoder": {"sample_rate": DEFAULT_SAMPLE_RATE},
     })
     if error:
-        return _redirect_with_error("/services/new", error, mux)
+        return _redirect_with_error(new_url, error, mux)
 
-    mux["services"].append({
+    service = {
         "number": new_service_number(project),
         "name": form.get("name", "New Service"),
         "shortlabel": form.get("shortlabel", "NEWSRV")[:8],
@@ -438,12 +512,26 @@ async def service_new_save(request: Request):
             "restart_on_fault": True,
             "limiter_enabled": False,
         },
-    })
+    }
+    if primary:
+        # A secondary component: radios list it under the primary, which has the
+        # service ID, PTY and language. Its schedule is set on the edit page.
+        service["name"] = service["name"][:LABEL_MAX]
+        service["primary"] = primary["number"]
+        service["schedule"] = {"enabled": False, "slots": []}
+        for key in ("service_id", "pty", "language"):
+            service.pop(key)
+        mux["services"].insert(insert_position(mux["services"], primary), service)
+    else:
+        mux["services"].append(service)
 
     error = _host_error(project)
     if error:
-        return _redirect_with_error("/services/new", error, mux)
+        return _redirect_with_error(new_url, error, mux)
     save_project(PROJECT, project)
+    if primary:
+        return _redirect(f"/services/edit/{mux['services'].index(service)}", mux,
+                         notice="Secondary component added. Set its schedule and fallback stream below.")
     return _redirect("/services", mux)
 
 
@@ -453,6 +541,12 @@ async def service_delete(index: int, request: Request):
     project = load_project(PROJECT)
     k, mux = _select(request, project, form)
     if 0 <= index < len(mux["services"]):
+        service = mux["services"][index]
+        children = [] if is_secondary(service) else secondaries_of(mux["services"], service)
+        if children:
+            names = ", ".join(c.get("name") or "unnamed" for c in children)
+            return _redirect_with_error("/services", f"Delete the secondary components of "
+                                        f"{service.get('name')} first: {names}.", mux)
         mux["services"].pop(index)
         save_project(PROJECT, project)
     return _redirect("/services", mux)
@@ -668,6 +762,12 @@ async def config_files_import(request: Request):
 
     # Imported services are new: give them fresh numbers, never a deleted service's.
     migrate_project(project)
+    # Secondary components name their primary by number, which they only have now.
+    imported = mux.get("services", [])
+    for service in imported:
+        ref = service.pop("primary_ref", None)
+        if ref is not None:
+            service["primary"] = imported[ref]["number"]
 
     if mux.get("ecc", "").lower() == "0xe3":
         mux["country"] = "Netherlands"

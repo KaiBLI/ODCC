@@ -4,10 +4,12 @@ from pathlib import Path
 
 from .codec_rules import dabmode_args, require_valid_services, service_stereo_mode
 from .project import all_services, migrate_project, service_number
+from .schedule import is_scheduled
 
 SUPERVISOR_CONF = Path("/etc/supervisor/conf.d/odcc-audioenc.conf")
 TMP_CONF = Path("/tmp/odcc-audioenc.conf")
 STREAM_KEY_SCRIPT = "/home/odr/opendab-control-center/tools/odcc_streamkey.sh"
+SCHEDULE_EXEC = "/home/odr/opendab-control-center/tools/odcc_schedule_exec.py"
 
 def stream_key_url(url, now=None):
     """The URL with a fresh Bauer skey (UNIX timestamp), as tools/odcc_streamkey.sh builds it."""
@@ -110,6 +112,12 @@ def audioenc_command(service, index):
     if e["limiter_enabled"]:
         wrapper = "/home/odr/opendab-control-center/tools/odcc_audio_limiter_wrapper.py"
         cmd = ["/usr/bin/python3", wrapper, "--radio", str(index), "--"] + cmd
+
+    if is_scheduled(service):
+        # The wrapper picks the live source or the fallback stream each time the encoder
+        # starts (and adds the stream key itself), then becomes the encoder.
+        opts = ["--radio", str(index)] + (["--stream-key"] if e["stream_key"] else [])
+        return shlex.join(["/usr/bin/python3", SCHEDULE_EXEC] + opts + ["--"] + cmd)
 
     if e["stream_key"]:
         # Build the keyed URL each time supervisor (re)starts the encoder, so every reconnect

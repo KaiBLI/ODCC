@@ -17,6 +17,16 @@ All notable ODCC release changes are documented here.
 - Per-ensemble **ETI TCP output port** and **ZMQ output metadata** (`allowmetadata`) on the
   multiplex page.
 - United States and Canada in the multiplex page's country list.
+- **Secondary service components** (Services page, **+ Secondary** on a service): a
+  second audio component with its own label, subchannel and stream, listed by radios
+  under its primary service. It is written after the primary's component in
+  dabmux.conf, with its label sent as FIG 1/4.
+- **On-air schedules** for secondary components: time slots by weekday and time range,
+  repeating every N weeks, with optional start and end dates. The component stays in
+  the ensemble all the time, so a scan always finds it; outside its schedule its
+  encoder carries a fallback stream and the DLS says it is off air (custom text with
+  `{label}` and `{next}`). New `odcc-scheduler` daemon switches the encoder at slot
+  boundaries, through `tools/odcc_schedule_exec.py`.
 
 ### Fixed
 - Stream URLs containing `%` (such as BBC `...audio%3d96000...`) broke the supervisor config;

@@ -56,7 +56,12 @@ function parseService(card,index){
   const pty=texts.find(e=>/\bPTY\s*\d+/i.test(txt(e)));
   const lang=texts.find(e=>/\bLANG\s*\d+/i.test(txt(e)));
 
-  return {logo,meter,ready,edit,del,name,sid,bitrate,eep,zmq,pty,lang,index};
+  // Secondary components show their role ("Secondary of ...") instead of a service ID,
+  // and extra controls marked data-keep-action stay in the actions column.
+  const role=card.querySelector("[data-component-role]");
+  const extra=[...card.querySelectorAll("[data-keep-action]")];
+
+  return {logo,meter,ready,edit,del,name,sid,bitrate,eep,zmq,pty,lang,index,role,extra};
 }
 
 function cell(cls){
@@ -85,7 +90,7 @@ function rebuildCard(card,index){
   const nb=document.createElement("b");
   nb.textContent=d.name ? txt(d.name) : "Service "+index;
   const ns=document.createElement("span");
-  ns.textContent=d.sid ? txt(d.sid) : "";
+  ns.textContent=d.role ? txt(d.role) : (d.sid ? txt(d.sid) : "");
   serviceText.append(nb,ns);
   svc.appendChild(serviceText);
 
@@ -111,7 +116,7 @@ function rebuildCard(card,index){
   else state.textContent="—";
 
   const actions=cell("od34a-actions");
-  [d.edit,d.del].forEach(el=>{
+  [...d.extra,d.edit,d.del].forEach(el=>{
     if(el){el.classList.remove("od34a-hidden");actions.appendChild(el);}
   });
 

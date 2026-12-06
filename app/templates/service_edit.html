@@ -2,34 +2,37 @@
 {% set page = "services" %}
 {% block title %}Service Editor - OpenDAB{% endblock %}
 {% block header %}Service Editor{% endblock %}
-{% block subtitle %}{{ service.name }} · {{ mux.label }}{% endblock %}
+{% block subtitle %}{{ service.name }}{% if primary %} · secondary component of {{ primary.name }}{% endif %} · {{ mux.label }}{% endblock %}
 
 {% block content %}
 <section class="panel form-panel">
   <div class="panel-head">
-    <h2>Edit Service</h2>
-    <span class="tag">{{ service.shortlabel }}</span>
+    <h2>{% if is_secondary(service) %}Edit Secondary Component{% else %}Edit Service{% endif %}</h2>
+    <span class="tag">{% if is_secondary(service) %}{{ schedule_status(service).text }}{% else %}{{ service.shortlabel }}{% endif %}</span>
   </div>
 
-  {% if request.query_params.get('error') %}
-  <div class="form-error" style="margin:0 0 12px;padding:10px 12px;border:1px solid #c0392b;border-radius:6px;color:#c0392b;">
-    {{ request.query_params.get('error') }}
-  </div>
+  {% include "_banners.html" %}
+  {% if is_secondary(service) %}
+  <p style="opacity:.8;margin:0 0 12px;">A secondary component of <b>{{ primary.name if primary else "a missing service" }}</b>.
+  Radios list it under that service, which gives it its service ID, PTY and language.
+  It stays in the ensemble all the time, so a scan always finds it; outside its schedule it carries the fallback stream and says it is off air.</p>
   {% endif %}
 
   <form method="post" action="/services/save/{{ index }}" class="form-grid" data-dab-form data-sample-rate="{{ service_sample_rate(service) }}" data-channels="{{ service_channels(service) }}" data-mp2-stereo-mode="{% if broadcast_mode(service) == 'dab' %}{{ service_stereo_mode(service) }}{% elif service_channels(service) == 1 %}mono{% else %}joint{% endif %}">
     <input type="hidden" name="mux" value="{{ mux.id }}">
-    <label>Service name
-      <input name="name" value="{{ service.name }}">
+    <label>{% if is_secondary(service) %}Component label{% else %}Service name{% endif %}
+      <input name="name" value="{{ service.name }}" maxlength="{{ label_max }}">
     </label>
 
     <label>Short label
       <input name="shortlabel" value="{{ service.shortlabel }}" maxlength="8">
     </label>
 
+    {% if not is_secondary(service) %}
     <label>Service ID
       <input name="service_id" value="{{ service.service_id }}">
     </label>
+    {% endif %}
 
     <label>Bitrate
       <select name="bitrate">
@@ -59,6 +62,7 @@
       <small data-protection-hint></small>
     </label>
 
+    {% if not is_secondary(service) %}
     <label>PTY
       <select name="pty">
 <option value="0" {% if service.pty|int == 0 %}selected{% endif %}>0 - No programme type</option>
@@ -103,6 +107,7 @@
         {% endfor %}
       </select>
     </label>
+    {% endif %}
 
     <label>ZMQ/TCP input port
       <input name="zmq_port" value="{{ service.zmq_port }}">
@@ -115,13 +120,69 @@
       </select>
     </label>
 
+    {% if is_secondary(service) %}
+    {% set sched = service.schedule or {} %}
+    {% set slots = sched.slots or [] %}
+    <fieldset class="odcc-schedule" style="grid-column:1/-1;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:12px 14px;">
+      <legend><b>On-air schedule</b></legend>
+      <p style="margin:0 0 10px;opacity:.85;">Now: <b>{{ schedule_status(service).text }}</b>. Times are the server's local time ({{ server_timezone }}).
+        The live stream is this component's <a href="/encoders/edit/{{ index }}">encoder source</a>.</p>
+
+      <label style="display:flex;gap:8px;align-items:center;">
+        <input type="checkbox" name="schedule_enabled" {% if sched.enabled %}checked{% endif %}>
+        Follow this schedule (unticked: always on air)
+      </label>
+
+      <div data-slots>
+        {% for slot in (slots if slots else [{}]) %}
+        {% set i = loop.index0 %}
+        <div class="odcc-slot" data-slot style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;padding:10px 0;border-top:1px solid rgba(127,127,127,.2);">
+          <div>
+            <small style="display:block;opacity:.75;">Days</small>
+            {% for d in day_names %}
+            <label style="display:inline-flex;gap:3px;align-items:center;margin-right:6px;">
+              <input type="checkbox" name="slot_days_{{ i }}" value="{{ loop.index0 }}" {% if loop.index0 in (slot.days or []) %}checked{% endif %}>{{ d }}
+            </label>
+            {% endfor %}
+          </div>
+          <label>From <input type="time" name="slot_start_{{ i }}" value="{{ slot.start or '' }}"></label>
+          <label>To <input type="time" name="slot_end_{{ i }}" value="{{ slot.end or '' }}"></label>
+          <label>Every
+            <select name="slot_every_{{ i }}">
+              {% for n in range(1, 53) %}
+              <option value="{{ n }}" {% if (slot.every_weeks or 1)|int == n %}selected{% endif %}>{% if n == 1 %}week{% else %}{{ n }} weeks{% endif %}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Starting <input type="date" name="slot_from_{{ i }}" value="{{ slot['from'] or '' }}"></label>
+          <label>Ending <input type="date" name="slot_until_{{ i }}" value="{{ slot.until or '' }}"></label>
+          <button type="button" class="button small-button" data-remove-slot>Remove</button>
+        </div>
+        {% endfor %}
+      </div>
+      <button type="button" class="button small-button" data-add-slot>+ Add time slot</button>
+      <p style="margin:8px 0 0;opacity:.7;font-size:.9em;">A slot whose end is at or before its start runs past midnight.
+        "Every N weeks" counts from the week of the starting date. Leave the dates empty to repeat indefinitely.</p>
+
+      <label style="display:block;margin-top:12px;">Fallback stream URL (carried while off air)
+        <input name="fallback_url" value="{{ service.fallback_url or '' }}" placeholder="https://..." style="width:100%;">
+      </label>
+      <label style="display:block;margin-top:8px;">Off-air text (DLS)
+        <input name="offair_text" value="{{ service.offair_text or '' }}" maxlength="128" style="width:100%;"
+               placeholder="{label} is off air. Back {next}">
+        <small>{label} is the component label, {next} the next on-air time, e.g. "Sat 14:00". Empty uses the text shown.</small>
+      </label>
+    </fieldset>
+    {% endif %}
+
     <div class="form-actions">
-      <button class="button orange">Save Service</button>
+      <button class="button orange">{% if is_secondary(service) %}Save Component{% else %}Save Service{% endif %}</button>
       <a class="button" href="/services">Cancel</a>
     </div>
   </form>
 
 <script>window.ODCC_FORM_RULES = {{ form_rules|tojson }};</script>
 <script src="/static/js/dab-form.js?v=codec1"></script>
+<script src="/static/js/schedule-editor.js?v=1"></script>
 </section>
 {% endblock %}
