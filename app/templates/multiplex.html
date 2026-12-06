@@ -72,6 +72,7 @@
         <option value="Belarus|BLR|0xE3|0xF" {% if mux.country == "Belarus" or (mux.country is not defined and "Belarus" == "Netherlands") %}selected{% endif %}>Belarus — ITU BLR — ECC 0xE3 — Country ID 0xF</option>
         <option value="Bosnia i Hercegovina|BIH|0xE4|0xF" {% if mux.country == "Bosnia i Hercegovina" or (mux.country is not defined and "Bosnia i Hercegovina" == "Netherlands") %}selected{% endif %}>Bosnia i Hercegovina — ITU BIH — ECC 0xE4 — Country ID 0xF</option>
         <option value="Bulgaria|BUL|0xE1|0x8" {% if mux.country == "Bulgaria" or (mux.country is not defined and "Bulgaria" == "Netherlands") %}selected{% endif %}>Bulgaria — ITU BUL — ECC 0xE1 — Country ID 0x8</option>
+        <option value="Canada|CAN|0xA1|0xC" {% if mux.country == "Canada" %}selected{% endif %}>Canada — ITU CAN — ECC 0xA1 — Country ID 0xC</option>
         <option value="Canaries (Spain)|CNR|0xE0|0xE" {% if mux.country == "Canaries (Spain)" or (mux.country is not defined and "Canaries (Spain)" == "Netherlands") %}selected{% endif %}>Canaries (Spain) — ITU CNR — ECC 0xE0 — Country ID 0xE</option>
         <option value="Croatia|HRV|0xE3|0xC" {% if mux.country == "Croatia" or (mux.country is not defined and "Croatia" == "Netherlands") %}selected{% endif %}>Croatia — ITU HRV — ECC 0xE3 — Country ID 0xC</option>
         <option value="Cyprus|CYP|0xE1|0x2" {% if mux.country == "Cyprus" or (mux.country is not defined and "Cyprus" == "Netherlands") %}selected{% endif %}>Cyprus — ITU CYP — ECC 0xE1 — Country ID 0x2</option>
@@ -123,6 +124,7 @@
         <option value="Tunisia|TUN|0xE2|0x7" {% if mux.country == "Tunisia" or (mux.country is not defined and "Tunisia" == "Netherlands") %}selected{% endif %}>Tunisia — ITU TUN — ECC 0xE2 — Country ID 0x7</option>
         <option value="Turkey|TUR|0xE3|0x3" {% if mux.country == "Turkey" or (mux.country is not defined and "Turkey" == "Netherlands") %}selected{% endif %}>Turkey — ITU TUR — ECC 0xE3 — Country ID 0x3</option>
         <option value="Ukraine|UKR|0xE4|0x6" {% if mux.country == "Ukraine" or (mux.country is not defined and "Ukraine" == "Netherlands") %}selected{% endif %}>Ukraine — ITU UKR — ECC 0xE4 — Country ID 0x6</option>
+        <option value="United States|USA|0xA0|0xA" {% if mux.country == "United States" %}selected{% endif %}>United States — ITU USA — ECC 0xA0 — Country ID 0xA</option>
         <option value="United Kingdom|G|0xE1|0xC" {% if mux.country == "United Kingdom" or (mux.country is not defined and "United Kingdom" == "Netherlands") %}selected{% endif %}>United Kingdom — ITU G — ECC 0xE1 — Country ID 0xC</option>
         <option value="Vatican|CVA|0xE2|0x4" {% if mux.country == "Vatican" or (mux.country is not defined and "Vatican" == "Netherlands") %}selected{% endif %}>Vatican — ITU CVA — ECC 0xE2 — Country ID 0x4</option>
       </select>
@@ -224,6 +226,18 @@
       <input name="port_{{ key }}" value="{{ p[key] }}" inputmode="numeric" pattern="[0-9]{1,5}" required>
     </label>
     {% endfor %}
+
+    <label>ETI TCP output port (optional)
+      <input name="eti_tcp_port" value="{{ mux.eti_tcp_port or '' }}" inputmode="numeric" pattern="[0-9]{0,5}"
+             title="Raw ETI on a TCP server socket, e.g. for a modulator. Empty = off.">
+    </label>
+
+    <label>ZMQ output metadata
+      <select name="zmq_metadata">
+        <option value="false" {% if not mux.zmq_metadata %}selected{% endif %}>Off</option>
+        <option value="true" {% if mux.zmq_metadata %}selected{% endif %}>On (allowmetadata)</option>
+      </select>
+    </label>
 
     <div class="country-help">
       <b>Default Netherlands</b><br>

@@ -9,7 +9,7 @@ PADCONF=Path("/etc/supervisor/conf.d/odcc-padenc.conf")
 PADROOT=Path("/home/odr/pad")
 LOG=APP/"logs/odcc-auto-services.log"
 STATE=Path("/run/odcc-auto-services.sha256")
-MAX_SERVICES=16
+MAX_SERVICES=96
 
 sys.path.insert(0,str(APP))
 from core.audioenc_config import generate_supervisor_config

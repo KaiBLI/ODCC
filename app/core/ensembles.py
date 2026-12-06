@@ -59,6 +59,12 @@ def mux_ports(mux):
     return {key: stored.get(key, DEFAULT_PORTS[key]) for key in DEFAULT_PORTS}
 
 
+def eti_tcp_port(mux):
+    """The optional ETI-over-TCP output port (raw ETI to a TCP client), or None if not set."""
+    value = mux.get("eti_tcp_port")
+    return None if value in (None, "", 0) else value
+
+
 def _int_port(value):
     try:
         port = int(str(value).strip())
@@ -75,6 +81,9 @@ def _owners(project):
         name = mux.get("label") or mux_name(mux)
         for key, value in mux_ports(mux).items():
             out.append((_int_port(value), value, f"{name}: {PORT_LABELS[key].lower()}"))
+        eti = eti_tcp_port(mux)
+        if eti is not None:
+            out.append((_int_port(eti), eti, f"{name}: ETI TCP output port"))
         for pos, service in enumerate(mux.get("services") or [], 1):
             value = service.get("zmq_port", 9000 + pos)
             out.append((_int_port(value), value,

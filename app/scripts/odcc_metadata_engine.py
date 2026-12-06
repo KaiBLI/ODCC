@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, "/home/odr/opendab-control-center")
 from core.project import all_services, read_project, service_number  # noqa: E402
+from core.audioenc_config import stream_key_url  # noqa: E402
 from core.dls_rotation import (  # noqa: E402
     Entry, RotationState, fetch_headlines, fetch_weather, headline_entries, normalize_central,
     now_playing_entry, pick_entry, station_settings, weather_clock_entry,
@@ -40,7 +41,7 @@ CONNECT_TIMEOUT = 7
 SCAN_SECONDS = 15
 MAX_BLOCKS = 20
 MAX_METAINT = 2 * 1024 * 1024
-MAX_SERVICES = 16
+MAX_SERVICES = 96
 
 INVALID = {
     "", "-", "--", "unknown", "unknown artist", "unknown title",
@@ -68,6 +69,9 @@ def load_project():
 def source_url(service):
     enc = service.get("encoder") or {}
     return str(enc.get("source_url") or service.get("source_url") or "").strip()
+
+def uses_stream_key(service):
+    return bool((service.get("encoder") or {}).get("stream_key"))
 
 def service_name(service, index):
     return str(service.get("name") or service.get("label") or service.get("shortlabel") or f"Radio {index}").strip()
@@ -202,13 +206,13 @@ def fetch_icy(url):
 # --------------------------------------------------------------------------
 # Now playing: ICY title (AUTO) or the manual text (MANUAL)
 # --------------------------------------------------------------------------
-def icy_job(index, name, url):
+def icy_job(index, name, url, stream_key=False):
     """Worker: fetch the ICY title and record it in auto_metadata.json. Never raises."""
     if not url.startswith(("http://", "https://")):
         result = {"ok": False, "reason": "not an HTTP stream"}
     else:
         try:
-            result = fetch_icy(url)
+            result = fetch_icy(stream_key_url(url) if stream_key else url)
         except Exception as e:
             result = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
     state = {"index": index, "name": name, "source_url": url, "mode": "AUTO",
@@ -311,7 +315,7 @@ class Engine:
             self.np_good.pop(index, None)
             return manual_entry(index)
         name, url = service_name(service, index), source_url(service)
-        p = self.poller(f"radio{index} icy", icy_job, (index, name, url),
+        p = self.poller(f"radio{index} icy", icy_job, (index, name, url, uses_stream_key(service)),
                         POLL_SECONDS, float("inf"), used)
         result, finished = p.poll(self.pool, mono)
         if finished and result:

@@ -95,6 +95,13 @@
       </select>
     </label>
 
+    <label>Bauer stream key
+      <select name="stream_key">
+        <option value="false" {% if not enc.stream_key %}selected{% endif %}>Off</option>
+        <option value="true" {% if enc.stream_key %}selected{% endif %}>On: add a fresh skey (UNIX time) on every start</option>
+      </select>
+    </label>
+
     <div class="form-actions">
       <button class="button orange">Save Encoder</button>
       <a class="button" href="/encoders">Cancel</a>

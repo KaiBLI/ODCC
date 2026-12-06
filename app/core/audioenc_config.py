@@ -7,6 +7,17 @@ from .project import all_services, migrate_project, service_number
 
 SUPERVISOR_CONF = Path("/etc/supervisor/conf.d/odcc-audioenc.conf")
 TMP_CONF = Path("/tmp/odcc-audioenc.conf")
+STREAM_KEY_SCRIPT = "/home/odr/opendab-control-center/tools/odcc_streamkey.sh"
+
+def stream_key_url(url, now=None):
+    """The URL with a fresh Bauer skey (UNIX timestamp), as tools/odcc_streamkey.sh builds it."""
+    import re
+    import time
+    key = str(int(time.time() if now is None else now))
+    if "skey=" in url:
+        return re.sub(r"(skey=)[^&]*", lambda m: m.group(1) + key, url)
+    return url + ("&" if "?" in url else "?") + "aw_0_1st.skey=" + key
+
 
 def _source(service):
     enc = service.get("encoder") or {}
@@ -50,6 +61,8 @@ def encoder_defaults(service, index):
         "autostart": bool(enc.get("autostart", True)),
         "restart_on_fault": bool(enc.get("restart_on_fault", True)),
         "limiter_enabled": bool(enc.get("limiter_enabled", False)),
+        # Bauer (sharp-stream) streams want a fresh skey (UNIX timestamp) on every connect.
+        "stream_key": bool(enc.get("stream_key", False)) and typ == "stream",
     }
 
 def _codec_args(codec):
@@ -94,12 +107,19 @@ def audioenc_command(service, index):
         "-o", e["output_url"],
     ]
 
-    command = shlex.join(cmd)
     if e["limiter_enabled"]:
         wrapper = "/home/odr/opendab-control-center/tools/odcc_audio_limiter_wrapper.py"
-        prefix = shlex.join(["/usr/bin/python3", wrapper, "--radio", str(index), "--"])
-        return prefix + " " + command
-    return command
+        cmd = ["/usr/bin/python3", wrapper, "--radio", str(index), "--"] + cmd
+
+    if e["stream_key"]:
+        # Build the keyed URL each time supervisor (re)starts the encoder, so every reconnect
+        # gets a current timestamp: sh -c 'exec ... -v "$(odcc_streamkey.sh -u URL)" ...'
+        at = cmd.index("-v") + 1
+        inner = ("exec " + shlex.join(cmd[:at])
+                 + ' "$(' + shlex.join(["/bin/bash", STREAM_KEY_SCRIPT, "-u", cmd[at]]) + ')" '
+                 + shlex.join(cmd[at + 1:]))
+        return shlex.join(["/bin/sh", "-c", inner])
+    return shlex.join(cmd)
 
 def numbered_services(project):
     """(number, service) for every service in every ensemble."""
@@ -128,7 +148,8 @@ def generate_supervisor_config(project):
         e = encoder_defaults(service, i)
         lines += [
             f"[program:{name}]",
-            f"command={command}",
+            # supervisor expands %(name)s in its config: a literal % (as in "%3d" in a URL) must be %%.
+            f"command={command.replace('%', '%%')}",
             "user=odr",
             f"autostart={'true' if e['autostart'] else 'false'}",
             f"autorestart={'true' if e['restart_on_fault'] else 'false'}",

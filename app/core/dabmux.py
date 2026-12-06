@@ -1,4 +1,4 @@
-from .ensembles import mux_ports
+from .ensembles import eti_tcp_port, mux_ports
 from .project import service_number
 from .protection import mux_type, normalize_broadcast_mode, service_profile  # noqa: F401 (re-exported)
 
@@ -60,7 +60,7 @@ def generate_dabmux(mux):
     for idx, svc in enumerate(services, start=1):
         key = _clean_key(idx, svc)
         name = svc.get("name", f"Radio {idx}")
-        short = svc.get("shortlabel", name[:8]).replace(" ", "")[:8]
+        short = svc.get("shortlabel", name[:8])[:8]
         sid = svc.get("service_id", hex(0x8030 + idx))
         pty = svc.get("pty", 10)
         language = svc.get("language", 29)
@@ -118,14 +118,20 @@ def generate_dabmux(mux):
             "    }",
         ]
 
-    lines += [
-        "}",
-        "",
-        "outputs {",
-        f'    zmq "zmq+tcp://*:{ports["output"]}"',
-        '    throttle "simul://"',
-        "}",
-        "",
-    ]
+    lines += ["}", "", "outputs {"]
+    if mux.get("zmq_metadata"):
+        # Block form: the ZMQ output also carries metadata (e.g. timestamps for ODR-DabMod).
+        lines += [
+            "    zeromq {",
+            f'        endpoint "tcp://*:{ports["output"]}"',
+            "        allowmetadata true",
+            "    }",
+        ]
+    else:
+        lines.append(f'    zmq "zmq+tcp://*:{ports["output"]}"')
+    eti_port = eti_tcp_port(mux)
+    if eti_port:
+        lines.append(f'    tcp "tcp://*:{eti_port}"')  # raw ETI over a TCP server socket
+    lines += ['    throttle "simul://"', "}", ""]
 
     return "\n".join(lines)

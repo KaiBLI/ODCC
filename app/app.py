@@ -222,9 +222,15 @@ async def multiplex_save(request: Request):
         value = str(form.get(f"port_{key}", ports[key])).strip()
         ports[key] = int(value) if value.isdigit() else value
     mux["ports"] = ports
+    eti = str(form.get("eti_tcp_port", mux.get("eti_tcp_port") or "")).strip()
+    if eti:
+        mux["eti_tcp_port"] = int(eti) if eti.isdigit() else eti
+    else:
+        mux.pop("eti_tcp_port", None)
+    mux["zmq_metadata"] = form.get("zmq_metadata", "true" if mux.get("zmq_metadata") else "false") == "true"
 
     mux["label"] = form.get("label", mux.get("label", "MUX"))
-    mux["shortlabel"] = form.get("shortlabel", mux.get("shortlabel", "MUX"))[:8].upper()
+    mux["shortlabel"] = form.get("shortlabel", mux.get("shortlabel", "MUX"))[:8]
     mux["ensemble_id"] = form.get("ensemble_id", mux.get("ensemble_id", "0x8040"))
 
     country_pack = form.get("country_pack", "")
@@ -315,7 +321,7 @@ async def service_save(index: int, request: Request):
 
     s = mux["services"][index]
     s["name"] = form.get("name", s["name"])
-    s["shortlabel"] = form.get("shortlabel", s["shortlabel"])[:8].upper()
+    s["shortlabel"] = form.get("shortlabel", s["shortlabel"])[:8]
     s["service_id"] = form.get("service_id", s["service_id"])
     s["bitrate"] = int(form.get("bitrate", s["bitrate"]))
     s["protection"] = int(form.get("protection", s["protection"]))
@@ -408,7 +414,7 @@ async def service_new_save(request: Request):
     mux["services"].append({
         "number": new_service_number(project),
         "name": form.get("name", "New Service"),
-        "shortlabel": form.get("shortlabel", "NEWSRV")[:8].upper(),
+        "shortlabel": form.get("shortlabel", "NEWSRV")[:8],
         "service_id": form.get("service_id", _next_service_id(mux["services"])),
         "bitrate": int(form.get("bitrate", 96)),
         "protection": int(form.get("protection", 3)),
@@ -519,6 +525,8 @@ def _encoder_command(enc):
     elif input_type == "raw":
         cmd += ["-i", source, "-f", "raw"]
     else:
+        if enc.get("stream_key"):
+            source = f"$(odcc_streamkey.sh -u {source})"  # keyed URL is built at each start
         cmd += ["-v", source, "-C", str(enc.get("vlc_cache", 3000))]
 
     cmd += _encoder_codec_args(enc.get("codec"))
@@ -577,6 +585,7 @@ async def encoder_save(index: int, request: Request):
         "autostart": form.get("autostart", "true") == "true",
         "restart_on_fault": form.get("restart_on_fault", "true") == "true",
         "limiter_enabled": bool((service.get("encoder") or {}).get("limiter_enabled", False)),
+        "stream_key": form.get("stream_key", "false") == "true",
     }
 
     service["encoder"] = enc
