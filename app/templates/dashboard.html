@@ -2,7 +2,7 @@
 {% set page = "dashboard" %}
 {% block title %}Dashboard - OpenDAB Control Center{% endblock %}
 {% block header %}Dashboard <span class="od33-live-pill">● LIVE</span>{% endblock %}
-{% block subtitle %}Ensemble: {{ mux.label }} · Kanaal {{ mux.channel }} · {{ project.version }}{% endblock %}
+{% block subtitle %}Ensemble: {{ mux.label }} · Block {{ mux.channel }} · {{ project.version }}{% endblock %}
 
 {% block content %}
 <div class="od33-dashboard">
@@ -12,7 +12,7 @@
     <a href="/pad" class="od33-status-card"><span class="od33-status-icon">▣</span><div><b>ODR-PadEnc</b><strong class="ok" id="odcc-pad-top-status">● RUNNING</strong></div></a>
     <div class="od33-status-card"><span class="od33-status-icon">▤</span><div><b>Supervisor</b><strong class="ok">● ONLINE</strong></div></div>
     <a href="/validator" class="od33-status-card"><span class="od33-status-icon">◇</span><div><b>Config Status</b><strong class="ok">● VALID</strong></div></a>
-    <div class="od33-status-card"><span class="od33-status-icon">⌁</span><div><b>{{ mux.label }}</b><span>Kanaal {{ mux.channel }}</span></div></div>
+    <div class="od33-status-card"><span class="od33-status-icon">⌁</span><div><b>{{ mux.label }}</b><span>Block {{ mux.channel }}</span></div></div>
   </section>
 
   <section class="od33-overview-grid">

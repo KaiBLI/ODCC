@@ -36,9 +36,18 @@ def _brace_balance(text: str):
         min_balance = min(min_balance, balance)
     return balance, min_balance
 
-def analyze_dabmux_conf(path: Path):
+def _parse_ecc(value):
+    try:
+        return int(str(value).strip(), 0)
+    except (TypeError, ValueError):
+        return None
+
+
+def analyze_dabmux_conf(path: Path, expected_ecc=None, country=None):
+    """Check a dabmux.conf. expected_ecc and country are the ensemble's
+    settings in ODCC; when given, the config's ECC is checked against them."""
     if not path.exists():
-        return {"ok": False, "checks": [{"level": "error", "text": "dabmux.conf niet gevonden"}], "summary": {"services":0,"subchannels":0,"components":0,"ports":[],"size":0}}
+        return {"ok": False, "checks": [{"level": "error", "text": "dabmux.conf not found"}], "summary": {"services":0,"subchannels":0,"components":0,"ports":[],"size":0}}
 
     text = path.read_text(errors="ignore")
     checks = []
@@ -48,56 +57,65 @@ def analyze_dabmux_conf(path: Path):
     def err(msg): checks.append({"level": "error", "text": msg})
 
     for sec in ["general", "ensemble", "services", "subchannels", "components", "outputs"]:
-        ok(f"{sec} section aanwezig") if _section_exists(text, sec) else err(f"{sec} section ontbreekt")
+        ok(f"{sec} section present") if _section_exists(text, sec) else err(f"{sec} section missing")
 
     balance, min_balance = _brace_balance(text)
     if balance == 0 and min_balance >= 0:
-        ok("accolades lijken correct gesloten")
+        ok("braces appear correctly closed")
     else:
-        err(f"accolade-probleem: balance={balance}, min={min_balance}")
+        err(f"brace problem: balance={balance}, min={min_balance}")
 
     services = _count_blocks(text, "services", "srv_")
     subchannels = _count_blocks(text, "subchannels", "sub_")
     components = _count_blocks(text, "components", "comp_")
 
-    ok(f"{services} services gevonden") if services > 0 else err("geen services gevonden")
-    ok(f"{subchannels} subchannels gevonden") if subchannels > 0 else err("geen subchannels gevonden")
-    ok(f"{components} components gevonden") if components > 0 else err("geen components gevonden")
+    ok(f"{services} services found") if services > 0 else err("no services found")
+    ok(f"{subchannels} subchannels found") if subchannels > 0 else err("no subchannels found")
+    ok(f"{components} components found") if components > 0 else err("no components found")
 
     if services and subchannels and services != subchannels:
-        warn(f"aantal services ({services}) is niet gelijk aan subchannels ({subchannels})")
+        warn(f"number of services ({services}) does not match subchannels ({subchannels})")
     if services and components and services != components:
-        warn(f"aantal services ({services}) is niet gelijk aan components ({components})")
+        warn(f"number of services ({services}) does not match components ({components})")
 
     if re.search(r'^\s*tist\s+true', text, re.I | re.M):
-        ok("SFN/TIST staat aan")
+        ok("SFN/TIST is on")
     else:
-        warn("SFN/TIST staat uit")
+        warn("SFN/TIST is off")
 
-    if re.search(r'^\s*ecc\s+0xE3', text, re.I | re.M):
-        ok("ECC 0xE3 Nederland")
+    m = re.search(r'^\s*ecc\s+"?([^"\s;]+)', text, re.I | re.M)
+    found = m.group(1) if m else None
+    where = f" ({country})" if country else ""
+    if found is None:
+        warn("no ECC set")
+    elif _parse_ecc(found) is None:
+        err(f"ECC {found!r} is not a valid number")
+    elif expected_ecc is None or _parse_ecc(expected_ecc) is None:
+        ok(f"ECC {found}")
+    elif _parse_ecc(found) == _parse_ecc(expected_ecc):
+        ok(f"ECC {found} matches the ensemble's country{where}")
     else:
-        warn("ECC is niet 0xE3")
+        warn(f"ECC is {found}, but the ensemble's country{where} uses {expected_ecc}")
 
     if re.search(r'^\s*remotecontrol\s*\{', text, re.M):
-        ok("remotecontrol section actief")
+        ok("remotecontrol section active")
     elif re.search(r'^\s*;\s*remotecontrol\s*\{', text, re.M):
-        warn("remotecontrol section uitgecommentarieerd")
+        warn("remotecontrol section commented out")
     else:
-        warn("remotecontrol section ontbreekt")
+        warn("remotecontrol section missing")
 
     if re.search(r'^\s*;\s*remotecontrol\s*\{', text, re.M) and re.search(r'^\s*\}\s*$', text, re.M):
-        warn("mogelijk half uitgecommentarieerd remotecontrol-blok gevonden")
+        warn("possibly half-commented-out remotecontrol block found")
 
     if "figtype 0x2" in text:
-        warn("figtype 0x2 gebruikt; deprecated waarschuwing mogelijk, maar werkt nog")
+        warn("figtype 0x2 used; may give a deprecation warning, but still works")
 
     ports = _find_ports(text)
     duplicates = sorted({p for p in ports if ports.count(p) > 1})
     if duplicates:
-        warn("dubbele poorten gevonden in configtekst: " + ", ".join(map(str, duplicates)))
+        warn("duplicate ports found in config: " + ", ".join(map(str, duplicates)))
     else:
-        ok("geen dubbele poorten in configtekst gevonden")
+        ok("no duplicate ports found in config")
 
     mp2_subchannels = 0
     aac_subchannels = 0
@@ -108,7 +126,7 @@ def analyze_dabmux_conf(path: Path):
 
         sub_type = (val("type") or "").lower()
         if sub_type not in ("audio", "dabplus", "data", "packet", "enhancedpacket"):
-            err(f"{sub_name}: onbekend type {sub_type!r} (ODR-DabMux kent alleen audio, dabplus, data, packet, enhancedpacket)")
+            err(f"{sub_name}: unknown type {sub_type!r} (ODR-DabMux only accepts audio, dabplus, data, packet, enhancedpacket)")
             continue
         if sub_type not in ("audio", "dabplus"):
             continue
@@ -129,12 +147,12 @@ def analyze_dabmux_conf(path: Path):
         except ValueError:
             kbps = 0
         if mode == "dab" and kbps and not any(kbps in rates for rates in MP2_BITRATES.values()):
-            warn(f"{sub_name}: geen MP2-encoder kan {kbps} kbps leveren (odr-audioenc stopt bij deze bitrate)")
+            warn(f"{sub_name}: no MP2 encoder can deliver {kbps} kbps (odr-audioenc stops at this bitrate)")
 
     if mp2_subchannels:
-        ok(f"{mp2_subchannels} legacy DAB (MP2) subchannel(s) gevonden")
+        ok(f"{mp2_subchannels} legacy DAB (MP2) subchannel(s) found")
     if aac_subchannels:
-        ok(f"{aac_subchannels} DAB+ subchannel(s) gevonden")
+        ok(f"{aac_subchannels} DAB+ subchannel(s) found")
 
     summary = {"services": services, "subchannels": subchannels, "components": components, "ports": sorted(set(ports)), "size": path.stat().st_size}
     is_ok = not any(c["level"] == "error" for c in checks)

@@ -91,13 +91,13 @@ function setState(el,state){
 
   if(state==="is-live"){
     el.textContent="READY";
-    el.title="Internetstream / AudioEnc geeft live audio";
+    el.title="Internet stream / AudioEnc is delivering live audio";
   }else if(state==="is-offline"){
     el.textContent="NO AUDIO";
-    el.title="Geen live audio ontvangen van deze encoder/stream";
+    el.title="No live audio received from this encoder/stream";
   }else{
     el.textContent="CHECKING";
-    el.title="Audio status controleren";
+    el.title="Checking audio status";
   }
 }
 

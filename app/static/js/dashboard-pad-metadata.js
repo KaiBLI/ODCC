@@ -80,7 +80,7 @@
     if(s.dls) return s.dls;
     if(s.artist) return s.artist;
     if(s.title) return s.title;
-    return "Geen metadata";
+    return "No metadata";
   }
 
   function buildMeta(s){

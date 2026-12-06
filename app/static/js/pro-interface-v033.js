@@ -15,7 +15,7 @@ async function nowPlaying(){
     const x=await r.json();if(!Array.isArray(x)||!x.length)return;
     const best=x.find(s=>s.has_metadata&&(s.artist||s.title||s.dls))||x[0];
     const artist=(best.artist||"").trim(),title=(best.title||"").trim(),dls=(best.dls||"").trim();
-    setText("od33-now-artist",artist||best.name||"Now Playing");setText("od33-now-title",title||dls||"Geen metadata");setText("od33-now-service",best.name||("Service "+(best.id||"")));
+    setText("od33-now-artist",artist||best.name||"Now Playing");setText("od33-now-title",title||dls||"No metadata");setText("od33-now-service",best.name||("Service "+(best.id||"")));
   }catch(e){}
 }
 function clocks(){const t=new Date().toLocaleTimeString("nl-NL");setText("od33-now-time",t);setText("od33-quality-time",t);for(let i=1;i<=5;i++)setText("od33-log-time"+i,t)}

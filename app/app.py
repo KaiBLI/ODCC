@@ -22,6 +22,7 @@ from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
+from core.languages import LANGUAGES
 from core.ensembles import (
     DEFAULT_PORTS, LEGACY_CONF, PORT_FIELDS, conf_path, ensemble_errors, mux_index, mux_name, mux_ports,
     program_name, suggest_input_port, suggest_ports, unique_name,
@@ -53,6 +54,7 @@ templates.env.globals["service_channels"] = service_channels
 templates.env.globals["service_stereo_mode"] = service_stereo_mode
 templates.env.globals["all_bitrate_options"] = all_bitrate_options
 templates.env.globals["all_sample_rate_options"] = all_sample_rate_options
+templates.env.globals["languages"] = LANGUAGES
 templates.env.globals["form_rules"] = form_rules()
 templates.env.globals["dabmux_conf"] = lambda mux: str(conf_path(mux))
 templates.env.globals["dabmux_program"] = program_name
@@ -684,7 +686,7 @@ def validator_page(request: Request):
     project = load_project(PROJECT)
     k, mux = _select(request, project)
     path = _mux_conf_file(k, mux)
-    result = analyze_dabmux_conf(path)
+    result = analyze_dabmux_conf(path, mux.get("ecc"), mux.get("country"))
     return templates.TemplateResponse(request, "validator.html", {
         "project": project,
         "mux": mux,

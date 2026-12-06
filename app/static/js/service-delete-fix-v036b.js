@@ -54,7 +54,7 @@ function serviceName(row,index){
 }
 
 function postDelete(index,name,button){
-  if(!confirm("Service verwijderen?\n\n"+name+"\n\nDit verwijdert service "+index+" uit ODCC.")){
+  if(!confirm("Delete service?\n\n"+name+"\n\nThis removes service "+index+" from ODCC.")){
     return;
   }
 

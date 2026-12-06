@@ -3,74 +3,42 @@
 "use strict";
 
 const PTY = {
-  0:"Geen programma type",
-  1:"Nieuws",
-  2:"Actualiteiten",
-  3:"Informatie",
+  0:"No programme type",
+  1:"News",
+  2:"Current Affairs",
+  3:"Information",
   4:"Sport",
-  5:"Educatie",
+  5:"Education",
   6:"Drama",
-  7:"Cultuur",
-  8:"Wetenschap",
+  7:"Culture",
+  8:"Science",
   9:"Varied",
-  10:"Popmuziek",
-  11:"Rockmuziek",
+  10:"Pop Music",
+  11:"Rock Music",
   12:"Easy Listening",
-  13:"Licht Klassiek",
-  14:"Klassiek",
-  15:"Overige Muziek",
-  16:"Weer",
-  17:"Financiën",
-  18:"Kinderprogramma's",
-  19:"Maatschappij",
-  20:"Religie",
+  13:"Light Classical",
+  14:"Serious Classical",
+  15:"Other Music",
+  16:"Weather",
+  17:"Finance",
+  18:"Children's",
+  19:"Social Affairs",
+  20:"Religion",
   21:"Phone In",
-  22:"Reizen",
-  23:"Vrije Tijd",
+  22:"Travel",
+  23:"Leisure",
   24:"Jazz",
   25:"Country",
-  26:"Nationale Muziek",
+  26:"National Music",
   27:"Oldies",
   28:"Folk",
-  29:"Documentaire",
-  30:"Niet gebruikt",
-  31:"Niet gebruikt"
+  29:"Documentary",
+  30:"Not used",
+  31:"Not used"
 };
 
-const LANG = {
-  0:"Onbekend",
-  1:"Albanees",
-  2:"Bretons",
-  3:"Catalaans",
-  4:"Kroatisch",
-  5:"Welsh",
-  6:"Tsjechisch",
-  7:"Deens",
-  8:"Duits",
-  9:"Nederlands",
-  10:"Engels",
-  11:"Spaans",
-  12:"Esperanto",
-  13:"Ests",
-  14:"Baskisch",
-  15:"Faeröers",
-  16:"Frans",
-  17:"Fries",
-  18:"Iers",
-  19:"Gaelisch",
-  20:"Galicisch",
-  21:"IJslands",
-  22:"Italiaans",
-  23:"Laps",
-  24:"Latijn",
-  25:"Lets",
-  26:"Luxemburgs",
-  27:"Litouws",
-  28:"Hongaars",
-  29:"Maltees",
-  30:"Nederlands",
-  31:"Noors"
-};
+// Filled from core/languages.py by base.html.
+const LANG = Object.fromEntries(window.ODCC_LANGUAGES || []);
 
 function t(el){return (el && el.textContent || "").replace(/\s+/g," ").trim();}
 
@@ -104,7 +72,7 @@ function decorateHeaders(){
 
   const cells=[...h.children];
   if(cells[5]) cells[5].textContent="PTY / Genre";
-  if(cells[6]) cells[6].textContent="Taal";
+  if(cells[6]) cells[6].textContent="Language";
 }
 
 function upgradeCells(card){
@@ -123,7 +91,7 @@ function upgradeCells(card){
       ptyChip.classList.add("od34c-pty");
       ptyChip.innerHTML=
         '<span class="od34c-icon">♪</span>'+
-        '<span class="od34c-text"><b>'+n+'</b><small>'+(PTY[n] || "Onbekend")+'</small></span>';
+        '<span class="od34c-text"><b>'+n+'</b><small>'+(PTY[n] || "Unknown")+'</small></span>';
     }
   }
 
@@ -135,7 +103,7 @@ function upgradeCells(card){
       langChip.classList.add("od34c-lang");
       langChip.innerHTML=
         '<span class="od34c-icon">◎</span>'+
-        '<span class="od34c-text"><b>'+n+'</b><small>'+(LANG[n] || "Onbekend")+'</small></span>';
+        '<span class="od34c-text"><b>'+n+'</b><small>'+(LANG[n] || "Unknown")+'</small></span>';
     }
   }
 }

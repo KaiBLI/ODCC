@@ -44,7 +44,9 @@
 <section class="panel form-panel">
   <div class="panel-head">
     <h2>Ensemble: {{ mux.label }}</h2>
-    <span class="tag">WorldDAB / ITU Region 1</span>
+    {% set ecc_digit = (mux.ecc or "")|upper|replace("0X", "")|first|default("") %}
+    {% set itu_region = 2 if ecc_digit == "A" else (1 if ecc_digit in ("D", "E") else none) %}
+    <span class="tag" id="itu-region-tag">WorldDAB{% if itu_region %} / ITU Region {{ itu_region }}{% endif %}</span>
   </div>
 
   <form method="post" action="/multiplex/save" class="form-grid" id="mux-form">
@@ -239,10 +241,10 @@
       </select>
     </label>
 
-    <div class="country-help">
-      <b>Default Netherlands</b><br>
-      Netherlands gebruikt in de ITU Region 1 tabel: <b>ECC 0xE3</b>, <b>Country ID 0x8</b>, <b>ITU HOL</b>.<br>
-      DAB kanaal <b>7B</b> = <b>190.640 MHz</b>.
+    <div class="country-help" id="country-help">
+      <b>{{ mux.country or "—" }}</b><br>
+      {% if itu_region %}ITU Region {{ itu_region }}: {% endif %}<b>ECC {{ mux.ecc or "—" }}</b>, <b>Country ID {{ mux.country_id or "—" }}</b>, <b>ITU {{ mux.itu_code or "—" }}</b>.<br>
+      DAB block <b>{{ mux.channel or "—" }}</b> = <b>{{ mux.frequency_mhz or "—" }} MHz</b>.
     </div>
 
     <div class="form-actions">
@@ -266,5 +268,5 @@
 </section>
 {% endif %}
 
-<script src="/static/js/multiplex-dabdb.js"></script>
+<script src="/static/js/multiplex-dabdb.js?v=2"></script>
 {% endblock %}

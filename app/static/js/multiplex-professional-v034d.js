@@ -47,7 +47,10 @@ function buildSummary(){
   const channel=getValue(["Channel","DAB Channel / Frequency","DAB Channel"],["channel"],"—");
   const freq=getValue(["Frequency"],["frequency"],"—");
   const ecc=getValue(["ECC"],["ecc"],"—");
-  const country=getValue(["Country / ECC"],["country","country_ecc"],"Nederland");
+  // The Country / ECC dropdown's value is "Country|ITU code|ECC|Country ID".
+  const pack=(document.getElementById("country-pack")?.value || "").split("|");
+  const country=pack[0] || "—";
+  const itu=pack[1] || "ECC";
   const mode=getValue(["Transmission Mode"],["transmission_mode","mode"],"Mode I");
 
   const s=document.createElement("section");
@@ -62,7 +65,7 @@ function buildSummary(){
       <div><small>DAB Channel</small><b>${channel}</b><span>${freq !== "—" ? freq+" MHz" : ""}</span></div>
     </div>
     <div class="od34d-mux-summary-card">
-      <div class="od34d-mux-summary-icon">EU</div>
+      <div class="od34d-mux-summary-icon">${itu}</div>
       <div><small>Region / ECC</small><b>${ecc}</b><span>${country}</span></div>
     </div>
     <div class="od34d-mux-summary-card">
@@ -118,7 +121,7 @@ function professionalizeFields(){
     bar.className="od34d-savebar";
     const text=document.createElement("div");
     text.className="od34d-savebar-text";
-    text.innerHTML="<b>Multiplex configuration</b><span>Wijzigingen worden opgeslagen in ODCC en daarna gesynchroniseerd met de mux-config.</span>";
+    text.innerHTML="<b>Multiplex configuration</b><span>Changes are saved in ODCC and then synchronised with the mux config.</span>";
     submit.parentNode.insertBefore(bar,submit);
     bar.append(text,submit);
   }

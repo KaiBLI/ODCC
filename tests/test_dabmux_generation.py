@@ -145,6 +145,31 @@ class ExampleProjectTests(unittest.TestCase):
         self.assertEqual(_errors(_validate(conf)), [])
 
 
+class EccCheckTests(unittest.TestCase):
+    CONF = "ensemble {\n    ecc %s\n}\n"
+
+    def _ecc_checks(self, ecc, expected=None, country=None):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "dabmux.conf"
+            path.write_text(self.CONF % ecc, encoding="utf-8")
+            report = analyze_dabmux_conf(path, expected, country)
+        return [(c["level"], c["text"]) for c in report["checks"] if "ECC" in c["text"]]
+
+    def test_non_dutch_ecc_matching_country_is_ok(self):
+        checks = self._ecc_checks("0xa0", "0xA0", "United States")
+        self.assertEqual(checks, [("ok", "ECC 0xa0 matches the ensemble's country (United States)")])
+
+    def test_ecc_not_matching_country_warns(self):
+        checks = self._ecc_checks("0xE3", "0xA0", "United States")
+        self.assertEqual(checks, [("warn", "ECC is 0xE3, but the ensemble's country (United States) uses 0xA0")])
+
+    def test_ecc_without_ensemble_settings_is_ok(self):
+        self.assertEqual(self._ecc_checks("0xE3"), [("ok", "ECC 0xE3")])
+
+    def test_invalid_ecc_is_an_error(self):
+        self.assertEqual(self._ecc_checks("zz", "0xA0")[0][0], "error")
+
+
 def _validate(conf):
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "dabmux.conf"
