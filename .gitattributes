@@ -1,0 +1,6 @@
+# Files that run or are read on the Linux server keep Unix line endings in every
+# checkout, Windows included: bash cannot run a script with CRLF line endings.
+*.sh            text eol=lf
+*.conf          text eol=lf
+*.mux           text eol=lf
+project.json    text eol=lf
