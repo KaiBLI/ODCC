@@ -20,9 +20,8 @@ from pathlib import Path
 sys.path.insert(0, "/home/odr/opendab-control-center")
 from core.project import all_services, read_project, service_number  # noqa: E402
 from core.audioenc_config import stream_key_url  # noqa: E402
-from core.schedule import is_on_air, is_scheduled, offair_text  # noqa: E402
 from core.dls_rotation import (  # noqa: E402
-    Entry, RotationState, fetch_headlines, fetch_weather, fit_dls, headline_entries, normalize_central,
+    Entry, RotationState, fetch_headlines, fetch_weather, headline_entries, normalize_central,
     now_playing_entry, pick_entry, station_settings, weather_clock_entry,
 )
 
@@ -359,16 +358,12 @@ class Engine:
             if index is None:
                 continue
             d = PADROOT / f"radio{index}"
-            if is_scheduled(service) and not is_on_air(service, now):
-                # Off air: the component carries its fallback stream, and says so.
-                entry = Entry(fit_dls(offair_text(service, now)))
-            else:
-                cfg = station_settings(service, self.central)
-                mode = mode_for(index)
-                np_entry = self.now_playing(index, service, mode, mono, used)
-                slots = [Entry(t) for t in cfg["lines"]] + self.shared_slots(cfg, mono, used)
-                st = self.rotation.setdefault(index, RotationState(last_switch=mono))
-                entry = pick_entry(cfg, st, now, mono, np_entry, slots)
+            cfg = station_settings(service, self.central)
+            mode = mode_for(index)
+            np_entry = self.now_playing(index, service, mode, mono, used)
+            slots = [Entry(t) for t in cfg["lines"]] + self.shared_slots(cfg, mono, used)
+            st = self.rotation.setdefault(index, RotationState(last_switch=mono))
+            entry = pick_entry(cfg, st, now, mono, np_entry, slots)
             if entry is None:
                 continue  # nothing to show: leave dls.txt as it is
             rendered = entry.render()

@@ -2,39 +2,30 @@
 {% set page = "services" %}
 {% block title %}New Service - OpenDAB{% endblock %}
 {% block header %}New Service{% endblock %}
-{% block subtitle %}{% if primary %}Add a secondary component to {{ primary.name }}{% else %}Add a new DAB+ service{% endif %} · {{ mux.label }}{% endblock %}
+{% block subtitle %}Add a new DAB+ service · {{ mux.label }}{% endblock %}
 
 {% block content %}
 <section class="panel form-panel">
   <div class="panel-head">
-    <h2>{% if primary %}Add Secondary Component{% else %}Add Service{% endif %}</h2>
+    <h2>Add Service</h2>
     <span class="tag">Basic mode</span>
   </div>
 
   {% include "_banners.html" %}
-  {% if primary %}
-  <p style="opacity:.8;margin:0 0 12px;">A secondary component of <b>{{ primary.name }}</b>, with its own subchannel and stream.
-  Radios list it under {{ primary.name }}. After saving, set its on-air schedule and fallback stream.</p>
-  {% endif %}
 
   <form method="post" action="/services/new/save" class="form-grid" data-dab-form data-sample-rate="48000" data-channels="2" data-mp2-stereo-mode="joint">
     <input type="hidden" name="mux" value="{{ mux.id }}">
-    {% if primary %}<input type="hidden" name="primary" value="{{ primary.number }}">{% endif %}
-    <label>{% if primary %}Component label{% else %}Service name{% endif %}
-      {% set component_label = (primary.name[:label_max - 6] ~ ' Extra') if primary else '' %}
-      <input name="name" value="{% if primary %}{{ component_label }}{% else %}New Service{% endif %}" maxlength="{{ label_max }}">
+    <label>Service name / component label
+      <input name="name" value="New Service" maxlength="{{ label_max }}">
     </label>
 
     <label>Short label
-      <input name="shortlabel" value="{% if primary %}{{ component_label[:8]|trim }}{% else %}NEWSRV{% endif %}" maxlength="8">
-      {% if primary %}<small>Made of characters from the label, in order (DAB rule).</small>{% endif %}
+      <input name="shortlabel" value="NEWSRV" maxlength="8">
     </label>
 
-    {% if not primary %}
     <label>Service ID
       <input name="service_id" value="{{ next_service_id }}">
     </label>
-    {% endif %}
 
     <label>Bitrate
       <select name="bitrate">
@@ -64,7 +55,6 @@
       <small data-protection-hint></small>
     </label>
 
-    {% if not primary %}
     <label>PTY
       <select name="pty">
 <option value="0">0 - No programme type</option>
@@ -109,7 +99,6 @@
         {% endfor %}
       </select>
     </label>
-    {% endif %}
 
     <label>ZMQ/TCP input port
       <input name="zmq_port" value="{{ next_zmq_port }}">
@@ -122,13 +111,18 @@
       </select>
     </label>
 
+    {% with svc = {}, new = true, has_secondaries = false %}
+    {% include "_service_role_schedule.html" %}
+    {% endwith %}
+
     <div class="form-actions">
-      <button class="button orange">{% if primary %}Create Component{% else %}Create Service{% endif %}</button>
+      <button class="button orange">Create Service</button>
       <a class="button" href="/services">Cancel</a>
     </div>
   </form>
 
 <script>window.ODCC_FORM_RULES = {{ form_rules|tojson }};</script>
 <script src="/static/js/dab-form.js?v=codec1"></script>
+<script src="/static/js/schedule-editor.js?v=2"></script>
 </section>
 {% endblock %}

@@ -9,7 +9,7 @@ In dabmux.conf it is a component of the primary's srv_ block, placed after the p
 own component: ODR-DabMux numbers a service's components in order (SCIdS 0 = primary).
 """
 from .project import service_number
-from .schedule import schedule_error, is_scheduled
+from .schedule import schedule_error
 
 LABEL_MAX = 16
 SHORTLABEL_MAX = 8
@@ -68,32 +68,26 @@ def insert_position(services, primary):
     return pos + 1
 
 
-def _is_url(value):
-    return "://" in str(value or "")
-
-
 def component_errors(mux):
-    """Problems with an ensemble's secondary components, as readable lines."""
+    """Problems with an ensemble's secondary components and schedules, as readable lines."""
     errors = []
     services = mux.get("services") or []
     for pos, s in enumerate(services, 1):
-        if not is_secondary(s):
-            if is_scheduled(s):
-                errors.append(f"service {pos} ({s.get('name') or 'unnamed'}): only secondary components "
-                              "can have an on-air schedule.")
-            continue
         name = s.get("name") or "unnamed"
-        where = f"secondary component {pos} ({name})"
-        if find_primary(services, s) is None:
-            errors.append(f"{where}: its primary service (number {primary_number(s)}) is not in this ensemble.")
-        if not str(s.get("name") or "").strip():
-            errors.append(f"{where}: needs a label; radios show it as the component's name.")
+        secondary = is_secondary(s)
+        where = f"{'secondary component' if secondary else 'service'} {pos} ({name})"
         error = schedule_error(s)
         if error:
             errors.append(f"{where}: {error}.")
-        fallback = str(s.get("fallback_url") or "").strip()
-        if fallback and not _is_url(fallback):
-            errors.append(f"{where}: the fallback stream must be a URL (http://, https://, ...).")
-        elif is_scheduled(s) and not fallback:
-            errors.append(f"{where}: a scheduled component needs a fallback stream to carry while off air.")
+        if not secondary:
+            continue
+        if primary_number(s) == service_number(s):
+            errors.append(f"{where}: cannot be a secondary component of itself.")
+        elif find_primary(services, s) is None:
+            errors.append(f"{where}: its primary service (number {primary_number(s)}) is not a "
+                          "primary service in this ensemble.")
+        if secondaries_of(services, s):
+            errors.append(f"{where}: has secondary components of its own; only a primary service can.")
+        if not str(s.get("name") or "").strip():
+            errors.append(f"{where}: needs a label; radios show it as the component's name.")
     return errors

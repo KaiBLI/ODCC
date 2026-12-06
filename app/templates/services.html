@@ -38,9 +38,11 @@
 
       <div class="service-card-main">
         <h3>{{ s.name }}</h3>
-        {% if secondary %}
         {% set st = schedule_status(s) %}
+        {% if secondary %}
         <p data-component-role>↳ Secondary of {{ primary.name if primary else "a missing service" }} · {{ st.text }}</p>
+        {% elif st.text != "On air 24/7" %}
+        <p data-component-role>{{ s.service_id }} · {{ st.text }}</p>
         {% else %}
         <p>{{ s.shortlabel }} · Service ID {{ s.service_id }}</p>
         {% endif %}
@@ -59,9 +61,6 @@
 
       <div class="service-card-status">
         <div class="ready-dot">● READY</div>
-        {% if not secondary %}
-        <a class="button small-button" data-keep-action href="/services/new?primary={{ s.number }}" title="Add a secondary component to {{ s.name }}">+ Secondary</a>
-        {% endif %}
         <a class="button orange small-button" href="/services/edit/{{ loop.index0 }}">Edit</a>
         <form method="post" action="/services/delete/{{ loop.index0 }}" onsubmit="return confirm('Delete service?')"><input type="hidden" name="mux" value="{{ mux.id }}">
           <button class="button red small-button">Delete</button>

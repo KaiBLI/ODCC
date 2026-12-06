@@ -1,23 +1,26 @@
-"""On-air schedules for scheduled services (secondary components).
+"""On-air hours for services and secondary components.
 
 A service's "schedule" is:
 
     {
-        "enabled": true,
+        "always_on": false,
         "slots": [
             {"days": [5, 6], "start": "14:00", "end": "18:00",
              "every_weeks": 1, "from": "2027-01-02", "until": ""}
         ]
     }
 
+always_on (24/7) is the default for services: a missing schedule is 24/7. Otherwise the
+service is on air only inside its slots; with no slots it is always off air.
+
 days are weekdays, Monday = 0. A slot runs from start to end on each of its days; an end at
 or before the start runs past midnight into the next day (start == end is a full 24 hours).
 every_weeks repeats the slot every N weeks, counted from the week of "from" (or from a fixed
 Monday when "from" is empty). "from" and "until" (YYYY-MM-DD, inclusive, optional) limit the
-dates a slot can start on.
+dates a slot can start on. Times are the server's local time.
 
-Times are the server's local time. A disabled or missing schedule means always on air; an
-enabled schedule with no slots means always off air.
+Off air, the service stays in the ensemble (radios keep finding it), but odcc-scheduler
+disables its subchannel's input in ODR-DabMux and stops its encoder.
 """
 from datetime import date, datetime, time, timedelta
 
@@ -25,9 +28,7 @@ DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 MAX_EVERY_WEEKS = 52
 # Monday used to count week repeats when a slot has no "from" date.
 _EPOCH_MONDAY = date(2024, 1, 1)
-
-DEFAULT_OFFAIR_TEXT = "{label} is off air. Back {next}"
-DEFAULT_OFFAIR_TEXT_NO_NEXT = "{label} is off air"
+ALWAYS_ON = {"always_on": True, "slots": []}
 
 
 class ScheduleError(ValueError):
@@ -85,8 +86,20 @@ def normalize_slot(slot):
     }
 
 
+def _always_on(schedule):
+    if not schedule:
+        return True
+    if "always_on" in schedule:
+        return bool(schedule["always_on"])
+    # Early branch builds stored "enabled" (follow the slots) instead.
+    return not schedule.get("enabled", False)
+
+
 def normalize_schedule(schedule):
-    """A clean copy of a schedule. Raises ScheduleError naming the slot that is wrong."""
+    """A clean copy of a schedule. Raises ScheduleError naming the slot that is wrong.
+
+    Slots are kept (and checked) even when the schedule is 24/7, so ticking 24/7 and
+    unticking it again gives the old hours back."""
     schedule = schedule or {}
     slots = []
     for n, slot in enumerate(schedule.get("slots") or [], 1):
@@ -94,7 +107,7 @@ def normalize_schedule(schedule):
             slots.append(normalize_slot(slot))
         except ScheduleError as e:
             raise ScheduleError(f"time slot {n}: {e}")
-    return {"enabled": bool(schedule.get("enabled")), "slots": slots}
+    return {"always_on": _always_on(schedule), "slots": slots}
 
 
 def schedule_error(service):
@@ -107,7 +120,8 @@ def schedule_error(service):
 
 
 def is_scheduled(service):
-    return bool((service.get("schedule") or {}).get("enabled"))
+    """True if the service follows on-air hours rather than running 24/7."""
+    return not _always_on(service.get("schedule"))
 
 
 def _windows_starting_on(slot, day):
@@ -123,10 +137,8 @@ def _windows_starting_on(slot, day):
     week = (day - timedelta(days=day.weekday()) - anchor_monday).days // 7
     if week % slot["every_weeks"]:
         return None
-    start_t = _parse_time(slot["start"], "start")
-    end_t = _parse_time(slot["end"], "end")
-    start = datetime.combine(day, start_t)
-    end = datetime.combine(day, end_t)
+    start = datetime.combine(day, _parse_time(slot["start"], "start"))
+    end = datetime.combine(day, _parse_time(slot["end"], "end"))
     if end <= start:
         end += timedelta(days=1)
     return start, end
@@ -140,7 +152,7 @@ def _clean_slots(service):
 
 
 def is_on_air(service, now=None):
-    """Whether the service should carry its live stream now."""
+    """Whether the service should be on air now."""
     if not is_scheduled(service):
         return True
     now = now or datetime.now()
@@ -153,37 +165,50 @@ def is_on_air(service, now=None):
     return False
 
 
-def _transitions(service, now, horizon_days):
+def windows(service, start, end):
+    """[(on, off)] on-air windows overlapping start..end, clipped to it and merged.
+
+    A 24/7 service gives one window covering the whole range."""
+    if not is_scheduled(service):
+        return [(start, end)]
+    out = []
+    days = (end.date() - start.date()).days
     for slot in _clean_slots(service):
-        for offset in range(-1, horizon_days + 1):
-            w = _windows_starting_on(slot, now.date() + timedelta(days=offset))
-            if w:
-                yield w
+        for offset in range(-1, days + 1):
+            w = _windows_starting_on(slot, start.date() + timedelta(days=offset))
+            if w and w[1] > start and w[0] < end:
+                out.append((max(w[0], start), min(w[1], end)))
+    out.sort()
+    merged = []
+    for s, e in out:
+        if merged and s <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    return merged
 
 
-def next_on_air(service, now=None, horizon_days=7 * MAX_EVERY_WEEKS + 7):
+HORIZON_DAYS = 7 * MAX_EVERY_WEEKS + 7
+
+
+def next_on_air(service, now=None):
     """When the service next goes on air (a datetime after now), or None if it never does."""
     if not is_scheduled(service):
         return None
     now = now or datetime.now()
-    starts = [s for s, e in _transitions(service, now, horizon_days) if s > now]
-    return min(starts, default=None)
+    later = [s for s, _ in windows(service, now, now + timedelta(days=HORIZON_DAYS)) if s > now]
+    return min(later, default=None)
 
 
-def next_off_air(service, now=None, horizon_days=7 * MAX_EVERY_WEEKS + 7):
-    """When the current on-air window ends, joining windows that touch, or None."""
-    if not is_on_air(service, now):
+def next_off_air(service, now=None):
+    """When the current on-air window ends (touching windows joined up), or None."""
+    if not is_scheduled(service) or not is_on_air(service, now):
         return None
     now = now or datetime.now()
-    windows = sorted(_transitions(service, now, horizon_days))
-    end = now
-    moved = True
-    while moved:
-        moved = False
-        for s, e in windows:
-            if s <= end < e:
-                end, moved = e, True
-    return end if end != now else None
+    for s, e in windows(service, now, now + timedelta(days=HORIZON_DAYS)):
+        if s <= now < e:
+            return e
+    return None
 
 
 def describe_time(when, now=None):
@@ -221,27 +246,13 @@ def describe_slot(slot):
 
 
 def status(service, now=None):
-    """{"on_air": bool, "text": "On air until 18:00" / "Off air, back Sat 14:00" / ...}"""
+    """{"on_air": bool, "text": "24/7" / "On air until 18:00" / "Off air, back Sat 14:00" / ...}"""
     now = now or datetime.now()
     if not is_scheduled(service):
-        return {"on_air": True, "text": "Always on air"}
+        return {"on_air": True, "text": "On air 24/7"}
     if is_on_air(service, now):
         end = next_off_air(service, now)
         return {"on_air": True, "text": f"On air until {describe_time(end, now)}" if end else "On air"}
     nxt = next_on_air(service, now)
     return {"on_air": False,
             "text": f"Off air, back {describe_time(nxt, now)}" if nxt else "Off air, nothing scheduled"}
-
-
-def offair_text(service, now=None):
-    """The DLS text while off air. The service can set its own with {label} and {next}."""
-    now = now or datetime.now()
-    label = service.get("name") or "This service"
-    nxt = next_on_air(service, now)
-    custom = str(service.get("offair_text") or "").strip()
-    if custom:
-        template = custom
-    else:
-        template = DEFAULT_OFFAIR_TEXT if nxt else DEFAULT_OFFAIR_TEXT_NO_NEXT
-    text = template.replace("{label}", label).replace("{next}", describe_time(nxt, now) if nxt else "later")
-    return text[:128]  # DLS holds at most 128 bytes; the PAD encoder trims multi-byte text further

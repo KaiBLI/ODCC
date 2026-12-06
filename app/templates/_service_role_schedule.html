@@ -1,0 +1,76 @@
+{# Secondary component flag + primary, and on-air schedule. Used by the new and edit service forms.
+   Needs: svc (the service, or {} for a new one), primaries, has_secondaries, server_timezone, new (bool). #}
+{% set secondary = is_secondary(svc) %}
+<fieldset class="odcc-role" data-role style="grid-column:1/-1;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:12px 14px;">
+  <legend><b>Secondary component</b></legend>
+  <label style="display:flex;gap:8px;align-items:center;">
+    <input type="checkbox" name="is_secondary" data-secondary-toggle {% if secondary %}checked{% endif %}
+           {% if has_secondaries or not primaries %}disabled{% endif %}>
+    This is a secondary component of another service
+  </label>
+  <label style="display:block;margin-top:8px;">Primary service
+    <select name="primary" data-primary-select {% if not secondary %}disabled{% endif %}>
+      {% for p in primaries %}
+      <option value="{{ p.number }}" {% if svc.primary|default(0)|int == p.number %}selected{% endif %}>{{ p.name }} ({{ p.service_id }})</option>
+      {% endfor %}
+    </select>
+  </label>
+  <small style="display:block;margin-top:6px;opacity:.8;">
+    {% if has_secondaries %}This service has secondary components, so it can't become one itself.
+    {% elif not primaries %}Add a primary service to this ensemble first.
+    {% else %}A secondary component (like BBC Radio 4's Daily Service) is listed by radios under its primary service
+    and shares its service ID, PTY and language. It has its own label, subchannel, encoder and PAD. It stays in
+    the multiplex all the time: off air, its input is disabled, so radios still list it but find no audio.{% endif %}
+  </small>
+</fieldset>
+
+{% set sched = svc.schedule or {} %}
+{% set always_on = (not sched) or sched.always_on|default(not sched.enabled|default(false)) %}
+{% if new %}{% set always_on = true %}{% endif %}
+{% set slots = sched.slots or [] %}
+<fieldset class="odcc-schedule" data-schedule style="grid-column:1/-1;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:12px 14px;">
+  <legend><b>On-air hours</b></legend>
+  {% if not new %}
+  <p style="margin:0 0 10px;opacity:.85;">Now: <b>{{ schedule_status(svc).text }}</b>.</p>
+  {% endif %}
+  <label style="display:flex;gap:8px;align-items:center;">
+    <input type="checkbox" name="schedule_always_on" data-always-on {% if always_on %}checked{% endif %}
+           data-new-secondary-off="{{ 'true' if new else 'false' }}">
+    On air 24/7
+  </label>
+  <p style="margin:6px 0 0;opacity:.75;font-size:.9em;">Untick to set on-air hours. Times are the server's local time ({{ server_timezone }}).
+    Off air, ODCC disables this subchannel's input in the multiplex and stops its encoder. With no time slots the service is always off air.</p>
+
+  <div data-slot-area>
+    <div data-slots>
+      {% for slot in (slots if slots else [{}]) %}
+      {% set i = loop.index0 %}
+      <div class="odcc-slot" data-slot style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;padding:10px 0;border-top:1px solid rgba(127,127,127,.2);">
+        <div>
+          <small style="display:block;opacity:.75;">Days</small>
+          {% for d in day_names %}
+          <label style="display:inline-flex;gap:3px;align-items:center;margin-right:6px;">
+            <input type="checkbox" name="slot_days_{{ i }}" value="{{ loop.index0 }}" {% if loop.index0 in (slot.days or []) %}checked{% endif %}>{{ d }}
+          </label>
+          {% endfor %}
+        </div>
+        <label>On air from <input type="time" name="slot_start_{{ i }}" value="{{ slot.start or '' }}"></label>
+        <label>until <input type="time" name="slot_end_{{ i }}" value="{{ slot.end or '' }}"></label>
+        <label>Repeat
+          <select name="slot_every_{{ i }}">
+            {% for n in range(1, 53) %}
+            <option value="{{ n }}" {% if (slot.every_weeks or 1)|int == n %}selected{% endif %}>{% if n == 1 %}every week{% else %}every {{ n }} weeks{% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Starting <input type="date" name="slot_from_{{ i }}" value="{{ slot['from'] or '' }}"></label>
+        <label>Ending <input type="date" name="slot_until_{{ i }}" value="{{ slot.until or '' }}"></label>
+        <button type="button" class="button small-button" data-remove-slot>Remove</button>
+      </div>
+      {% endfor %}
+    </div>
+    <button type="button" class="button small-button" data-add-slot>+ Add time slot</button>
+    <p style="margin:8px 0 0;opacity:.7;font-size:.9em;">A slot that ends at or before its start time runs past midnight.
+      "Every N weeks" counts from the week of the starting date. Leave the dates empty to repeat indefinitely.</p>
+  </div>
+</fieldset>

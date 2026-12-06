@@ -17,16 +17,21 @@ All notable ODCC release changes are documented here.
 - Per-ensemble **ETI TCP output port** and **ZMQ output metadata** (`allowmetadata`) on the
   multiplex page.
 - United States and Canada in the multiplex page's country list.
-- **Secondary service components** (Services page, **+ Secondary** on a service): a
-  second audio component with its own label, subchannel and stream, listed by radios
-  under its primary service. It is written after the primary's component in
-  dabmux.conf, with its label sent as FIG 1/4.
-- **On-air schedules** for secondary components: time slots by weekday and time range,
-  repeating every N weeks, with optional start and end dates. The component stays in
-  the ensemble all the time, so a scan always finds it; outside its schedule its
-  encoder carries a fallback stream and the DLS says it is off air (custom text with
-  `{label}` and `{next}`). New `odcc-scheduler` daemon switches the encoder at slot
-  boundaries, through `tools/odcc_schedule_exec.py`.
+- **Secondary service components**: tick "This is a secondary component" on a service and
+  pick its primary. Radios list it under the primary service (like BBC Radio 4's Daily
+  Service), which gives it its service ID, PTY and language; it has its own label (FIG 1/4),
+  subchannel, encoder and PAD. It is written after the primary's component in dabmux.conf.
+- **On-air hours** for every service: 24/7 (the default), or time slots by weekday and time
+  range, repeating every N weeks, with optional start and end dates. A new secondary
+  component starts off air until it is given hours.
+- New `odcc-scheduler` daemon: off air, it disables the service's subchannel input over
+  ODR-DabMux's telnet remote control (`set sub_radioN enable 0`) and stops its encoder; on
+  air, it starts the encoder and enables the input. The service stays in the ensemble, so
+  radios still list it, and the mux is never restarted. Scheduled encoders no longer start
+  on their own.
+- Capacity: CU on air now, off air now, and the peak on air at once by the schedules, on
+  the dashboard and the config page. Off-air services keep their subchannel, so the
+  allocated total stays what ODR-DabMux reserves and checks.
 
 ### Fixed
 - Stream URLs containing `%` (such as BBC `...audio%3d96000...`) broke the supervisor config;

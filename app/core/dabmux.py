@@ -9,6 +9,11 @@ def _clean_key(index: int, svc=None) -> str:
     return f"radio{service_number(svc or {}) or index}"
 
 
+def subchannel_name(service):
+    """The service's subchannel block name, which is also its input's remote-control name."""
+    return f"sub_{_clean_key(0, service)}"
+
+
 def generate_dabmux(mux):
     """
     Generate a complete working ODR-DabMux 5.1 configuration.
