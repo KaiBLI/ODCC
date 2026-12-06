@@ -26,7 +26,26 @@ daemons will write, so you can review them before go-live, or install them by ha
 Each server's `IMPORT-REPORT.md` lists its services and every place where the import differs
 from what the old scripts did.
 
-## Steps, on each server
+## Deploying with the script
+
+On each server, from a checkout of this repository:
+
+    sudo ./prod-configs/deploy.sh --dry-run    # shows the server, ensembles and old processes; changes nothing
+    sudo ./prod-configs/deploy.sh
+
+The script picks the folder from the server's hostname (`blihnldab01` → `BLIHNLDAB01`), and
+stops if there is none. It then does the steps below:
+1. Updates ODCC; the old setup keeps running while it does.
+2. Stops the odr-audioenc, odr-dabmux and odr-padenc processes that supervisor did not start.
+3. Installs the project.
+4. Waits until ODCC has written configs identical to the ones in the folder, and every program
+   is running.
+
+It lists, but does not change, cron entries, rc.local, systemd units or supervisor configs that
+start the old setup at boot: remove those yourself. Options: `--no-update` (ODCC is already
+current), `--host NAME`, `-y` (do not ask).
+
+## Steps by hand, on each server
 
 Use only that server's folder. Installing another server's `project.json` would start its
 ensembles there too.
