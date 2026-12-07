@@ -40,7 +40,7 @@ function cleanDisplay(s){
     }
     return {artist:"",title:dls};
   }
-  return {artist:"",title:"Geen metadata"};
+  return {artist:"",title:"No metadata"};
 }
 
 function render(){

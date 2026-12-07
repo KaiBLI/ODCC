@@ -82,13 +82,13 @@ function setState(el,state){
 
   if(state==="is-ready"){
     el.textContent="READY";
-    el.title="Audio stream is actief";
+    el.title="Audio stream is active";
   }else if(state==="is-noaudio"){
     el.textContent="NO AUDIO";
-    el.title="Geen live audio ontvangen";
+    el.title="No live audio received";
   }else{
     el.textContent="CHECKING";
-    el.title="Status wordt gecontroleerd";
+    el.title="Checking status";
   }
 }
 

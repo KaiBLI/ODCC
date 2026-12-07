@@ -151,7 +151,7 @@ class MuxConfigTests(unittest.TestCase):
             path.write_text(conf, encoding="utf-8")
             report = analyze_dabmux_conf(path)
         errors = " | ".join(c["text"] for c in report["checks"] if c["level"] == "error")
-        self.assertIn("onbekend type 'dab'", errors)
+        self.assertIn("unknown type 'dab'", errors)
         self.assertIn("only available for MP2", errors)
         self.assertFalse(report["ok"])
 

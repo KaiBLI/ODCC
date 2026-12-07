@@ -12,7 +12,7 @@
     if(s.dls) return s.dls;
     if(s.artist) return s.artist;
     if(s.title) return s.title;
-    return "Geen metadata";
+    return "No metadata";
   }
 
   async function render(){
@@ -25,7 +25,7 @@
         const id=Number(box.dataset.padId);
         const s=services.find(x=>Number(x.id)===id);
         if(!s){
-          box.innerHTML='<div class="dashboard-pad-direct-top"><span class="pad-now">Geen PAD data</span></div>';
+          box.innerHTML='<div class="dashboard-pad-direct-top"><span class="pad-now">No PAD data</span></div>';
           return;
         }
 

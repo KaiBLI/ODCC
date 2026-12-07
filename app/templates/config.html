@@ -21,7 +21,9 @@
       <div class="validate-item ok">✓ Components <b>{{ mux.services|length }}</b></div>
       {% set ports = mux_ports(mux) %}
       <div class="validate-item {{ 'ok' if not capacity.over_capacity else 'bad' }}">{{ '✓' if not capacity.over_capacity else '✗' }} Capacity <b>{{ capacity.used }} / {{ capacity.total }} CU</b></div>
-      <div class="validate-item ok">✓ ZMQ Output <b>{{ ports.output }}</b></div>
+      <div class="validate-item ok">✓ ZMQ Output <b>{{ ports.output if zmq_output_enabled(mux) else "off" }}</b></div>
+      {% set edi = edi_settings(mux) %}
+      <div class="validate-item ok">✓ EDI Output <b>{% if not edi_output_enabled(mux) %}off{% else %}{% if edi.tcp_port %}TCP {{ edi.tcp_port }}{% endif %}{% if edi.tcp_port and edi.udp_destination %} · {% endif %}{% if edi.udp_destination %}UDP {{ edi.udp_destination }}:{{ edi.udp_port }}{% endif %}{% endif %}</b></div>
       <div class="validate-item ok">✓ Remote Control <b>{{ ports.telnet }} / {{ ports.zmq_remote }}</b></div>
       <div class="validate-item ok">✓ Management <b>{{ ports.management }}</b></div>
     </div>

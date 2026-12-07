@@ -114,7 +114,7 @@ function makeTopbar(root){
   bar.className="odcc-v026-topbar";
 
   let subtitle="";
-  const candidates=qa("body *").filter(n=>n.children.length===0 && /Kanaal|RegioMiddenNH/i.test(txt(n)));
+  const candidates=qa("body *").filter(n=>n.children.length===0 && /Block|Kanaal|RegioMiddenNH/i.test(txt(n)));
   if(candidates.length)subtitle=txt(candidates[0]);
 
   bar.innerHTML=`<div class="left"><h1>Dashboard</h1><div class="sub">${subtitle||"OpenDAB Control Center"}</div></div>

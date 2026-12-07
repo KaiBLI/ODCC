@@ -22,9 +22,11 @@ from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
+from core.languages import LANGUAGES
 from core.ensembles import (
-    DEFAULT_PORTS, LEGACY_CONF, PORT_FIELDS, conf_path, ensemble_errors, mux_index, mux_name, mux_ports,
-    program_name, suggest_input_port, suggest_ports, unique_name,
+    DEFAULT_PORTS, LEGACY_CONF, PORT_FIELDS, conf_path, edi_output_enabled, edi_settings, ensemble_errors,
+    mux_index, mux_name, mux_ports, program_name, suggest_input_port, suggest_ports, unique_name,
+    zmq_output_enabled,
 )
 from core.protection import (
     DAB, DABPLUS, EEP_A, UEP, normalize_broadcast_mode, normalize_profile,
@@ -53,11 +55,15 @@ templates.env.globals["service_channels"] = service_channels
 templates.env.globals["service_stereo_mode"] = service_stereo_mode
 templates.env.globals["all_bitrate_options"] = all_bitrate_options
 templates.env.globals["all_sample_rate_options"] = all_sample_rate_options
+templates.env.globals["languages"] = LANGUAGES
 templates.env.globals["form_rules"] = form_rules()
 templates.env.globals["dabmux_conf"] = lambda mux: str(conf_path(mux))
 templates.env.globals["dabmux_program"] = program_name
 templates.env.globals["mux_ports"] = mux_ports
 templates.env.globals["port_fields"] = PORT_FIELDS
+templates.env.globals["zmq_output_enabled"] = zmq_output_enabled
+templates.env.globals["edi_output_enabled"] = edi_output_enabled
+templates.env.globals["edi_settings"] = edi_settings
 
 MUX_COOKIE = "odcc_mux"
 
@@ -228,6 +234,18 @@ async def multiplex_save(request: Request):
     else:
         mux.pop("eti_tcp_port", None)
     mux["zmq_metadata"] = form.get("zmq_metadata", "true" if mux.get("zmq_metadata") else "false") == "true"
+    if form.get("outputs_form"):  # the checkboxes send nothing when unticked
+        mux["zmq_output"] = bool(form.get("zmq_output"))
+        mux["edi_output"] = bool(form.get("edi_output"))
+        edi = {}
+        for key in ("tcp_port", "udp_destination", "udp_port"):
+            value = str(form.get(f"edi_{key}", "")).strip()
+            if value:
+                edi[key] = int(value) if key != "udp_destination" and value.isdigit() else value
+        if edi:
+            mux["edi"] = edi
+        else:
+            mux.pop("edi", None)
 
     mux["label"] = form.get("label", mux.get("label", "MUX"))
     mux["shortlabel"] = form.get("shortlabel", mux.get("shortlabel", "MUX"))[:8]
@@ -684,7 +702,7 @@ def validator_page(request: Request):
     project = load_project(PROJECT)
     k, mux = _select(request, project)
     path = _mux_conf_file(k, mux)
-    result = analyze_dabmux_conf(path)
+    result = analyze_dabmux_conf(path, mux.get("ecc"), mux.get("country"))
     return templates.TemplateResponse(request, "validator.html", {
         "project": project,
         "mux": mux,

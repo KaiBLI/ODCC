@@ -29,7 +29,7 @@ function bind(){
       btn.parentNode.replaceChild(clone,btn);
       clone.addEventListener("click",ev=>{
         ev.preventDefault(); ev.stopPropagation();
-        if(!confirm("Service verwijderen?\n\n"+name(row,human)+"\n\nDit verwijdert service "+human+" uit ODCC."))return;
+        if(!confirm("Delete service?\n\n"+name(row,human)+"\n\nThis removes service "+human+" from ODCC."))return;
         const f=document.createElement("form");
         f.method="post";
         f.action="/services/delete/"+zero;

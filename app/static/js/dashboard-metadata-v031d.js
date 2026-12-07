@@ -24,7 +24,7 @@ function normalizeService(x,index){
   else if(title) now=title;
   else if(artist) now=artist;
   else if(dls) now=dls;
-  else now="Geen metadata";
+  else now="No metadata";
 
   return {
     id:x.id ?? index,
@@ -87,7 +87,7 @@ async function update(){
         '<div class="odcc31-meta">'+
           '<div class="odcc31-meta-top">'+
             '<span class="odcc31-meta-mode">AUTO</span>'+
-            '<span class="odcc31-meta-now odcc31-meta-empty">Metadata API niet bereikbaar</span>'+
+            '<span class="odcc31-meta-now odcc31-meta-empty">Metadata API unreachable</span>'+
           '</div>'+
           '<div class="odcc31-meta-bottom">'+
             '<span class="odcc31-meta-indicator off">NO META</span>'+

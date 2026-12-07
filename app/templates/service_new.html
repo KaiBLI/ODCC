@@ -98,10 +98,9 @@
 
     <label>Language
       <select name="language">
-        <option value="9" selected>9 - Dutch</option>
-        <option value="0">0 - Unknown</option>
-        <option value="5">5 - English</option>
-        <option value="8">8 - German</option>
+        {% for code, name in languages %}
+        <option value="{{ code }}" {% if code == 9 %}selected{% endif %}>{{ code }} - {{ name }}</option>
+        {% endfor %}
       </select>
     </label>
 
