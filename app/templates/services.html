@@ -10,10 +10,13 @@
     <h2>Service Manager</h2>
     <a class="button orange" href="/services/new">+ Add Service</a>
   </div>
+  {% include "_banners.html" %}
 
   <div class="service-cards service-cards-wide">
     {% for s in mux.services %}
-    <article class="service-card service-card-pro">
+    {% set secondary = is_secondary(s) %}
+    {% set primary = find_primary(mux.services, s) if secondary else none %}
+    <article class="service-card service-card-pro{% if secondary %} od-secondary{% endif %}">
       <div class="service-card-logo">{{ loop.index }}</div>
 
       <div class="service-audio-meter" data-encoder-index="{{ loop.index }}">
@@ -35,15 +38,24 @@
 
       <div class="service-card-main">
         <h3>{{ s.name }}</h3>
+        {% set st = schedule_status(s) %}
+        {% if secondary %}
+        <p data-component-role>↳ Secondary of {{ primary.name if primary else "a missing service" }} · {{ st.text }}</p>
+        {% elif st.text != "On air 24/7" %}
+        <p data-component-role>{{ s.service_id }} · {{ st.text }}</p>
+        {% else %}
         <p>{{ s.shortlabel }} · Service ID {{ s.service_id }}</p>
+        {% endif %}
 
         <div class="card-badges">
           <span>{% if broadcast_mode(s) == 'dab' %}DAB / MP2{% else %}DAB+ / AAC{% endif %}</span>
           <span>{{ s.bitrate }} kbps</span>
           <span>{{ protection_label(s) }}</span>
           <span>ZMQ {{ s.zmq_port }}</span>
+          {% if not secondary %}
           <span>PTY {{ s.pty }}</span>
           <span>LANG {{ s.language }}</span>
+          {% endif %}
         </div>
       </div>
 
@@ -58,5 +70,12 @@
     {% endfor %}
   </div>
 </section>
+<style>
+  /* Secondary components sit under their primary service. */
+  .service-card.od-secondary .od34a-service-text b::before,
+  .service-card.od-secondary .service-card-main h3::before { content: "↳ "; opacity: .6; }
+  .service-card.od-secondary .od34a-service-cell,
+  .service-card.od-secondary .service-card-main { padding-left: 22px; }
+</style>
 <script src="/static/js/service-audio-meters.js?v=40ms"></script>
 {% endblock %}

@@ -21,6 +21,21 @@ All notable ODCC release changes are documented here.
 - **ZMQ output** can be switched off per ensemble (on by default). Its port is then free. ODCC
   refuses a config with ZMQ and EDI both off and no ETI TCP port.
 - United States and Canada in the multiplex page's country list.
+- **Secondary service components**: tick "This is a secondary component" on a service and
+  pick its primary. Radios list it under the primary service (like BBC Radio 4's Daily
+  Service), which gives it its service ID, PTY and language; it has its own label (FIG 1/4),
+  subchannel, encoder and PAD. It is written after the primary's component in dabmux.conf.
+- **On-air hours** for every service: 24/7 (the default), or time slots by weekday and time
+  range, repeating every N weeks, with optional start and end dates. A new secondary
+  component starts off air until it is given hours.
+- New `odcc-scheduler` daemon: off air, it disables the service's subchannel input over
+  ODR-DabMux's telnet remote control (`set sub_radioN enable 0`) and stops its encoder; on
+  air, it starts the encoder and enables the input. The service stays in the ensemble, so
+  radios still list it, and the mux is never restarted. Scheduled encoders no longer start
+  on their own.
+- Capacity: CU on air now, off air now, and the peak on air at once by the schedules, on
+  the dashboard and the config page. Off-air services keep their subchannel, so the
+  allocated total stays what ODR-DabMux reserves and checks.
 
 ### Fixed
 - Stream URLs containing `%` (such as BBC `...audio%3d96000...`) broke the supervisor config;

@@ -56,7 +56,11 @@ function parseService(card,index){
   const pty=texts.find(e=>/\bPTY\s*\d+/i.test(txt(e)));
   const lang=texts.find(e=>/\bLANG\s*\d+/i.test(txt(e)));
 
-  return {logo,meter,ready,edit,del,name,sid,bitrate,eep,zmq,pty,lang,index};
+  // A line marked data-component-role (secondary component, or on-air hours) replaces
+  // the plain service ID under the name.
+  const role=card.querySelector("[data-component-role]");
+
+  return {logo,meter,ready,edit,del,name,sid,bitrate,eep,zmq,pty,lang,index,role};
 }
 
 function cell(cls){
@@ -85,7 +89,7 @@ function rebuildCard(card,index){
   const nb=document.createElement("b");
   nb.textContent=d.name ? txt(d.name) : "Service "+index;
   const ns=document.createElement("span");
-  ns.textContent=d.sid ? txt(d.sid) : "";
+  ns.textContent=d.role ? txt(d.role) : (d.sid ? txt(d.sid) : "");
   serviceText.append(nb,ns);
   svc.appendChild(serviceText);
 

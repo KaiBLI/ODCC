@@ -155,6 +155,10 @@ def ensemble_errors(project):
 
         errors += [f"{label}: {e}" for e in output_errors(mux)]
 
+        # Imported here: components imports project, which imports this module.
+        from .components import component_errors
+        errors += [f"{label}: {e}" for e in component_errors(mux)]
+
         sids = {}
         for pos, service in enumerate(mux.get("services") or [], 1):
             sid = str(service.get("service_id") or "").strip().lower()

@@ -10,7 +10,7 @@ import importlib
 import sys
 
 for _name in ("project", "protection", "codec_rules", "capacity", "dabmux", "audioenc_config",
-              "pad_dashboard", "dls_rotation"):
+              "pad_dashboard", "dls_rotation", "schedule", "components", "dabmux_rc"):
     importlib.import_module(f"app.core.{_name}")
 
 for _name, _mod in list(sys.modules.items()):

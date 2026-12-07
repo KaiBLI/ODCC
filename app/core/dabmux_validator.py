@@ -73,10 +73,14 @@ def analyze_dabmux_conf(path: Path, expected_ecc=None, country=None):
     ok(f"{subchannels} subchannels found") if subchannels > 0 else err("no subchannels found")
     ok(f"{components} components found") if components > 0 else err("no components found")
 
-    if services and subchannels and services != subchannels:
-        warn(f"number of services ({services}) does not match subchannels ({subchannels})")
-    if services and components and services != components:
-        warn(f"number of services ({services}) does not match components ({components})")
+    # Each component links one service to one subchannel. A service with secondary
+    # components has more than one, so there can be more components than services.
+    if subchannels and components and subchannels != components:
+        warn(f"number of components ({components}) does not match subchannels ({subchannels})")
+    if services and components and services > components:
+        warn(f"{services - components} service(s) without a component")
+    if components > services:
+        ok(f"{components - services} secondary component(s) found")
 
     if re.search(r'^\s*tist\s+true', text, re.I | re.M):
         ok("SFN/TIST is on")

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from .codec_rules import dabmode_args, require_valid_services, service_stereo_mode
 from .project import all_services, migrate_project, service_number
+from .schedule import is_scheduled
 
 SUPERVISOR_CONF = Path("/etc/supervisor/conf.d/odcc-audioenc.conf")
 TMP_CONF = Path("/tmp/odcc-audioenc.conf")
@@ -146,12 +147,15 @@ def generate_supervisor_config(project):
             continue
 
         e = encoder_defaults(service, i)
+        # A scheduled service's encoder is started and stopped by odcc-scheduler, so it
+        # doesn't start on its own and then run while the service is off air.
+        autostart = e["autostart"] and not is_scheduled(service)
         lines += [
             f"[program:{name}]",
             # supervisor expands %(name)s in its config: a literal % (as in "%3d" in a URL) must be %%.
             f"command={command.replace('%', '%%')}",
             "user=odr",
-            f"autostart={'true' if e['autostart'] else 'false'}",
+            f"autostart={'true' if autostart else 'false'}",
             f"autorestart={'true' if e['restart_on_fault'] else 'false'}",
             "startsecs=3",
             "startretries=20",
@@ -215,7 +219,9 @@ def encoder_states(project, status_text, mux_index=0):
         else:
             state = states[name]
             reason = ""
-            if state == "STOPPED" and not e["autostart"]:
+            if state == "STOPPED" and is_scheduled(service):
+                reason = "Scheduled service: the scheduler starts this encoder when the service goes on air."
+            elif state == "STOPPED" and not e["autostart"]:
                 reason = "Auto start is disabled for this encoder: use Start All, or enable Auto start."
             elif state in ("FATAL", "BACKOFF", "EXITED"):
                 reason = f"Keeps failing: see logs/{name}.err."

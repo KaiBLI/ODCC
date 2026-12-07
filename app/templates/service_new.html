@@ -11,16 +11,12 @@
     <span class="tag">Basic mode</span>
   </div>
 
-  {% if request.query_params.get('error') %}
-  <div class="form-error" style="margin:0 0 12px;padding:10px 12px;border:1px solid #c0392b;border-radius:6px;color:#c0392b;">
-    {{ request.query_params.get('error') }}
-  </div>
-  {% endif %}
+  {% include "_banners.html" %}
 
   <form method="post" action="/services/new/save" class="form-grid" data-dab-form data-sample-rate="48000" data-channels="2" data-mp2-stereo-mode="joint">
     <input type="hidden" name="mux" value="{{ mux.id }}">
-    <label>Service name
-      <input name="name" value="New Service">
+    <label>Service name / component label
+      <input name="name" value="New Service" maxlength="{{ label_max }}">
     </label>
 
     <label>Short label
@@ -115,6 +111,10 @@
       </select>
     </label>
 
+    {% with svc = {}, new = true, has_secondaries = false %}
+    {% include "_service_role_schedule.html" %}
+    {% endwith %}
+
     <div class="form-actions">
       <button class="button orange">Create Service</button>
       <a class="button" href="/services">Cancel</a>
@@ -123,5 +123,6 @@
 
 <script>window.ODCC_FORM_RULES = {{ form_rules|tojson }};</script>
 <script src="/static/js/dab-form.js?v=codec1"></script>
+<script src="/static/js/schedule-editor.js?v=2"></script>
 </section>
 {% endblock %}

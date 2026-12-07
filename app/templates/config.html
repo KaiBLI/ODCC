@@ -18,9 +18,11 @@
       <div class="validate-item ok">✓ ECC <b>{{ mux.ecc }}</b></div>
       <div class="validate-item ok">✓ Services <b>{{ mux.services|length }}</b></div>
       <div class="validate-item ok">✓ Subchannels <b>{{ mux.services|length }}</b></div>
-      <div class="validate-item ok">✓ Components <b>{{ mux.services|length }}</b></div>
+      <div class="validate-item ok">✓ Components <b>{{ mux.services|length }}</b>{% set n_secondary = mux.services|selectattr("primary")|list|length %}{% if n_secondary %} ({{ n_secondary }} secondary){% endif %}</div>
       {% set ports = mux_ports(mux) %}
-      <div class="validate-item {{ 'ok' if not capacity.over_capacity else 'bad' }}">{{ '✓' if not capacity.over_capacity else '✗' }} Capacity <b>{{ capacity.used }} / {{ capacity.total }} CU</b></div>
+      <div class="validate-item {{ 'ok' if not capacity.over_capacity else 'bad' }}">{{ '✓' if not capacity.over_capacity else '✗' }} Capacity allocated <b>{{ capacity.used }} / {{ capacity.total }} CU</b></div>
+      <div class="validate-item ok">✓ On air now <b>{{ capacity.on_air_cu }} CU</b>{% if capacity.off_air_cu %} · off air {{ capacity.off_air_cu }} CU{% endif %}</div>
+      <div class="validate-item {{ 'ok' if not capacity.peak_over_capacity else 'bad' }}" title="{{ capacity.peak_on_air_services|join(', ') }}">{{ '✓' if not capacity.peak_over_capacity else '✗' }} Peak on air <b>{{ capacity.peak_on_air_cu }} CU</b>{% if capacity.peak_on_air_at %} ({{ capacity.peak_on_air_at }}){% endif %}</div>
       <div class="validate-item ok">✓ ZMQ Output <b>{{ ports.output if zmq_output_enabled(mux) else "off" }}</b></div>
       {% set edi = edi_settings(mux) %}
       <div class="validate-item ok">✓ EDI Output <b>{% if not edi_output_enabled(mux) %}off{% else %}{% if edi.tcp_port %}TCP {{ edi.tcp_port }}{% endif %}{% if edi.tcp_port and edi.udp_destination %} · {% endif %}{% if edi.udp_destination %}UDP {{ edi.udp_destination }}:{{ edi.udp_port }}{% endif %}{% endif %}</b></div>
