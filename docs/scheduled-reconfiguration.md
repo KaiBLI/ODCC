@@ -14,25 +14,30 @@ try this on a test frequency first.
      and the mux switches about 5 s later. The lead is set in CIFs of 24 ms: 1 to 230, default 220.
    - **Splice**: the mux switches at the next 20-CIF boundary, with no signalling.
 
-   Saving restarts the mux once: its config gains `reconfig-counter 0` (FIG 0/7), and services with an
-   off-air size start at that size. Adding, changing or removing an off-air size later also changes the
+   Saving restarts the mux once: its config gains `reconfig-counter 0` (FIG 0/7), and services that
+   shrink while off air start at the off-air size. Ticking or unticking that later also changes the
    config, so it restarts the mux as well. Changing bitrate slots doesn't.
 3. On a service's edit page, under **Bitrate schedule**:
    - **Bitrate slots**: days, a time range, repeat and dates, like on-air hours, plus the bitrate,
      protection profile and protection level to use during the slot. Outside every slot the service uses
      its normal bitrate and protection. Where slots overlap, the first one wins.
    - **Shrink the sub-channel while off air**: only for a service with on-air hours. While it is off air,
-     its sub-channel shrinks to this size, and grows back when it goes on air. This takes precedence over
-     the slots. The smallest sizes are 32 kbps UEP 5 (16 CU) for MP2 at 48 kHz, and 8 kbps EEP 4-A (4 CU)
-     for DAB+.
+     its sub-channel shrinks to 8 kbps EEP 4-A (4 CU), the smallest size there is, and grows back to its
+     normal size (or its bitrate slot's) when it goes on air. This takes precedence over the slots. There
+     is nothing to choose: the size is the same for every service.
+
+     An MP2 service stays an MPEG audio sub-channel while off air; only its size changes. ODR-DynamicDabMux
+     can't change a sub-channel's type (MP2 to DAB+), which would also change its FIG 0/2 and the input it
+     feeds, and DAB+ would save nothing: 8 kbps EEP 4-A is 4 CU either way. 8 kbps is a valid MPEG Layer II
+     bitrate (at 24 kHz), and no audio goes through the sub-channel while its input is disabled.
 
 Each slot's bitrate must be one the encoder can produce for the service's mode, sample rate and channel
 mode, and the bitrate and protection must make a valid pair (EN 300 401 tables).
 
 ODCC refuses to save a schedule that doesn't fit in 864 CU. It checks two totals:
 
-- **Start:** the sub-channels at their start sizes (the off-air size where there is one, otherwise the
-  normal size). Over 864 CU, the mux wouldn't start.
+- **Start:** the sub-channels at their start sizes (the off-air size for services that shrink while off
+  air, otherwise the normal size). Over 864 CU, the mux wouldn't start.
 - **Peak:** the largest total at any moment of the schedules. The Config page shows the peak and when it
   first happens, next to the size now.
 

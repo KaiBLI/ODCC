@@ -1,9 +1,7 @@
-{# Bitrate slots and off-air size (runtime reconfiguration, ODR-DynamicDabMux). Used by the service edit form.
+{# Bitrate slots and off-air shrinking (runtime reconfiguration, ODR-DynamicDabMux). Used by the service edit form.
    Needs: svc (the service), mux. #}
 {% set rc = svc.reconfig or {} %}
 {% set rslots = rc.slots or [] %}
-{% set off = rc.off_air or {} %}
-{% set mode = broadcast_mode(svc) %}
 {% set enabled = reconfig_enabled(mux) %}
 <fieldset class="odcc-reconfig" data-reconfig style="grid-column:1/-1;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:12px 14px;">
   <legend><b>Bitrate schedule</b> <small style="opacity:.7;">(ODR-DynamicDabMux)</small></legend>
@@ -71,35 +69,11 @@
 
   <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(127,127,127,.2);">
     <label style="display:flex;gap:8px;align-items:center;">
-      <input type="checkbox" name="offair_enabled" data-offair-toggle {% if rc.off_air %}checked{% endif %}>
+      <input type="checkbox" name="offair_enabled" {% if rc.off_air %}checked{% endif %}>
       Shrink the sub-channel while off air
     </label>
-    <div data-offair-fields style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-top:8px;">
-      {% set oprof = off.protection_profile or service_profile(svc) %}
-      <label>Bitrate
-        <select name="offair_bitrate">
-          {% for b in all_bitrate_options(off.bitrate) %}
-          <option value="{{ b }}" {% if (off.bitrate or (32 if mode == 'dab' else 8))|int == b %}selected{% endif %}>{{ b }} kbps</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Profile
-        <select name="offair_profile">
-          {% for p, text in [("UEP", "UEP (MP2 only)"), ("EEP_A", "EEP-A"), ("EEP_B", "EEP-B")] %}
-          <option value="{{ p }}" {% if oprof == p %}selected{% endif %}>{{ text }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label>Level
-        <select name="offair_protection">
-          {% for l in range(1, 6) %}
-          <option value="{{ l }}" {% if (off.protection or (5 if oprof == 'UEP' else 4))|int == l %}selected{% endif %}>{{ l }}</option>
-          {% endfor %}
-        </select>
-      </label>
-    </div>
     <p style="margin:6px 0 0;opacity:.75;font-size:.9em;">Only for a service with on-air hours. While it is off air its sub-channel
-      shrinks to this size, freeing capacity for other services' bitrate slots; it grows back when the service goes on air.
-      The smallest sizes are 32 kbps UEP 5 (16 CU) for MP2 at 48 kHz and 8 kbps EEP 4-A (4 CU) for DAB+.</p>
+      shrinks to 8 kbps EEP 4-A (4 CU), the smallest there is, freeing capacity for other services' bitrate slots. When the
+      service goes on air it grows back to the bitrate and protection above, or its bitrate slot's.</p>
   </div>
 </fieldset>

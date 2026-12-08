@@ -38,8 +38,8 @@ All notable ODCC release changes are documented here.
   allocated total stays what ODR-DabMux reserves and checks.
 - **Scheduled runtime reconfiguration** (experimental, needs ODR-DynamicDabMux): tick
   "Runtime reconfiguration" on the multiplex page, then give services **bitrate slots** (time
-  slots with their own bitrate and protection) and, for services with on-air hours, an
-  **off-air size**. `odcc-scheduler` resizes the sub-channels over the mux's remote control
+  slots with their own bitrate and protection) and, for services with on-air hours,
+  **shrink while off air** (to 8 kbps EEP 4-A, 4 CU, for MP2 and DAB+ alike). `odcc-scheduler` resizes the sub-channels over the mux's remote control
   (`reconfig_stage` / `reconfig_apply`, announce or splice) without restarting the mux, and
   restarts each changed encoder at its new bitrate once the mux has switched. ODCC refuses a
   schedule that needs more than 864 CU at any moment. See `docs/scheduled-reconfiguration.md`.

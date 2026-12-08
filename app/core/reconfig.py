@@ -15,9 +15,15 @@ Two things change a service's size over time:
 * bitrate slots: service["reconfig"]["slots"], time slots like the on-air hours (see
   schedule.py) that each carry a bitrate, protection profile and protection level. Outside
   every slot the service uses its normal settings. Where slots overlap, the first one wins.
-* off-air size: service["reconfig"]["off_air"], the size of a scheduled service's
-  sub-channel while it is off air (its input is disabled and its encoder stopped anyway), so
-  its capacity is free for others. It takes precedence over the slots.
+* off-air shrink: service["reconfig"]["off_air"] = True. While a scheduled service is off
+  air (its input disabled and its encoder stopped), its sub-channel shrinks to OFF_AIR_SIZE so
+  its capacity is free for others. It takes precedence over the slots. On air it returns to
+  its normal size, or its bitrate slot's.
+
+The off-air size is fixed: 8 kbps EEP 4-A, 4 CU, the smallest sub-channel there is. It is used
+for MP2 services too. The sub-channel stays MPEG audio (ODR-DynamicDabMux can't change a
+sub-channel's type, and FIG 0/2 would have to change with it); 8 kbps is a valid Layer II
+bitrate (24 kHz), and with the input disabled no audio goes through it anyway.
 
 The mux starts with each sub-channel at its start size (the off-air size if it has one,
 otherwise the normal size) and odcc-scheduler resizes it from there. The ensemble must fit in
@@ -33,7 +39,7 @@ from pathlib import Path
 
 from .project import service_number
 from .protection import (
-    DAB,
+    EEP_A,
     normalize_broadcast_mode,
     normalize_profile,
     protection_error,
@@ -68,6 +74,9 @@ class ReconfigError(ValueError):
 
 
 Size = namedtuple("Size", "bitrate profile protection")
+
+# The sub-channel size of every service while off air: 4 CU.
+OFF_AIR_SIZE = Size(8, EEP_A, 4)
 
 
 def size_cu(size):
@@ -161,17 +170,9 @@ def _audio_error(service, size):
             or channel_mode_error(mode, service_channels(service), stereo, size.bitrate, sr))
 
 
-def _check_size(service, size, audio=True):
+def _check_size(service, size):
     mode = normalize_broadcast_mode(service)
-    error = protection_error(mode, size.profile, size.protection, size.bitrate)
-    if not error:
-        if audio:
-            error = _audio_error(service, size)
-        else:
-            from .codec_rules import audio_format_error, service_sample_rate
-            # No audio while off air, but ODR-DynamicDabMux still refuses an MPEG sub-channel
-            # size Layer II has no bitrate for.
-            error = audio_format_error(mode, size.bitrate, service_sample_rate(service)) if mode == DAB else None
+    error = protection_error(mode, size.profile, size.protection, size.bitrate) or _audio_error(service, size)
     if error:
         raise ReconfigError(error)
 
@@ -193,14 +194,9 @@ def normalize_reconfig(raw, service):
         clean.update(_size_dict(size))
         slots.append(clean)
     out = {"slots": slots}
-    off = raw.get("off_air")
-    if off:
-        try:
-            size = _size_from(off, service)
-            _check_size(service, size, audio=False)
-        except ReconfigError as e:
-            raise ReconfigError(f"off-air size: {e}")
-        out["off_air"] = _size_dict(size)
+    # Older projects stored a chosen size here: any value but false/empty now means "shrink".
+    if raw.get("off_air"):
+        out["off_air"] = True
     return out
 
 
@@ -216,11 +212,11 @@ def has_slots(service):
 
 
 def off_air_size(service):
-    """The off-air size if the service has one and is scheduled (a 24/7 service is never off air)."""
-    off = _clean(service).get("off_air")
-    if not off or not is_scheduled(service):
+    """OFF_AIR_SIZE if the service shrinks off air and is scheduled (a 24/7 service is never
+    off air), else None."""
+    if not _clean(service).get("off_air") or not is_scheduled(service):
         return None
-    return _size_from(off, service)
+    return OFF_AIR_SIZE
 
 
 def _slot_service(slot):
@@ -357,7 +353,7 @@ def capacity(mux, now=None):
 
 
 def reconfig_errors(mux, now=None):
-    """Problems with an ensemble's bitrate slots and off-air sizes, as readable lines."""
+    """Problems with an ensemble's bitrate slots and off-air shrinking, as readable lines."""
     errors = []
     services = mux.get("services") or []
     used = False

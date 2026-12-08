@@ -392,7 +392,7 @@ def _schedule_from_form(form):
 
 
 def _reconfig_from_form(form, service):
-    """Bitrate slots (rslot_*_N) and off-air size (offair_*) from the form. Raises ReconfigError."""
+    """Bitrate slots (rslot_*_N) and off-air shrinking (offair_enabled) from the form. Raises ReconfigError."""
     rows = sorted({int(m.group(1)) for key in form.keys() for m in [re.match(r"rslot_start_(\d+)$", key)] if m})
     slots = []
     for i in rows:
@@ -414,11 +414,7 @@ def _reconfig_from_form(form, service):
         })
     raw = {"slots": slots}
     if form.get("offair_enabled") == "on":
-        raw["off_air"] = {
-            "bitrate": form.get("offair_bitrate"),
-            "protection_profile": form.get("offair_profile"),
-            "protection": form.get("offair_protection"),
-        }
+        raw["off_air"] = True
     return normalize_reconfig(raw, service)
 
 

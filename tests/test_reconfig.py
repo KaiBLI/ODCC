@@ -58,7 +58,7 @@ def _mux(enabled=True, services=None):
             "services": services if services is not None else [
                 mp2(1, reconfig={"slots": [night()]}),
                 mp2(2, bitrate=192, schedule=weekend_only(),
-                    reconfig={"off_air": {"bitrate": 32, "protection_profile": "UEP", "protection": 5}}),
+                    reconfig={"off_air": True}),
             ]}
 
 
@@ -80,15 +80,21 @@ class SizeTests(unittest.TestCase):
     def test_off_air_size_wins_over_slots(self):
         s = mp2(2, schedule=weekend_only(), reconfig={
             "slots": [night(64, days=range(7))],
-            "off_air": {"bitrate": 32, "protection_profile": "UEP", "protection": 5}})
-        self.assertEqual(size_at(s, at(0, 23)), Size(32, "UEP", 5))       # off air
+            "off_air": True})
+        self.assertEqual(size_at(s, at(0, 23)), Size(8, "EEP_A", 4))      # off air
         self.assertEqual(size_at(s, at(5, 15)), Size(128, "UEP", 3))      # on air, normal
         self.assertEqual(audio_size(s, at(0, 23)), Size(64, "UEP", 3))    # what the encoder uses
-        self.assertEqual(start_size(s), Size(32, "UEP", 5))
+        self.assertEqual(start_size(s), Size(8, "EEP_A", 4))
+        self.assertEqual(size_cu(start_size(s)), 4)
         self.assertEqual(size_reason(s, at(0, 23)), "off air")
 
+    def test_off_air_size_is_the_same_for_dab_plus(self):
+        s = mp2(2, schedule=weekend_only(), reconfig={"off_air": True}, broadcast_mode="dabplus",
+                protection_profile="EEP_A", encoder={"codec": "aacplus", "bitrate": 96})
+        self.assertEqual(size_at(s, at(0, 23)), Size(8, "EEP_A", 4))
+
     def test_off_air_size_ignored_for_a_24_7_service(self):
-        s = mp2(2, reconfig={"off_air": {"bitrate": 32, "protection_profile": "UEP", "protection": 5}})
+        s = mp2(2, reconfig={"off_air": True})
         self.assertEqual(size_at(s, at(0, 3)), Size(128, "UEP", 3))
         self.assertEqual(start_size(s), Size(128, "UEP", 3))
 
@@ -118,10 +124,11 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ReconfigError, "bitrate slot 2: start"):
             normalize_reconfig({"slots": [night(), dict(night(), start="25:99")]}, mp2(1))
 
-    def test_off_air_size_is_checked(self):
-        with self.assertRaisesRegex(ReconfigError, "off-air size: UEP is only available for MP2"):
-            normalize_reconfig({"off_air": {"bitrate": 8, "protection_profile": "UEP", "protection": 5}},
-                               {"bitrate": 96, "broadcast_mode": "dabplus"})
+    def test_old_chosen_off_air_size_becomes_the_fixed_one(self):
+        old = {"off_air": {"bitrate": 32, "protection_profile": "UEP", "protection": 5}}
+        self.assertEqual(normalize_reconfig(old, mp2(2)), {"slots": [], "off_air": True})
+        s = mp2(2, schedule=weekend_only(), reconfig=old)
+        self.assertEqual(size_at(s, at(0, 23)), Size(8, "EEP_A", 4))
 
     def test_peak_over_864_is_an_error(self):
         # Four 384 kbps UEP 3 slots (280 CU each) at once.
@@ -146,7 +153,7 @@ class ValidationTests(unittest.TestCase):
 
 class CapacityTests(unittest.TestCase):
     def test_peak_follows_the_schedules(self):
-        # Radio 1: 96 CU (128 UEP 3), 48 CU at night. Radio 2: 140 CU on air at weekends, 16 CU off air.
+        # Radio 1: 96 CU (128 UEP 3), 48 CU at night. Radio 2: 140 CU on air at weekends, 4 CU off air.
         peak, when, sizes = peak_allocated(_mux()["services"], at(0, 12))
         self.assertEqual(peak, 96 + 140)
         self.assertEqual(when, at(5, 14))
@@ -154,8 +161,8 @@ class CapacityTests(unittest.TestCase):
 
     def test_summary(self):
         summary = get_capacity_summary(0, {"multiplexes": [_mux()]}, now=at(0, 23))
-        self.assertEqual(summary["used"], 96 + 16)                 # start sizes
-        self.assertEqual(summary["reconfig"]["now_cu"], 48 + 16)
+        self.assertEqual(summary["used"], 96 + 4)                 # start sizes
+        self.assertEqual(summary["reconfig"]["now_cu"], 48 + 4)
         self.assertEqual(summary["reconfig"]["peak_cu"], 96 + 140)
         self.assertFalse(summary["over_capacity"])
         self.assertIsNone(get_capacity_summary(0, {"multiplexes": [_mux(enabled=False)]})["reconfig"])
@@ -166,7 +173,8 @@ class DabmuxConfTests(unittest.TestCase):
         conf = generate_dabmux(_mux())
         subs = _blocks(conf, "subchannels", "sub_")
         self.assertEqual(subs["sub_radio1"]["bitrate"], "128")
-        self.assertEqual((subs["sub_radio2"]["bitrate"], subs["sub_radio2"]["protection"]), ("32", "5"))
+        self.assertEqual((subs["sub_radio2"]["bitrate"], subs["sub_radio2"]["protection-profile"],
+                          subs["sub_radio2"]["protection"]), ("8", "EEP_A", "4"))
         self.assertIn("    reconfig-counter 0\n", conf)
 
     def test_stock_mux_gets_the_normal_sizes(self):
@@ -262,7 +270,7 @@ class SchedulerTests(unittest.TestCase):
     def setUp(self):
         self.dabmux = FakeDynamicDabMux(
             {"sub_radio1": True, "sub_radio2": True},
-            {"sub_radio1": "128:UEP:3", "sub_radio2": "32:UEP:5"})
+            {"sub_radio1": "128:UEP:3", "sub_radio2": "8:EEP_A:4"})
         self.addCleanup(self.dabmux.close)
         mux = _mux()
         mux["ports"]["telnet"] = self.dabmux.port
@@ -326,7 +334,7 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(self.programs["odcc-audioenc-radio2"], "RUNNING")
         self.assertNotIn(("restart", "odcc-audioenc-radio2"), self.calls)   # started, not restarted
         self.tick(at(5, 18, 1))      # off air again: shrinks
-        self.assertEqual(self.dabmux.applied[-1], ("announce:220", {"sub_radio2": "32:UEP:5"}))
+        self.assertEqual(self.dabmux.applied[-1], ("announce:220", {"sub_radio2": "8:EEP_A:4"}))
         self.assertEqual(self.programs["odcc-audioenc-radio2"], "STOPPED")
 
     def test_mux_restart_resizes_again(self):

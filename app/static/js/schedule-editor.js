@@ -93,12 +93,6 @@ function startReconfig(){
   const root = document.querySelector("[data-reconfig]");
   if(!root) return;
   startSlots(root);
-  const toggle = root.querySelector("[data-offair-toggle]");
-  const fields = root.querySelector("[data-offair-fields]");
-  if(!toggle || !fields) return;
-  function apply(){ setDisabled(fields, !toggle.checked); }
-  toggle.addEventListener("change", apply);
-  apply();
 }
 
 function start(){ startRole(); startSchedule(); startReconfig(); }
