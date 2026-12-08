@@ -8,7 +8,8 @@ uses it to switch a subchannel's ZMQ input on and off without restarting the mux
 
 ODR-DynamicDabMux also takes a service's place in the service list:
 
-    set srv_radio3 hidden 1     -> "ok"
+    set srv_radio3 hidden 1     -> "ok"     (a service)
+    set comp_radio4 hidden 1    -> "ok"     (a secondary component, on its own)
     get srv_radio3 hidden       -> "1" / "0"
 
 The module name is the subchannel's block name in dabmux.conf. The server listens on
@@ -85,8 +86,8 @@ class RemoteControl:
         self.set(subchannel, "enable", 1 if enabled else 0)
 
     def service_hidden(self, service):
-        """ODR-DynamicDabMux only: whether the service (srv_radioN) is out of the service
-        list. The applied state, which follows a set within 480 ms (later while an announced
+        """ODR-DynamicDabMux only: whether the service (srv_radioN) or secondary component
+        (comp_radioN) is out of the service list. The applied state, which follows a set within 480 ms (later while an announced
         reconfiguration is pending)."""
         reply = self.get(service, "hidden")
         if reply in ("1", "true"):

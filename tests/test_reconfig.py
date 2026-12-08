@@ -16,7 +16,7 @@ from core.capacity import get_capacity_summary  # noqa: E402
 from core.dabmux import generate_dabmux  # noqa: E402
 from core.ensembles import ensemble_errors  # noqa: E402
 from core.reconfig import (  # noqa: E402
-    ReconfigError, Size, apply_argument, audio_size, hidden_at, hide_group, normalize_reconfig, peak_allocated,
+    ReconfigError, Size, apply_argument, audio_size, can_drop, hidden_at, normalize_reconfig, peak_allocated,
     reconfig_errors, size_at, size_cu, size_reason, stage_value, start_size,
 )
 from tests.test_secondary_components import FakeDabMux, _blocks  # noqa: E402
@@ -166,33 +166,38 @@ class HiddenServiceTests(unittest.TestCase):
         return _mux(services=list(services))
 
     def test_scheduled_primary_is_hidden_off_air_only(self):
-        s = mp2(2, schedule=weekend_only())
+        s = mp2(2, schedule=weekend_only(), reconfig={"off_air": True})
         m = self._mux(s)
         self.assertTrue(hidden_at(m, s, at(0, 12)))
         self.assertFalse(hidden_at(m, s, at(5, 15)))
 
+    def test_not_without_drop_while_off_air(self):
+        s = mp2(2, schedule=weekend_only())
+        self.assertFalse(hidden_at(self._mux(s), s, at(0, 12)))
+
     def test_24_7_service_is_never_hidden(self):
-        s = mp2(1)
+        s = mp2(1, reconfig={"off_air": True})
         self.assertFalse(hidden_at(self._mux(s), s, at(0, 12)))
 
     def test_not_without_runtime_reconfiguration(self):
-        s = mp2(2, schedule=weekend_only())
+        s = mp2(2, schedule=weekend_only(), reconfig={"off_air": True})
         self.assertFalse(hidden_at(_mux(enabled=False, services=[s]), s, at(0, 12)))
 
-    def test_primary_stays_listed_while_a_secondary_is_on_air(self):
-        p = mp2(1, schedule=weekend_only())
-        c = mp2(2, primary=1, schedule={"always_on": False, "slots": [
-            {"days": [0], "start": "09:00", "end": "10:00"}]})
+    def test_primary_with_secondaries_is_never_dropped(self):
+        p = mp2(1, schedule=weekend_only(), reconfig={"off_air": True})
+        c = mp2(2, primary=1, schedule=weekend_only())
         m = self._mux(p, c)
-        self.assertEqual(hide_group(m, p), [p, c])
-        self.assertEqual(hide_group(m, c), [])                  # components aren't hidden on their own
-        self.assertFalse(hidden_at(m, p, at(0, 9, 30)))         # the component is on air
-        self.assertTrue(hidden_at(m, p, at(0, 12)))             # both off air
+        self.assertFalse(can_drop(m, p))
+        self.assertFalse(hidden_at(m, p, at(0, 12)))            # both off air: still listed
 
-    def test_24_7_secondary_keeps_the_primary_listed(self):
-        p = mp2(1, schedule=weekend_only())
-        c = mp2(2, primary=1)
-        self.assertFalse(hidden_at(self._mux(p, c), p, at(0, 12)))
+    def test_secondary_component_is_dropped_on_its_own(self):
+        p = mp2(1)                                              # 24/7
+        c = mp2(2, primary=1, schedule=weekend_only(), reconfig={"off_air": True})
+        m = self._mux(p, c)
+        self.assertTrue(can_drop(m, c))
+        self.assertTrue(hidden_at(m, c, at(0, 12)))
+        self.assertFalse(hidden_at(m, c, at(5, 15)))
+        self.assertFalse(hidden_at(m, p, at(0, 12)))
 
 
 class CapacityTests(unittest.TestCase):
@@ -450,6 +455,24 @@ class SchedulerTests(unittest.TestCase):
         log = (self.tmp / "log.txt").read_text()
         self.assertEqual(log.count("cannot hide srv_radio2"), 1)
         self.assertFalse(self.dabmux.inputs["sub_radio2"])           # the rest still works
+
+    def test_secondary_component_is_hidden_with_its_comp_block(self):
+        services = self.project["multiplexes"][0]["services"]
+        services[1]["primary"] = 1                       # Radio 2 becomes a component of Radio 1
+        self.dabmux.hidden["comp_radio2"] = False
+        self.tick(at(0, 12))
+        self.assertTrue(self.dabmux.hidden["comp_radio2"])
+        self.assertFalse(self.dabmux.hidden["srv_radio1"])
+        self.assertFalse(self.dabmux.hidden["srv_radio2"])                 # never touched
+        self.assertNotIn("set srv_radio2 hidden 1", self.dabmux.commands)
+        self.tick(at(5, 14, 1))
+        self.assertFalse(self.dabmux.hidden["comp_radio2"])
+
+    def test_service_without_drop_stays_listed(self):
+        self.project["multiplexes"][0]["services"][1].pop("reconfig")
+        self.tick(at(0, 12))
+        self.assertFalse(self.dabmux.hidden["srv_radio2"])
+        self.assertFalse(self.dabmux.inputs["sub_radio2"])           # still off air: silence
 
     def test_stock_mux_is_left_alone(self):
         self.project["multiplexes"][0]["reconfig"]["enabled"] = False

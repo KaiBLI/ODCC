@@ -29,8 +29,8 @@ from core.components import (
 )
 from core.schedule import DAY_NAMES, ScheduleError, describe_slot, normalize_schedule
 from core.reconfig import (
-    MAX_LEAD_CIFS, ReconfigError, describe_size, normalize_reconfig, reconfig_enabled, reconfig_settings,
-    size_at, size_reason,
+    MAX_LEAD_CIFS, ReconfigError, can_drop, describe_size, normalize_reconfig, reconfig_enabled,
+    reconfig_settings, size_at, size_reason,
 )
 from core.reconfig import capacity as reconfig_capacity
 from core.schedule import status as schedule_status
@@ -83,6 +83,7 @@ templates.env.globals["zmq_output_enabled"] = zmq_output_enabled
 templates.env.globals["edi_output_enabled"] = edi_output_enabled
 templates.env.globals["edi_settings"] = edi_settings
 templates.env.globals["reconfig_enabled"] = reconfig_enabled
+templates.env.globals["can_drop"] = can_drop
 templates.env.globals["reconfig_settings"] = reconfig_settings
 templates.env.globals["reconfig_capacity"] = reconfig_capacity
 templates.env.globals["max_lead_cifs"] = MAX_LEAD_CIFS
@@ -444,6 +445,10 @@ def _apply_role_and_schedule(s, form, mux):
             return ("This service has secondary components of its own, so it can't become one. "
                     "Move or delete them first.")
         s["primary"] = primary["number"]
+        # A primary with secondary components can't be dropped from the ensemble off air.
+        prc = primary.get("reconfig") or {}
+        if prc.pop("off_air", None) is not None and not prc.get("slots"):
+            primary.pop("reconfig", None)
         s["name"] = str(s.get("name") or "")[:LABEL_MAX]
         # Radios take these from the primary service.
         for key in ("service_id", "pty", "language"):
@@ -505,6 +510,8 @@ async def service_save(index: int, request: Request):
             rc = _reconfig_from_form(form, s)
         except ReconfigError as e:
             return _redirect_with_error(f"/services/edit/{index}", f"Bitrate schedule: {e}.", mux)
+        if not can_drop(mux, s):
+            rc.pop("off_air", None)     # greyed out on the form: a primary with secondary components
         if rc["slots"] or rc.get("off_air"):
             s["reconfig"] = rc
         else:

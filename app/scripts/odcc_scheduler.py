@@ -15,9 +15,9 @@ daemon stopped its encoder, the encoder started again.
 In an ensemble with runtime reconfiguration on (ODR-DynamicDabMux, see core/reconfig.py), it
 also keeps every sub-channel at its scheduled size: bitrate slots and off-air sizes. All the
 changes due at once are staged and applied as one reconfiguration; once the mux has switched,
-encoders whose bitrate changed are restarted at the new one. And off air, a service is dropped
-from the service list (set srv_radioN hidden 1) and put back on air, so radios don't list it
-while it has nothing to play. ODR-DynamicDabMux starts every service listed, so after a mux
+encoders whose bitrate changed are restarted at the new one. And off air, a service with "drop
+from the ensemble while off air" ticked leaves the service list (set srv_radioN hidden 1) and
+is put back on air, so radios don't list it while it has nothing to play. ODR-DynamicDabMux starts every service listed, so after a mux
 restart the off-air ones are hidden again at the next check.
 """
 import json
@@ -38,8 +38,7 @@ RETRY_AFTER = 30       # don't start/stop the same encoder again sooner than thi
 
 sys.path.insert(0, str(APP))
 from core.audioenc_config import parse_status, program_name  # noqa: E402
-from core.components import primaries, primary_number  # noqa: E402
-from core.dabmux import service_module_name, subchannel_name  # noqa: E402
+from core.dabmux import hide_module_name, subchannel_name  # noqa: E402
 from core.dabmux_rc import RemoteControl  # noqa: E402
 from core.ensembles import mux_name, mux_ports  # noqa: E402
 from core.ensembles import program_name as mux_program  # noqa: E402
@@ -326,21 +325,21 @@ class Scheduler:
         return found
 
     def visibility(self, mux, now, hide):
-        """ODR-DynamicDabMux only. hide=True: drop the primary services that should be out of
-        the service list; hide=False: put the others back. Returns {primary number: hidden,
-        or None if unknown} for the services it looked at."""
+        """ODR-DynamicDabMux only. hide=True: drop the services and secondary components that
+        should be out of the service list; hide=False: put the others back. Returns {number:
+        hidden, or None if unknown} for the ones it looked at."""
         found = {}
         if not reconfig_enabled(mux):
             return found
         name = mux_name(mux)
-        todo = [(service_number(p), p) for p in primaries(mux.get("services") or [])]
-        todo = [(n, p) for n, p in todo if n and hidden_at(mux, p, now) == hide]
+        todo = [(service_number(s), s) for s in mux.get("services") or []]
+        todo = [(n, s) for n, s in todo if n and hidden_at(mux, s, now) == hide]
         if not todo:
             return found
         try:
             with RemoteControl(mux_ports(mux)["telnet"]) as rc:
                 for number, service in todo:
-                    module = service_module_name(service)
+                    module = hide_module_name(service)
                     try:
                         if rc.service_hidden(module) != hide:
                             # Repeated until the mux has applied it (get returns the applied state).
@@ -417,11 +416,10 @@ class Scheduler:
             for number, service, on_air in rows:
                 if not on_air:
                     self.encoder(number, service, on_air, states, mono)
-                listed_as = primary_number(service) or number
                 report[str(number)] = {
                     "on_air": on_air,
                     "input_enabled": enabled.get(number),
-                    **({"hidden": hidden[listed_as]} if listed_as in hidden else {}),
+                    **({"hidden": hidden[number]} if number in hidden else {}),
                     "encoder": states.get(program_name(number), "NOT DEPLOYED"),
                     "status": status(service, now)["text"],
                     **({"subchannel": sizes[number]} if number in sizes else {}),

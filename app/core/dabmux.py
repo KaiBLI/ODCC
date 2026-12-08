@@ -1,4 +1,4 @@
-from .components import component_order
+from .components import component_order, is_secondary
 from .ensembles import edi_output_enabled, edi_settings, eti_tcp_port, mux_ports, zmq_output_enabled
 from .project import service_number
 from .protection import mux_type, normalize_broadcast_mode, service_profile  # noqa: F401 (re-exported)
@@ -18,6 +18,16 @@ def subchannel_name(service):
 def service_module_name(service):
     """A primary service's block name in the services section, also its remote-control name."""
     return f"srv_{_clean_key(0, service)}"
+
+
+def component_module_name(service):
+    """The service's block name in the components section, also its remote-control name."""
+    return f"comp_{_clean_key(0, service)}"
+
+
+def hide_module_name(service):
+    """What `hidden` is set on: a secondary component's comp_ block, a primary's srv_ block."""
+    return component_module_name(service) if is_secondary(service) else service_module_name(service)
 
 
 def _edi_output(edi):

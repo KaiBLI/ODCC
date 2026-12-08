@@ -69,11 +69,21 @@
 
   <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(127,127,127,.2);">
     <label style="display:flex;gap:8px;align-items:center;">
-      <input type="checkbox" name="offair_enabled" {% if rc.off_air %}checked{% endif %}>
-      Shrink the sub-channel while off air
+    {% set droppable = can_drop(mux, svc) %}
+    <label style="display:flex;gap:8px;align-items:center;{% if not droppable %}opacity:.5;{% endif %}">
+      <input type="checkbox" name="offair_enabled" {% if rc.off_air and droppable %}checked{% endif %}
+             {% if not droppable %}disabled{% endif %}>
+      Drop from the ensemble while off air
     </label>
-    <p style="margin:6px 0 0;opacity:.75;font-size:.9em;">Only for a service with on-air hours. While it is off air its sub-channel
-      shrinks to 8 kbps EEP 4-A (4 CU), the smallest there is, freeing capacity for other services' bitrate slots. When the
-      service goes on air it grows back to the bitrate and protection above, or its bitrate slot's.</p>
+    <p style="margin:6px 0 0;opacity:.75;font-size:.9em;">
+      {% if not droppable %}<b>Not available:</b> this service has secondary components, and dropping it would take them
+      off the radios' lists too. Its sub-channel stays at its size and it stays listed while off air. Each secondary
+      component can be dropped on its own.
+      {% else %}Only for a {% if is_secondary(svc) %}secondary component{% else %}service{% endif %} with on-air hours.
+      While it is off air it is removed from the ensemble's service list{% if is_secondary(svc) %} (from under its primary
+      service, which plays on){% endif %}, so radios stop listing it, and its sub-channel shrinks to 8 kbps EEP 4-A (4 CU),
+      the smallest there is, freeing capacity for other services' bitrate slots. When it goes on air it is listed again and
+      grows back to the bitrate and protection above, or its bitrate slot's. Ticking or unticking this restarts the mux once.
+      {% endif %}</p>
   </div>
 </fieldset>

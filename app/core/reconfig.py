@@ -15,22 +15,22 @@ Two things change a service's size over time:
 * bitrate slots: service["reconfig"]["slots"], time slots like the on-air hours (see
   schedule.py) that each carry a bitrate, protection profile and protection level. Outside
   every slot the service uses its normal settings. Where slots overlap, the first one wins.
-* off-air shrink: service["reconfig"]["off_air"] = True. While a scheduled service is off
-  air (its input disabled and its encoder stopped), its sub-channel shrinks to OFF_AIR_SIZE so
-  its capacity is free for others. It takes precedence over the slots. On air it returns to
-  its normal size, or its bitrate slot's.
+* drop while off air: service["reconfig"]["off_air"] = True. While a scheduled service is off
+  air (its input disabled and its encoder stopped), it leaves the service list (see below) and
+  its sub-channel shrinks to OFF_AIR_SIZE so its capacity is free for others. The size takes
+  precedence over the slots. On air it is listed again and returns to its normal size, or its
+  bitrate slot's.
 
 The off-air size is fixed: 8 kbps EEP 4-A, 4 CU, the smallest sub-channel there is. It is used
 for MP2 services too. The sub-channel stays MPEG audio (ODR-DynamicDabMux can't change a
 sub-channel's type, and FIG 0/2 would have to change with it); 8 kbps is a valid Layer II
 bitrate (24 kHz), and with the input disabled no audio goes through it anyway.
 
-Off air, a service is also dropped from the ensemble's service list (FIG 0/2 and the rest of
-its service information) with `set srv_radioN hidden 1`, so radios no longer list it, and put
-back with `hidden 0` when it goes on air. ODR-DynamicDabMux hides whole services, not single
-components, so a primary service is hidden only while it and all its secondary components are
-off air (hidden_at()). A secondary component off air on its own keeps its place under the
-primary, with its input disabled. Hiding frees no CU: the off-air shrink does that.
+Dropping a service from the ensemble's service list (FIG 0/2 and the rest of its service
+information) is `set srv_radioN hidden 1`, and `hidden 0` puts it back. A secondary component
+is dropped from its primary's entry on its own with `set comp_radioN hidden 1` (ODR-DynamicDabMux
+8e811f2 or later). A primary service that has secondary components can't be dropped (can_drop()):
+that would take its components with it, and the service form greys the box out.
 
 The mux starts with each sub-channel at its start size (the off-air size if it has one,
 otherwise the normal size) and odcc-scheduler resizes it from there. The ensemble must fit in
@@ -392,21 +392,22 @@ def reconfig_errors(mux, now=None):
 
 # --- hidden services ---------------------------------------------------------------------
 
-def hide_group(mux, service):
-    """The service and its secondary components, if it is a primary service that can be
-    dropped from the service list off air: runtime reconfiguration on, and the service and
-    every secondary component scheduled (a 24/7 member keeps it listed). Otherwise []."""
-    if not reconfig_enabled(mux) or is_secondary(service):
-        return []
-    group = [service] + secondaries_of(mux.get("services") or [], service)
-    return group if all(is_scheduled(s) for s in group) else []
+def can_drop(mux, service):
+    """Whether "drop from the ensemble while off air" is allowed for this service: anything but
+    a primary service with secondary components."""
+    return is_secondary(service) or not secondaries_of(mux.get("services") or [], service)
+
+
+def drops(mux, service):
+    """True if the service (or secondary component) leaves the service list while off air:
+    runtime reconfiguration on, the box ticked, on-air hours, and can_drop()."""
+    return (reconfig_enabled(mux) and bool(_clean(service).get("off_air"))
+            and is_scheduled(service) and can_drop(mux, service))
 
 
 def hidden_at(mux, service, now=None):
-    """True if the primary service should be out of the service list now: every member of
-    its hide_group() off air."""
-    group = hide_group(mux, service)
-    return bool(group) and not any(is_on_air(s, now) for s in group)
+    """True if the service or secondary component should be out of the service list now."""
+    return drops(mux, service) and not is_on_air(service, now)
 
 
 def service_numbers_with_dynamic_bitrate(project):

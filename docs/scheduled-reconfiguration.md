@@ -15,16 +15,18 @@ try this on a test frequency first.
    - **Splice**: the mux switches at the next 20-CIF boundary, with no signalling.
 
    Saving restarts the mux once: its config gains `reconfig-counter 0` (FIG 0/7), and services that
-   shrink while off air start at the off-air size. Ticking or unticking that later also changes the
+   are dropped while off air start at the off-air size. Ticking or unticking that later also changes the
    config, so it restarts the mux as well. Changing bitrate slots doesn't.
 3. On a service's edit page, under **Bitrate schedule**:
    - **Bitrate slots**: days, a time range, repeat and dates, like on-air hours, plus the bitrate,
      protection profile and protection level to use during the slot. Outside every slot the service uses
      its normal bitrate and protection. Where slots overlap, the first one wins.
-   - **Shrink the sub-channel while off air**: only for a service with on-air hours. While it is off air,
-     its sub-channel shrinks to 8 kbps EEP 4-A (4 CU), the smallest size there is, and grows back to its
-     normal size (or its bitrate slot's) when it goes on air. This takes precedence over the slots. There
-     is nothing to choose: the size is the same for every service.
+   - **Drop from the ensemble while off air**: only for a service or secondary component with on-air
+     hours, and not for a primary service that has secondary components. While it is off air,
+     it is removed from the service list (see below) and its sub-channel shrinks to 8 kbps EEP 4-A (4 CU),
+     the smallest size there is. When it goes on air it is listed again and grows back to its normal size
+     (or its bitrate slot's). The size takes precedence over the slots. There is nothing to choose: the
+     size is the same for every service.
 
      An MP2 service stays an MPEG audio sub-channel while off air; only its size changes. ODR-DynamicDabMux
      can't change a sub-channel's type (MP2 to DAB+), which would also change its FIG 0/2 and the input it
@@ -33,18 +35,20 @@ try this on a test frequency first.
 
 ## Off air: dropped from the service list
 
-In an ensemble with runtime reconfiguration on, a service with on-air hours is dropped from the ensemble's
-service list while it is off air, and put back when it goes on air. Radios stop listing it, instead of
-listing a service that plays silence. There is no setting for this: it is how off air works with
-ODR-DynamicDabMux. It needs a build with hidden services (`set srv_radioN hidden 1|0`, commit `dd992c2`
-or later); with an older build the scheduler logs `cannot hide` once and carries on as before.
+With **Drop from the ensemble while off air** ticked, a service is removed from the ensemble's service
+list while it is off air, and put back when it goes on air. Radios stop listing it, instead of listing a
+service that plays silence. Without it, an off-air service stays listed with its input disabled. It needs
+ODR-DynamicDabMux `8e811f2` or later (hidden services and hidden secondary components); with an older
+build the scheduler logs `cannot hide` once and carries on as before.
 
-- ODR-DynamicDabMux hides whole services (FIG 0/2 and the rest of their service information), not single
-  components. So a primary service is dropped only while it **and all its secondary components** are off
-  air, and never if any of them is on air 24/7. A secondary component off air on its own stays listed
-  under its primary, with its input disabled, as before.
-- Hiding frees no capacity: the sub-channel stays, at its size. Tick **Shrink the sub-channel while off
-  air** for that.
+- A service is dropped with `set srv_radioN hidden 1` (FIG 0/2 and the rest of its service information).
+- A secondary component is dropped on its own, from under its primary service, with
+  `set comp_radioN hidden 1`. The primary service plays on and stays listed.
+- **A primary service that has secondary components can't be dropped**: that would take its components
+  off the radios' lists too. The box is greyed out on such a service, a save ignores it, and making a
+  service a secondary component clears its new primary's box. The primary stays listed, at its size,
+  while off air; each of its components can still be dropped on its own.
+- The sub-channel itself stays in the ensemble (at 4 CU): only the service information goes.
 - Going off air, the service is hidden first, then its input is disabled and its encoder stopped. Going on
   air, the encoder starts, the input is enabled, and then the service is listed again.
 - The mux applies the change at the next 20-CIF boundary (at most 480 ms) and adds one to the FIG 0/7
