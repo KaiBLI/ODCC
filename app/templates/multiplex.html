@@ -267,6 +267,25 @@
       <input name="edi_udp_port" value="{{ edi.udp_port or '' }}" inputmode="numeric" pattern="[0-9]{0,5}">
     </label>
 
+    {% set rcs = reconfig_settings(mux) %}
+    <input type="hidden" name="reconfig_form" value="1">
+    <label style="display:flex;gap:8px;align-items:center;grid-column:1/-1;">
+      <input type="checkbox" name="reconfig_enabled" {% if rcs.enabled %}checked{% endif %}>
+      Runtime reconfiguration (needs ODR-DynamicDabMux): resize sub-channels on the services' bitrate schedules without restarting the mux
+    </label>
+
+    <label>Reconfiguration mode
+      <select name="reconfig_mode">
+        <option value="announce" {% if rcs.mode == 'announce' %}selected{% endif %}>Announce (EN 300 401 signalling, switch about 5 s later)</option>
+        <option value="splice" {% if rcs.mode == 'splice' %}selected{% endif %}>Splice (switch at once, no signalling)</option>
+      </select>
+    </label>
+
+    <label>Announce lead (CIFs of 24 ms)
+      <input name="reconfig_lead_cifs" value="{{ rcs.lead_cifs }}" inputmode="numeric" pattern="[0-9]{1,3}"
+             title="1-{{ max_lead_cifs }}. How far ahead a change is announced; rounded up to the next 20-CIF boundary.">
+    </label>
+
     <div class="country-help" id="country-help">
       <b>{{ mux.country or "—" }}</b><br>
       {% if itu_region %}ITU Region {{ itu_region }}: {% endif %}<b>ECC {{ mux.ecc or "—" }}</b>, <b>Country ID {{ mux.country_id or "—" }}</b>, <b>ITU {{ mux.itu_code or "—" }}</b>.<br>

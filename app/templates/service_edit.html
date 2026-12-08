@@ -113,6 +113,7 @@
 
     {% with svc = service, new = false, has_secondaries = has_secondaries %}
     {% include "_service_role_schedule.html" %}
+    {% include "_service_reconfig.html" %}
     {% endwith %}
 
     <div class="form-actions">
@@ -123,6 +124,6 @@
 
 <script>window.ODCC_FORM_RULES = {{ form_rules|tojson }};</script>
 <script src="/static/js/dab-form.js?v=codec1"></script>
-<script src="/static/js/schedule-editor.js?v=2"></script>
+<script src="/static/js/schedule-editor.js?v=3"></script>
 </section>
 {% endblock %}

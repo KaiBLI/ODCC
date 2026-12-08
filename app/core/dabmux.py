@@ -2,6 +2,7 @@ from .components import component_order
 from .ensembles import edi_output_enabled, edi_settings, eti_tcp_port, mux_ports, zmq_output_enabled
 from .project import service_number
 from .protection import mux_type, normalize_broadcast_mode, service_profile  # noqa: F401 (re-exported)
+from .reconfig import base_size, reconfig_enabled, start_size
 
 
 def _clean_key(index: int, svc=None) -> str:
@@ -84,6 +85,11 @@ def generate_dabmux(mux):
         f'    shortlabel "{shortlabel}"',
         f"    international-table {international_table}",
         f"    local-time-offset {local_time_offset}",
+    ]
+    if reconfig_enabled(mux):
+        # FIG 0/7: ODR-DynamicDabMux adds one to the count at each reconfiguration.
+        lines.append("    reconfig-counter 0")
+    lines += [
         "}",
         "",
         "services {",
@@ -116,11 +122,14 @@ def generate_dabmux(mux):
 
     for idx, (svc, _) in enumerate(ordered, start=1):
         key = _clean_key(idx, svc)
-        bitrate = int(svc.get("bitrate", 96))
-        protection = int(svc.get("protection", 3))
+        # With runtime reconfiguration, a service with an off-air size starts at it and
+        # odcc-scheduler resizes it from there.
+        size = start_size(svc) if reconfig_enabled(mux) else base_size(svc)
+        bitrate = size.bitrate or 96
+        protection = size.protection
         port = int(svc.get("zmq_port", 9000 + idx))
         broadcast_mode = normalize_broadcast_mode(svc)
-        profile = service_profile(svc)
+        profile = size.profile
 
         lines += [
             f"    sub_{key} {{",

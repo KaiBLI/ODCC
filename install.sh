@@ -46,8 +46,9 @@ mkdir -p "$BACKROOT"
 if [ -d "$APP" ]; then B="$BACKROOT/portable-install-$STAMP"; mkdir -p "$B"; cp -a "$APP" "$B/opendab-control-center"; mkdir -p "$B/config"; cp -a /home/odr/config/dabmux*.conf "$B/config/" 2>/dev/null || true; cp -a /etc/supervisor/conf.d "$B/supervisor-conf.d"; echo "Backup: $B"; fi
 OLD_PROJECT=""; if [ -f "$APP/config/project.json" ]; then OLD_PROJECT=$(mktemp); cp "$APP/config/project.json" "$OLD_PROJECT"; fi
 mkdir -p "$APP" /home/odr/config /home/odr/logs /home/odr/pad "$APP/logs"
-# run/ (live audio levels) and logs/ are created on the server, not shipped: --delete must not remove them.
-rsync -a --delete --exclude config/project.json --exclude /run/ --exclude /logs/ "$HERE/app/" "$APP/"
+# run/ (live audio levels, encoder bitrates), logs/ and the scheduler state are created on the server,
+# not shipped: --delete must not remove them.
+rsync -a --delete --exclude config/project.json --exclude config/scheduler-state.json --exclude /run/ --exclude /logs/ "$HERE/app/" "$APP/"
 mkdir -p "$APP/config" "$APP/logs"
 if [ -n "$OLD_PROJECT" ]; then cp "$OLD_PROJECT" "$APP/config/project.json"; rm -f "$OLD_PROJECT"; else cp "$HERE/app/config/project.example.json" "$APP/config/project.json"; fi
 rm -rf "$APP/venv"

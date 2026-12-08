@@ -158,6 +158,8 @@ def ensemble_errors(project):
         # Imported here: components imports project, which imports this module.
         from .components import component_errors
         errors += [f"{label}: {e}" for e in component_errors(mux)]
+        from .reconfig import reconfig_errors
+        errors += [f"{label}: {e}" for e in reconfig_errors(mux)]
 
         sids = {}
         for pos, service in enumerate(mux.get("services") or [], 1):

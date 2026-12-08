@@ -1,4 +1,5 @@
-// Service form: secondary component flag + primary, and on-air hours (24/7 or time slots).
+// Service form: secondary component flag + primary, on-air hours (24/7 or time slots), and
+// bitrate slots and off-air size (runtime reconfiguration).
 // Each slot's fields carry its row number (slot_start_3, slot_days_3, ...); the server reads
 // whichever rows are there, so new rows only need a number not used yet.
 (function(){
@@ -34,11 +35,10 @@ function startRole(){
   apply(false);
 }
 
-function startSchedule(){
-  const box = document.querySelector("[data-slots]");
-  const add = document.querySelector("[data-add-slot]");
-  const area = document.querySelector("[data-slot-area]");
-  const alwaysOn = document.querySelector("[data-always-on]");
+// A list of time-slot rows with add/remove buttons, inside root (on-air hours or bitrate slots).
+function startSlots(root){
+  const box = root && root.querySelector("[data-slots]");
+  const add = root && root.querySelector("[data-add-slot]");
   if(!box || !add) return;
 
   let next = box.querySelectorAll("[data-slot]").length;
@@ -67,6 +67,13 @@ function startSchedule(){
     if(box.querySelectorAll("[data-slot]").length > 1) row.remove();
     else clear(row);
   });
+}
+
+function startSchedule(){
+  const root = document.querySelector("[data-schedule]");
+  const area = document.querySelector("[data-slot-area]");
+  const alwaysOn = document.querySelector("[data-always-on]");
+  startSlots(root);
 
   // 24/7 greys the slots out. They are not disabled: disabled fields aren't sent, and the
   // server keeps the slots while 24/7 is ticked, so unticking it brings the hours back.
@@ -82,7 +89,19 @@ function startSchedule(){
   }
 }
 
-function start(){ startRole(); startSchedule(); }
+function startReconfig(){
+  const root = document.querySelector("[data-reconfig]");
+  if(!root) return;
+  startSlots(root);
+  const toggle = root.querySelector("[data-offair-toggle]");
+  const fields = root.querySelector("[data-offair-fields]");
+  if(!toggle || !fields) return;
+  function apply(){ setDisabled(fields, !toggle.checked); }
+  toggle.addEventListener("change", apply);
+  apply();
+}
+
+function start(){ startRole(); startSchedule(); startReconfig(); }
 
 if(document.readyState === "loading"){
   document.addEventListener("DOMContentLoaded", start, {once:true});

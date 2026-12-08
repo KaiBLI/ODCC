@@ -4,6 +4,7 @@ from pathlib import Path
 
 from .codec_rules import dabmode_args, require_valid_services, service_stereo_mode
 from .project import all_services, migrate_project, service_number
+from .reconfig import bitrate_file, service_numbers_with_dynamic_bitrate
 from .schedule import is_scheduled
 
 SUPERVISOR_CONF = Path("/etc/supervisor/conf.d/odcc-audioenc.conf")
@@ -79,7 +80,11 @@ def _codec_args(codec):
     return []
 
 
-def audioenc_command(service, index):
+def audioenc_command(service, index, dynamic_bitrate=False):
+    """The encoder's supervisor command.
+
+    dynamic_bitrate: take -b from reconfig.bitrate_file(index) at each start (the normal
+    bitrate if the file is missing), for a service whose size odcc-scheduler changes."""
     e = encoder_defaults(service, index)
     if not e["source_url"]:
         return None
@@ -112,15 +117,21 @@ def audioenc_command(service, index):
         wrapper = "/home/odr/opendab-control-center/tools/odcc_audio_limiter_wrapper.py"
         cmd = ["/usr/bin/python3", wrapper, "--radio", str(index), "--"] + cmd
 
+    # Arguments the shell works out each time supervisor (re)starts the encoder:
+    # sh -c 'exec ... -v "$(odcc_streamkey.sh -u URL)" ... -b "$(cat FILE || echo 128)" ...'
+    dynamic = {}
     if e["stream_key"]:
-        # Build the keyed URL each time supervisor (re)starts the encoder, so every reconnect
-        # gets a current timestamp: sh -c 'exec ... -v "$(odcc_streamkey.sh -u URL)" ...'
+        # Every reconnect gets a fresh key with the current timestamp.
         at = cmd.index("-v") + 1
-        inner = ("exec " + shlex.join(cmd[:at])
-                 + ' "$(' + shlex.join(["/bin/bash", STREAM_KEY_SCRIPT, "-u", cmd[at]]) + ')" '
-                 + shlex.join(cmd[at + 1:]))
-        return shlex.join(["/bin/sh", "-c", inner])
-    return shlex.join(cmd)
+        dynamic[at] = '"$(' + shlex.join(["/bin/bash", STREAM_KEY_SCRIPT, "-u", cmd[at]]) + ')"'
+    if dynamic_bitrate:
+        at = cmd.index("-b") + 1
+        dynamic[at] = ('"$(cat ' + shlex.quote(bitrate_file(index).as_posix())
+                       + ' 2>/dev/null || echo ' + str(e["bitrate"]) + ')"')
+    if not dynamic:
+        return shlex.join(cmd)
+    inner = "exec " + " ".join(dynamic.get(k) or shlex.quote(arg) for k, arg in enumerate(cmd))
+    return shlex.join(["/bin/sh", "-c", inner])
 
 def numbered_services(project):
     """(number, service) for every service in every ensemble."""
@@ -135,8 +146,10 @@ def generate_supervisor_config(project):
         ""
     ]
 
-    for i, service in numbered_services(project):
-        command = audioenc_command(service, i)
+    services = numbered_services(project)   # gives every service its number first
+    dynamic = service_numbers_with_dynamic_bitrate(project)
+    for i, service in services:
+        command = audioenc_command(service, i, dynamic_bitrate=i in dynamic)
         name = program_name(i)
 
         if not command:

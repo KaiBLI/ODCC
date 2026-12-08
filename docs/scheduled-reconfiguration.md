@@ -1,0 +1,72 @@
+# Scheduled runtime reconfiguration
+
+ODCC can resize an ensemble's sub-channels on a schedule without restarting the mux. This only works
+with **ODR-DynamicDabMux** (`KaiBLI/ODR-DynamicDabMux`, branch `dynamic-reconfig-experiment`), our fork
+of ODR-DabMux. Stock ODR-DabMux has no runtime resize. The fork is experimental and untested on air, so
+try this on a test frequency first.
+
+## Setting it up
+
+1. Build ODR-DynamicDabMux on the mux host and put it in place of the packaged build:
+   `sudo ./swap-dabmux.sh experimental /path/to/odr-dabmux`.
+2. On the **Multiplex** page, tick **Runtime reconfiguration** and choose the mode:
+   - **Announce** (default): the change is signalled to receivers (FIG 0/0, the next FIG 0/1, FIG 0/7)
+     and the mux switches about 5 s later. The lead is set in CIFs of 24 ms: 1 to 230, default 220.
+   - **Splice**: the mux switches at the next 20-CIF boundary, with no signalling.
+
+   Saving restarts the mux once: its config gains `reconfig-counter 0` (FIG 0/7), and services with an
+   off-air size start at that size. Adding, changing or removing an off-air size later also changes the
+   config, so it restarts the mux as well. Changing bitrate slots doesn't.
+3. On a service's edit page, under **Bitrate schedule**:
+   - **Bitrate slots**: days, a time range, repeat and dates, like on-air hours, plus the bitrate,
+     protection profile and protection level to use during the slot. Outside every slot the service uses
+     its normal bitrate and protection. Where slots overlap, the first one wins.
+   - **Shrink the sub-channel while off air**: only for a service with on-air hours. While it is off air,
+     its sub-channel shrinks to this size, and grows back when it goes on air. This takes precedence over
+     the slots. The smallest sizes are 32 kbps UEP 5 (16 CU) for MP2 at 48 kHz, and 8 kbps EEP 4-A (4 CU)
+     for DAB+.
+
+Each slot's bitrate must be one the encoder can produce for the service's mode, sample rate and channel
+mode, and the bitrate and protection must make a valid pair (EN 300 401 tables).
+
+ODCC refuses to save a schedule that doesn't fit in 864 CU. It checks two totals:
+
+- **Start:** the sub-channels at their start sizes (the off-air size where there is one, otherwise the
+  normal size). Over 864 CU, the mux wouldn't start.
+- **Peak:** the largest total at any moment of the schedules. The Config page shows the peak and when it
+  first happens, next to the size now.
+
+## What odcc-scheduler does
+
+Every 5 seconds, for each ensemble with reconfiguration on:
+
+1. It works out each service's size now, and compares it with the size the mux has. ODR-DynamicDabMux
+   can't report sizes, so the scheduler tracks them. The tracking starts from the start sizes when the
+   mux starts, which it detects by the mux's process ID changing, and follows every switch from there.
+2. It stages every change due and applies them together:
+   `set mux reconfig_stage sub_radioN:<bitrate>:<UEP|EEP_A|EEP_B>:<level>`, then
+   `set mux reconfig_apply announce:<lead>` or `splice`.
+3. It polls `get mux reconfig_state` every second until the mux reports `switched`. If the mux refuses
+   a change, the scheduler logs it and tries again after 60 s.
+4. A service with bitrate slots has its encoder bitrate in
+   `/home/odr/opendab-control-center/run/encoder-bitrate/radioN`, read each time the encoder starts. The
+   scheduler writes the new bitrate when a slot starts or ends. If the encoder is running, the scheduler
+   restarts it once the mux has switched. The service is silent for a few seconds around each change.
+
+The on-air hours work as before, and the resize runs first. A service going on air grows, and then its
+encoder starts and its input is enabled. A service going off air has its input disabled and its encoder
+stopped, then shrinks.
+
+Everything is logged in `logs/odcc-scheduler.log`. The current and target size of each service are in
+`config/scheduler-state.json`.
+
+## Limits
+
+- Only bitrate and protection change. Sub-channels aren't added or removed, so every service is always in
+  the ensemble.
+- The mux packs start addresses in config order, so resizing one sub-channel moves every sub-channel after
+  it.
+- After a mux restart, a service whose start size is wrong for the current time is resized about 6 s later,
+  when the scheduler has noticed the restart and the announce has run.
+- Some receivers may not handle a reconfiguration well. That is what the ODR-DynamicDabMux tests are for:
+  see `doc/dynamic-reconfig-experiment.md` in that repo.

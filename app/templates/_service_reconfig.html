@@ -1,0 +1,105 @@
+{# Bitrate slots and off-air size (runtime reconfiguration, ODR-DynamicDabMux). Used by the service edit form.
+   Needs: svc (the service), mux. #}
+{% set rc = svc.reconfig or {} %}
+{% set rslots = rc.slots or [] %}
+{% set off = rc.off_air or {} %}
+{% set mode = broadcast_mode(svc) %}
+{% set enabled = reconfig_enabled(mux) %}
+<fieldset class="odcc-reconfig" data-reconfig style="grid-column:1/-1;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:12px 14px;">
+  <legend><b>Bitrate schedule</b> <small style="opacity:.7;">(ODR-DynamicDabMux)</small></legend>
+  <input type="hidden" name="reconfig_form" value="1">
+  {% if enabled %}
+  <p style="margin:0 0 10px;opacity:.85;">Now: <b>{{ describe_size(size_at(svc)) }}</b> ({{ size_reason(svc) }}).</p>
+  {% else %}
+  <p style="margin:0 0 10px;" class="notice">Runtime reconfiguration is off for {{ mux.label }}, so these settings are saved but
+    not used. Turn it on on the Multiplex page once this ensemble runs ODR-DynamicDabMux.</p>
+  {% endif %}
+  <p style="margin:0 0 6px;opacity:.75;font-size:.9em;">During a slot the sub-channel is resized to the slot's bitrate and protection
+    without restarting the mux, and the encoder restarts at the new bitrate. Outside every slot the service uses the bitrate
+    and protection above. Where slots overlap, the first one wins. Times are the server's local time.</p>
+
+  <div data-slots>
+    {% for slot in (rslots if rslots else [{}]) %}
+    {% set i = loop.index0 %}
+    {% set sprof = slot.protection_profile or service_profile(svc) %}
+    <div class="odcc-slot" data-slot style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;padding:10px 0;border-top:1px solid rgba(127,127,127,.2);">
+      <div>
+        <small style="display:block;opacity:.75;">Days</small>
+        {% for d in day_names %}
+        <label style="display:inline-flex;gap:3px;align-items:center;margin-right:6px;">
+          <input type="checkbox" name="rslot_days_{{ i }}" value="{{ loop.index0 }}" {% if loop.index0 in (slot.days or []) %}checked{% endif %}>{{ d }}
+        </label>
+        {% endfor %}
+      </div>
+      <label>From <input type="time" name="rslot_start_{{ i }}" value="{{ slot.start or '' }}"></label>
+      <label>until <input type="time" name="rslot_end_{{ i }}" value="{{ slot.end or '' }}"></label>
+      <label>Repeat
+        <select name="rslot_every_{{ i }}">
+          {% for n in range(1, 53) %}
+          <option value="{{ n }}" {% if (slot.every_weeks or 1)|int == n %}selected{% endif %}>{% if n == 1 %}every week{% else %}every {{ n }} weeks{% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Starting <input type="date" name="rslot_from_{{ i }}" value="{{ slot['from'] or '' }}"></label>
+      <label>Ending <input type="date" name="rslot_until_{{ i }}" value="{{ slot.until or '' }}"></label>
+      <label>Bitrate
+        <select name="rslot_bitrate_{{ i }}">
+          {% for b in all_bitrate_options(slot.bitrate) %}
+          <option value="{{ b }}" {% if (slot.bitrate or svc.bitrate)|int == b %}selected{% endif %}>{{ b }} kbps</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Profile
+        <select name="rslot_profile_{{ i }}">
+          {% for p, text in [("UEP", "UEP (MP2 only)"), ("EEP_A", "EEP-A"), ("EEP_B", "EEP-B")] %}
+          <option value="{{ p }}" {% if sprof == p %}selected{% endif %}>{{ text }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Level
+        <select name="rslot_protection_{{ i }}">
+          {% for l in range(1, 6) %}
+          <option value="{{ l }}" {% if (slot.protection or svc.protection or 3)|int == l %}selected{% endif %}>{{ l }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="button" class="button small-button" data-remove-slot>Remove</button>
+    </div>
+    {% endfor %}
+  </div>
+  <button type="button" class="button small-button" data-add-slot>+ Add bitrate slot</button>
+
+  <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(127,127,127,.2);">
+    <label style="display:flex;gap:8px;align-items:center;">
+      <input type="checkbox" name="offair_enabled" data-offair-toggle {% if rc.off_air %}checked{% endif %}>
+      Shrink the sub-channel while off air
+    </label>
+    <div data-offair-fields style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin-top:8px;">
+      {% set oprof = off.protection_profile or service_profile(svc) %}
+      <label>Bitrate
+        <select name="offair_bitrate">
+          {% for b in all_bitrate_options(off.bitrate) %}
+          <option value="{{ b }}" {% if (off.bitrate or (32 if mode == 'dab' else 8))|int == b %}selected{% endif %}>{{ b }} kbps</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Profile
+        <select name="offair_profile">
+          {% for p, text in [("UEP", "UEP (MP2 only)"), ("EEP_A", "EEP-A"), ("EEP_B", "EEP-B")] %}
+          <option value="{{ p }}" {% if oprof == p %}selected{% endif %}>{{ text }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Level
+        <select name="offair_protection">
+          {% for l in range(1, 6) %}
+          <option value="{{ l }}" {% if (off.protection or (5 if oprof == 'UEP' else 4))|int == l %}selected{% endif %}>{{ l }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <p style="margin:6px 0 0;opacity:.75;font-size:.9em;">Only for a service with on-air hours. While it is off air its sub-channel
+      shrinks to this size, freeing capacity for other services' bitrate slots; it grows back when the service goes on air.
+      The smallest sizes are 32 kbps UEP 5 (16 CU) for MP2 at 48 kHz and 8 kbps EEP 4-A (4 CU) for DAB+.</p>
+  </div>
+</fieldset>

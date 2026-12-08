@@ -28,6 +28,11 @@ from core.components import (
     LABEL_MAX, find_primary, insert_position, is_secondary, primaries, secondaries_of,
 )
 from core.schedule import DAY_NAMES, ScheduleError, describe_slot, normalize_schedule
+from core.reconfig import (
+    MAX_LEAD_CIFS, ReconfigError, describe_size, normalize_reconfig, reconfig_enabled, reconfig_settings,
+    size_at, size_reason,
+)
+from core.reconfig import capacity as reconfig_capacity
 from core.schedule import status as schedule_status
 from core.ensembles import (
     DEFAULT_PORTS, LEGACY_CONF, PORT_FIELDS, conf_path, edi_output_enabled, edi_settings, ensemble_errors,
@@ -77,6 +82,13 @@ templates.env.globals["port_fields"] = PORT_FIELDS
 templates.env.globals["zmq_output_enabled"] = zmq_output_enabled
 templates.env.globals["edi_output_enabled"] = edi_output_enabled
 templates.env.globals["edi_settings"] = edi_settings
+templates.env.globals["reconfig_enabled"] = reconfig_enabled
+templates.env.globals["reconfig_settings"] = reconfig_settings
+templates.env.globals["reconfig_capacity"] = reconfig_capacity
+templates.env.globals["max_lead_cifs"] = MAX_LEAD_CIFS
+templates.env.globals["describe_size"] = describe_size
+templates.env.globals["size_at"] = size_at
+templates.env.globals["size_reason"] = size_reason
 
 MUX_COOKIE = "odcc_mux"
 
@@ -259,6 +271,13 @@ async def multiplex_save(request: Request):
             mux["edi"] = edi
         else:
             mux.pop("edi", None)
+    if form.get("reconfig_form"):
+        lead = str(form.get("reconfig_lead_cifs") or "").strip()
+        mux["reconfig"] = {
+            "enabled": bool(form.get("reconfig_enabled")),
+            "mode": str(form.get("reconfig_mode") or "announce"),
+            "lead_cifs": int(lead) if lead.isdigit() else lead,
+        }
 
     mux["label"] = form.get("label", mux.get("label", "MUX"))
     mux["shortlabel"] = form.get("shortlabel", mux.get("shortlabel", "MUX"))[:8]
@@ -372,6 +391,37 @@ def _schedule_from_form(form):
     return normalize_schedule({"always_on": form.get("schedule_always_on") == "on", "slots": slots})
 
 
+def _reconfig_from_form(form, service):
+    """Bitrate slots (rslot_*_N) and off-air size (offair_*) from the form. Raises ReconfigError."""
+    rows = sorted({int(m.group(1)) for key in form.keys() for m in [re.match(r"rslot_start_(\d+)$", key)] if m})
+    slots = []
+    for i in rows:
+        start = str(form.get(f"rslot_start_{i}") or "").strip()
+        end = str(form.get(f"rslot_end_{i}") or "").strip()
+        days = form.getlist(f"rslot_days_{i}")
+        if not (start or end or days):
+            continue  # an empty row
+        slots.append({
+            "days": days,
+            "start": start,
+            "end": end,
+            "every_weeks": form.get(f"rslot_every_{i}") or 1,
+            "from": form.get(f"rslot_from_{i}") or "",
+            "until": form.get(f"rslot_until_{i}") or "",
+            "bitrate": form.get(f"rslot_bitrate_{i}"),
+            "protection_profile": form.get(f"rslot_profile_{i}"),
+            "protection": form.get(f"rslot_protection_{i}"),
+        })
+    raw = {"slots": slots}
+    if form.get("offair_enabled") == "on":
+        raw["off_air"] = {
+            "bitrate": form.get("offair_bitrate"),
+            "protection_profile": form.get("offair_profile"),
+            "protection": form.get("offair_protection"),
+        }
+    return normalize_reconfig(raw, service)
+
+
 def _primary_choices(mux, service=None):
     """Services a service can be a secondary component of: every primary but itself."""
     return [p for p in primaries(mux["services"]) if p is not service]
@@ -452,6 +502,17 @@ async def service_save(index: int, request: Request):
         if s["broadcast_mode"] != previous_mode:
             enc["stereo_mode"] = default_stereo_mode(s["broadcast_mode"], service_channels(s))
     s["encoder"] = enc
+
+    if form.get("reconfig_form"):
+        # After the mode and protection above: the sizes are checked against them.
+        try:
+            rc = _reconfig_from_form(form, s)
+        except ReconfigError as e:
+            return _redirect_with_error(f"/services/edit/{index}", f"Bitrate schedule: {e}.", mux)
+        if rc["slots"] or rc.get("off_air"):
+            s["reconfig"] = rc
+        else:
+            s.pop("reconfig", None)
 
     # Nothing is saved unless the service validates, so the changes above are discarded on error.
     error = service_config_error(s) or _host_error(project)

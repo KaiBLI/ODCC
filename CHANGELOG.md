@@ -36,8 +36,16 @@ All notable ODCC release changes are documented here.
 - Capacity: CU on air now, off air now, and the peak on air at once by the schedules, on
   the dashboard and the config page. Off-air services keep their subchannel, so the
   allocated total stays what ODR-DabMux reserves and checks.
+- **Scheduled runtime reconfiguration** (experimental, needs ODR-DynamicDabMux): tick
+  "Runtime reconfiguration" on the multiplex page, then give services **bitrate slots** (time
+  slots with their own bitrate and protection) and, for services with on-air hours, an
+  **off-air size**. `odcc-scheduler` resizes the sub-channels over the mux's remote control
+  (`reconfig_stage` / `reconfig_apply`, announce or splice) without restarting the mux, and
+  restarts each changed encoder at its new bitrate once the mux has switched. ODCC refuses a
+  schedule that needs more than 864 CU at any moment. See `docs/scheduled-reconfiguration.md`.
 
 ### Fixed
+- Updating ODCC (`install.sh`) no longer deletes `config/scheduler-state.json`.
 - Stream URLs containing `%` (such as BBC `...audio%3d96000...`) broke the supervisor config;
   they are now escaped as `%%`.
 
