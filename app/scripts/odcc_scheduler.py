@@ -15,7 +15,10 @@ daemon stopped its encoder, the encoder started again.
 In an ensemble with runtime reconfiguration on (ODR-DynamicDabMux, see core/reconfig.py), it
 also keeps every sub-channel at its scheduled size: bitrate slots and off-air sizes. All the
 changes due at once are staged and applied as one reconfiguration; once the mux has switched,
-encoders whose bitrate changed are restarted at the new one.
+encoders whose bitrate changed are restarted at the new one. And off air, a service is dropped
+from the service list (set srv_radioN hidden 1) and put back on air, so radios don't list it
+while it has nothing to play. ODR-DynamicDabMux starts every service listed, so after a mux
+restart the off-air ones are hidden again at the next check.
 """
 import json
 import os
@@ -35,14 +38,15 @@ RETRY_AFTER = 30       # don't start/stop the same encoder again sooner than thi
 
 sys.path.insert(0, str(APP))
 from core.audioenc_config import parse_status, program_name  # noqa: E402
-from core.dabmux import subchannel_name  # noqa: E402
+from core.components import primaries, primary_number  # noqa: E402
+from core.dabmux import service_module_name, subchannel_name  # noqa: E402
 from core.dabmux_rc import RemoteControl  # noqa: E402
 from core.ensembles import mux_name, mux_ports  # noqa: E402
 from core.ensembles import program_name as mux_program  # noqa: E402
 from core.project import read_project, service_number  # noqa: E402
 from core.reconfig import (  # noqa: E402
     Size, apply_argument, audio_size, bitrate_file, describe_size, dynamic_bitrate,
-    reconfig_enabled, size_at, size_reason, stage_value, start_size, switch_timeout,
+    hidden_at, reconfig_enabled, size_at, size_reason, stage_value, start_size, switch_timeout,
 )
 from core.schedule import is_on_air, is_scheduled, status  # noqa: E402
 
@@ -269,6 +273,8 @@ class Scheduler:
         self.last_on_air = {}      # number -> bool, to log switches once
         self.rc_errors = {}        # mux name -> last error, to log it once
         self.stopped = set()       # numbers whose encoder this daemon stopped
+        self.last_hidden = {}      # primary number -> hidden state last asked for, to log once
+        self.hide_errors = {}      # primary number -> last error, to log it once
         self.state = {}
         saved = {}
         try:
@@ -319,6 +325,42 @@ class Scheduler:
             self.rc_errors[name] = str(e)
         return found
 
+    def visibility(self, mux, now, hide):
+        """ODR-DynamicDabMux only. hide=True: drop the primary services that should be out of
+        the service list; hide=False: put the others back. Returns {primary number: hidden,
+        or None if unknown} for the services it looked at."""
+        found = {}
+        if not reconfig_enabled(mux):
+            return found
+        name = mux_name(mux)
+        todo = [(service_number(p), p) for p in primaries(mux.get("services") or [])]
+        todo = [(n, p) for n, p in todo if n and hidden_at(mux, p, now) == hide]
+        if not todo:
+            return found
+        try:
+            with RemoteControl(mux_ports(mux)["telnet"]) as rc:
+                for number, service in todo:
+                    module = service_module_name(service)
+                    try:
+                        if rc.service_hidden(module) != hide:
+                            # Repeated until the mux has applied it (get returns the applied state).
+                            rc.set_service_hidden(module, hide)
+                        if self.last_hidden.get(number) != hide:
+                            log(f"{name}: radio{number} {service.get('name')}: "
+                                + ("dropped from the service list" if hide else "back in the service list")
+                                + f" ({module})")
+                        self.last_hidden[number] = hide
+                        self.hide_errors.pop(number, None)
+                        found[number] = hide
+                    except Exception as e:
+                        found[number] = None
+                        if self.hide_errors.get(number) != str(e):
+                            log(f"{name}: radio{number}: cannot {'hide' if hide else 'show'} {module}: {e}")
+                        self.hide_errors[number] = str(e)
+        except Exception:
+            pass       # unreachable: inputs() logs it
+        return found
+
     def encoder(self, number, service, on_air, states, mono):
         """Start or stop the encoder to match. Returns its supervisor state."""
         prog = program_name(number)
@@ -363,18 +405,23 @@ class Scheduler:
                 if self.last_on_air.get(number) != on_air:
                     log(f"radio{number} {service.get('name')}: {status(service, now)['text']}")
                     self.last_on_air[number] = on_air
-            # On air: encoder first, so audio is coming when the input opens.
-            # Off air: input first, then the encoder.
+            # On air: encoder first, so audio is coming when the input opens, and the service
+            # is listed again last. Off air: out of the service list first, then the input,
+            # then the encoder.
             for number, service, on_air in rows:
                 if on_air:
                     self.encoder(number, service, on_air, states, mono)
+            hidden = self.visibility(mux, now, hide=True)
             enabled = self.inputs(mux, rows)
+            hidden.update(self.visibility(mux, now, hide=False))
             for number, service, on_air in rows:
                 if not on_air:
                     self.encoder(number, service, on_air, states, mono)
+                listed_as = primary_number(service) or number
                 report[str(number)] = {
                     "on_air": on_air,
                     "input_enabled": enabled.get(number),
+                    **({"hidden": hidden[listed_as]} if listed_as in hidden else {}),
                     "encoder": states.get(program_name(number), "NOT DEPLOYED"),
                     "status": status(service, now)["text"],
                     **({"subchannel": sizes[number]} if number in sizes else {}),

@@ -15,6 +15,11 @@ def subchannel_name(service):
     return f"sub_{_clean_key(0, service)}"
 
 
+def service_module_name(service):
+    """A primary service's block name in the services section, also its remote-control name."""
+    return f"srv_{_clean_key(0, service)}"
+
+
 def _edi_output(edi):
     """The outputs.edi block: a TCP server EDI receivers connect to, and/or UDP to one address."""
     destinations = []

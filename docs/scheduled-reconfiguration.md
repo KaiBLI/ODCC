@@ -31,6 +31,28 @@ try this on a test frequency first.
      feeds, and DAB+ would save nothing: 8 kbps EEP 4-A is 4 CU either way. 8 kbps is a valid MPEG Layer II
      bitrate (at 24 kHz), and no audio goes through the sub-channel while its input is disabled.
 
+## Off air: dropped from the service list
+
+In an ensemble with runtime reconfiguration on, a service with on-air hours is dropped from the ensemble's
+service list while it is off air, and put back when it goes on air. Radios stop listing it, instead of
+listing a service that plays silence. There is no setting for this: it is how off air works with
+ODR-DynamicDabMux. It needs a build with hidden services (`set srv_radioN hidden 1|0`, commit `dd992c2`
+or later); with an older build the scheduler logs `cannot hide` once and carries on as before.
+
+- ODR-DynamicDabMux hides whole services (FIG 0/2 and the rest of their service information), not single
+  components. So a primary service is dropped only while it **and all its secondary components** are off
+  air, and never if any of them is on air 24/7. A secondary component off air on its own stays listed
+  under its primary, with its input disabled, as before.
+- Hiding frees no capacity: the sub-channel stays, at its size. Tick **Shrink the sub-channel while off
+  air** for that.
+- Going off air, the service is hidden first, then its input is disabled and its encoder stopped. Going on
+  air, the encoder starts, the input is enabled, and then the service is listed again.
+- The mux applies the change at the next 20-CIF boundary (at most 480 ms) and adds one to the FIG 0/7
+  count. While an announced resize is pending, it waits for the resize's switch and goes with it.
+- The mux starts with every service listed. After a mux restart, off-air services are dropped again at the
+  scheduler's next check (within 5 s). This isn't written into dabmux.conf (`hidden true`), so that
+  changing a service's on-air hours never restarts the mux.
+
 Each slot's bitrate must be one the encoder can produce for the service's mode, sample rate and channel
 mode, and the bitrate and protection must make a valid pair (EN 300 401 tables).
 
@@ -58,17 +80,17 @@ Every 5 seconds, for each ensemble with reconfiguration on:
    scheduler writes the new bitrate when a slot starts or ends. If the encoder is running, the scheduler
    restarts it once the mux has switched. The service is silent for a few seconds around each change.
 
-The on-air hours work as before, and the resize runs first. A service going on air grows, and then its
-encoder starts and its input is enabled. A service going off air has its input disabled and its encoder
-stopped, then shrinks.
+The on-air hours work as before, and the resize runs first. A service going on air grows, then its
+encoder starts, its input is enabled and it is listed again. A service going off air is dropped from the
+service list, has its input disabled and its encoder stopped, then shrinks.
 
 Everything is logged in `logs/odcc-scheduler.log`. The current and target size of each service are in
 `config/scheduler-state.json`.
 
 ## Limits
 
-- Only bitrate and protection change. Sub-channels aren't added or removed, so every service is always in
-  the ensemble.
+- Only bitrate and protection change, and services are hidden or listed. Sub-channels aren't added or
+  removed, so every sub-channel is always in the ensemble, even while its service is hidden.
 - The mux packs start addresses in config order, so resizing one sub-channel moves every sub-channel after
   it.
 - After a mux restart, a service whose start size is wrong for the current time is resized about 6 s later,

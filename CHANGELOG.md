@@ -43,6 +43,9 @@ All notable ODCC release changes are documented here.
   (`reconfig_stage` / `reconfig_apply`, announce or splice) without restarting the mux, and
   restarts each changed encoder at its new bitrate once the mux has switched. ODCC refuses a
   schedule that needs more than 864 CU at any moment. See `docs/scheduled-reconfiguration.md`.
+- With runtime reconfiguration on, a service with on-air hours is **dropped from the service list** while
+  it and all its secondary components are off air (`set srv_radioN hidden 1`, ODR-DynamicDabMux
+  `dd992c2` or later), so radios stop listing it, and is listed again when it goes on air.
 
 ### Fixed
 - Updating ODCC (`install.sh`) no longer deletes `config/scheduler-state.json`.

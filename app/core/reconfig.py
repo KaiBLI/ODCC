@@ -25,6 +25,13 @@ for MP2 services too. The sub-channel stays MPEG audio (ODR-DynamicDabMux can't 
 sub-channel's type, and FIG 0/2 would have to change with it); 8 kbps is a valid Layer II
 bitrate (24 kHz), and with the input disabled no audio goes through it anyway.
 
+Off air, a service is also dropped from the ensemble's service list (FIG 0/2 and the rest of
+its service information) with `set srv_radioN hidden 1`, so radios no longer list it, and put
+back with `hidden 0` when it goes on air. ODR-DynamicDabMux hides whole services, not single
+components, so a primary service is hidden only while it and all its secondary components are
+off air (hidden_at()). A secondary component off air on its own keeps its place under the
+primary, with its input disabled. Hiding frees no CU: the off-air shrink does that.
+
 The mux starts with each sub-channel at its start size (the off-air size if it has one,
 otherwise the normal size) and odcc-scheduler resizes it from there. The ensemble must fit in
 864 CU at start and at every moment of the schedule; reconfig_errors() checks both.
@@ -37,6 +44,7 @@ from collections import namedtuple
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from .components import is_secondary, secondaries_of
 from .project import service_number
 from .protection import (
     EEP_A,
@@ -380,6 +388,25 @@ def reconfig_errors(mux, now=None):
         errors.append(f"the bitrate slots need {cap['peak_cu']} CU at once ({cap['peak_at']}), "
                       f"more than {TOTAL_CU}.")
     return errors
+
+
+# --- hidden services ---------------------------------------------------------------------
+
+def hide_group(mux, service):
+    """The service and its secondary components, if it is a primary service that can be
+    dropped from the service list off air: runtime reconfiguration on, and the service and
+    every secondary component scheduled (a 24/7 member keeps it listed). Otherwise []."""
+    if not reconfig_enabled(mux) or is_secondary(service):
+        return []
+    group = [service] + secondaries_of(mux.get("services") or [], service)
+    return group if all(is_scheduled(s) for s in group) else []
+
+
+def hidden_at(mux, service, now=None):
+    """True if the primary service should be out of the service list now: every member of
+    its hide_group() off air."""
+    group = hide_group(mux, service)
+    return bool(group) and not any(is_on_air(s, now) for s in group)
 
 
 def service_numbers_with_dynamic_bitrate(project):

@@ -1,6 +1,7 @@
 {# Secondary component flag + primary, and on-air schedule. Used by the new and edit service forms.
    Needs: svc (the service, or {} for a new one), primaries, has_secondaries, server_timezone, new (bool). #}
 {% set secondary = is_secondary(svc) %}
+{% set hides = mux is defined and reconfig_enabled(mux) %}
 <fieldset class="odcc-role" data-role style="grid-column:1/-1;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:12px 14px;">
   <legend><b>Secondary component</b></legend>
   <label style="display:flex;gap:8px;align-items:center;">
@@ -20,7 +21,9 @@
     {% elif not primaries %}Add a primary service to this ensemble first.
     {% else %}A secondary component (like BBC Radio 4's Daily Service) is listed by radios under its primary service
     and shares its service ID, PTY and language. It has its own label, subchannel, encoder and PAD. It stays in
-    the multiplex all the time: off air, its input is disabled, so radios still list it but find no audio.{% endif %}
+    the multiplex all the time: off air, its input is disabled, so radios still list it but find no audio.
+    {% if hides %}The primary service is dropped from the service list only while it and all its secondary
+    components are off air.{% endif %}{% endif %}
   </small>
 </fieldset>
 
@@ -39,7 +42,9 @@
     On air 24/7
   </label>
   <p style="margin:6px 0 0;opacity:.75;font-size:.9em;">Untick to set on-air hours. Times are the server's local time ({{ server_timezone }}).
-    Off air, ODCC disables this subchannel's input in the multiplex and stops its encoder. With no time slots the service is always off air.</p>
+    Off air, ODCC disables this subchannel's input in the multiplex and stops its encoder.
+    {% if hides %}A primary service is also dropped from the ensemble's service list, so radios stop listing it, and comes
+    back when it goes on air (ODR-DynamicDabMux). {% endif %}With no time slots the service is always off air.</p>
 
   <div data-slot-area>
     <div data-slots>
