@@ -273,4 +273,7 @@ The ODCC source may be studied, used and modified under the conditions in [LICEN
 
 This ODCC license does not replace or modify the licenses of ODR-mmbTools, FFmpeg, Debian packages or other third-party dependencies.
 
+## AI Disclosure
+Yes, I used AI for a lot of the enhancements. Honestly, I've been torn about this stuff because this was mostly a project to have a tool for my own needs. As this work extended functionality and could be useful for others, I didn't want to vault it and keep the repo private. I don't believe in gatekeeping stuff, so it's here. Use it or don't. Don't @ me over it. Accordingly, I won't be doing any pull requests with the original project as I don't want to contaminate other FOSS projects with AI. I don't know the level of AI usage, if any, in the original repo, and I'm not responsible for it. I'm also not responsible if someone decides to lift stuff from this repo and do their own pull requests. Under the GPL, this fork is distributed under GPLv2, the license of the original project. I do make a personal ask which of course is not enforceable by any license for people to not feed this code into the parent repo. I'm not a programmer, I don't know how to code and I didn't write this code outside of minor tweaks. I cannot attest for its quality and it is provided without warranty. Use it at your own risk.
+
 **This is not an OSI-approved open-source license.**
