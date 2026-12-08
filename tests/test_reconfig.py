@@ -93,6 +93,16 @@ class SizeTests(unittest.TestCase):
                 protection_profile="EEP_A", encoder={"codec": "aacplus", "bitrate": 96})
         self.assertEqual(size_at(s, at(0, 23)), Size(8, "EEP_A", 4))
 
+    def test_off_air_service_with_no_on_air_hours(self):
+        # Scheduled, but never on air (no slots, or its dates have ended): off air throughout.
+        never = {"always_on": False, "slots": []}
+        ended = {"always_on": False, "slots": [dict(weekend_only()["slots"][0], until="2026-12-01")]}
+        for schedule in (never, ended):
+            s = mp2(2, schedule=schedule, reconfig={"off_air": True})
+            self.assertEqual(size_at(s, at(5, 15)), Size(8, "EEP_A", 4))
+            self.assertEqual(peak_allocated([s], at(0, 12))[0], 4)
+            self.assertEqual(reconfig_errors(_mux(services=[s]), now=at(0, 12)), [])
+
     def test_off_air_size_ignored_for_a_24_7_service(self):
         s = mp2(2, reconfig={"off_air": True})
         self.assertEqual(size_at(s, at(0, 3)), Size(128, "UEP", 3))

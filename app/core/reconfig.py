@@ -297,7 +297,7 @@ def _timeline(service, start, end):
     for wins in ([on] if on else []) + slot_wins:
         for s, e in wins:
             edges.update((s, e))
-    on_starts = [s for s, _ in on] if on else None
+    on_starts = [s for s, _ in on] if on is not None else None
     slot_starts = [[s for s, _ in w] for w in slot_wins]
     off = off_air_size(service)
     out, last = [], None
