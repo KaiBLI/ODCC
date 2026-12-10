@@ -49,6 +49,41 @@
   </div>
 </section>
 
+<section class="panel theme-panel">
+  <div class="panel-head">
+    <h2>Theme</h2>
+    {% set _now = theme_current() %}
+    <span class="tag">{% for p in theme_presets() %}{% if p.id == _now %}{{ p.name }}{% endif %}{% endfor %} · all ensembles</span>
+  </div>
+  <p class="theme-intro">The highlight colour of the interface: the active menu entry, buttons, badges and accents.
+    Status colours (green, amber, red) stay as they are.</p>
+  <form method="post" action="/settings/theme">
+    <div class="theme-grid">
+      {% for p in theme_presets() %}
+      <label class="theme-option">
+        <input type="radio" name="theme" value="{{ p.id }}" {% if p.id == _now %}checked{% endif %}>
+        <span class="theme-swatch" style="background: linear-gradient(135deg, {{ p.a }}, {{ p.b }})"></span>
+        <span class="theme-name">{{ p.name }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <button class="button orange">Apply theme</button>
+  </form>
+</section>
+<style>
+  .theme-intro { margin: 0 0 14px; opacity: .8; line-height: 1.5; }
+  .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .theme-option { display: grid; gap: 8px; padding: 10px; border: 1px solid #2a353d; border-radius: 10px;
+                  background: #0b1116; cursor: pointer; }
+  .theme-option input { position: absolute; opacity: 0; pointer-events: none; }
+  .theme-swatch { display: block; height: 46px; border-radius: 7px; }
+  .theme-name { font-size: 12px; font-weight: 700; color: #c7d3de; }
+  .theme-option:has(input:checked) { border-color: #dce6f0; box-shadow: 0 0 0 1px #dce6f0 inset; }
+  .theme-option:has(input:checked) .theme-name { color: #fff; }
+  .theme-option:has(input:checked) .theme-name::before { content: "✓ "; }
+  .theme-option:has(input:focus-visible) { outline: 2px solid #dce6f0; outline-offset: 2px; }
+</style>
+
 <section class="panel brand-panel">
   <div class="panel-head">
     <h2>Logo</h2>

@@ -5,6 +5,10 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Theme** on the Settings page: choose the interface's highlight colour from predefined gradients (Ember,
+  ODCC's orange, by default; Sunset, Rose, Violet, Ocean, Lagoon, Aurora, Steel). The stylesheets'
+  accent oranges are recoloured as they are served, and the active menu entry and orange buttons get the
+  theme's gradient. Status colours (green, amber, red) stay as they are. Kept in `config/branding/theme.json`.
 - **Logo** on the Settings page: upload a PNG, JPEG, WebP or GIF (up to 2 MB) to replace the logo at the top
   left of every page, or go back to the ODCC logo. Kept in `config/branding/`.
 - **Now Playing** page (sidebar; it used to open the dashboard): every station of the ensemble selected at

@@ -57,6 +57,7 @@
 <link rel="stylesheet" href="/static/css/sidebar-hide-admin-v041h.css?v=041h">
 <link rel="stylesheet" href="/static/css/avt-vu-meters-v042a.css?v=042a">
 <link rel="stylesheet" href="/static/css/audio-limiter-toggle-v042c.css?v=042c">
+{% set _theme_css = theme_css() %}{% if _theme_css %}<style id="odcc-theme">{{ _theme_css|safe }}</style>{% endif %}
 </head>
 <body>
   <aside class="sidebar">
@@ -121,7 +122,7 @@
   <script src="/static/js/dashboard-metadata-v031d.js?v=031d-en"></script>
   <script src="/static/js/dashboard-service-status-v031e.js?v=031e-en"></script>
   <script src="/static/js/services-audioenc-number-ready-v031f.js?v=031f-en"></script>
-  <script src="/static/js/pro-interface-v033.js?v=033-mux"></script>
+  <script src="/static/js/pro-interface-v033.js?v=033-theme"></script>
   <script src="/static/js/stereo-vu-v033a.js?v=033a"></script>
   <script src="/static/js/service-manager-v034a.js?v=034a-sc"></script>
   <script src="/static/js/service-names-bitrate-v034b.js?v=034b"></script>

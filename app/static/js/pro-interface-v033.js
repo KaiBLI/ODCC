@@ -5,7 +5,7 @@ async function capacity(){
   try{
     const r=await fetch("/api/capacity",{cache:"no-store"});if(!r.ok)return;
     const c=await r.json(),p=Math.max(0,Math.min(100,Number(c.percent)||0)),g=document.getElementById("pro-capacity-donut");
-    if(g){g.style.setProperty("--pct",p);g.style.setProperty("--ring",p>=99?"#ff4c4c":p>=90?"#ff9b17":"#ff7a00")}
+    if(g){g.style.setProperty("--pct",p);if(p>=90)g.style.setProperty("--ring",p>=99?"#ff4c4c":"#ff9b17");else g.style.removeProperty("--ring")}
     setText("odcc-capacity-used",c.used);setText("odcc-capacity-used-side",c.used);setText("odcc-capacity-total",c.total);setText("odcc-capacity-percent",Math.round(p)+"%");setText("od33-capacity-bigpct",Math.round(p)+"%");setText("odcc-capacity-services",c.services);setText("odcc-capacity-free",c.free+" CU");
   }catch(e){}
 }

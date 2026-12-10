@@ -1,3 +1,4 @@
+import hashlib
 import ipaddress
 import json
 import re
@@ -23,6 +24,7 @@ from core.audioenc_config import (
 from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
 from core import branding
+from core import theme
 from core import now_playing as now_playing_module
 from core.now_playing import now_playing
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
@@ -68,6 +70,30 @@ templates = Jinja2Templates(directory=str(BASE / "templates"))
 branding.BRAND_DIR = BASE / "config" / "branding"
 templates.env.globals["brand_logo"] = branding.logo_url
 templates.env.globals["brand_custom"] = branding.is_custom
+templates.env.globals["theme_css"] = theme.theme_css
+templates.env.globals["theme_current"] = theme.current
+templates.env.globals["theme_presets"] = theme.presets
+CSS_DIR = (BASE / "static" / "css").resolve()
+
+
+@app.middleware("http")
+async def themed_stylesheets(request: Request, call_next):
+    """Serve /static/css/*.css recoloured for the theme chosen under Settings (see core/theme.py).
+
+    no-cache with an ETag of the recoloured bytes: a browser keeps its copy, but checks it on each
+    load, so a theme change shows on the next page.
+    """
+    path = request.url.path
+    if request.method in ("GET", "HEAD") and path.startswith("/static/css/") and path.endswith(".css"):
+        file = (CSS_DIR / path[len("/static/css/"):]).resolve()
+        if file.is_relative_to(CSS_DIR) and file.is_file():
+            body = theme.stylesheet(file, theme.current())
+            etag = '"%s"' % hashlib.sha1(body).hexdigest()[:20]
+            headers = {"Cache-Control": "no-cache", "ETag": etag}
+            if request.headers.get("if-none-match") == etag:
+                return Response(status_code=304, headers=headers)
+            return Response(body if request.method == "GET" else b"", media_type="text/css", headers=headers)
+    return await call_next(request)
 templates.env.globals["protection_label"] = protection_label
 templates.env.globals["service_profile"] = service_profile
 templates.env.globals["broadcast_mode"] = normalize_broadcast_mode
@@ -448,6 +474,21 @@ async def settings_logo_reset(request: Request):
     except OSError as e:
         return _redirect_with_error("/config", f"Logo not reset: {e}.", mux)
     return _redirect_with_notice("/config", "Back to the ODCC logo.", mux)
+
+
+@app.post("/settings/theme")
+async def settings_theme(request: Request):
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    choice = str(form.get("theme") or "")
+    try:
+        theme.save(choice)
+    except ValueError:
+        return _redirect_with_error("/config", "Theme not changed: unknown theme.", mux)
+    except OSError as e:
+        return _redirect_with_error("/config", f"Theme not changed: cannot store it ({e}).", mux)
+    return _redirect_with_notice("/config", f"Theme changed to {theme.PRESETS[choice][0]}.", mux)
 
 
 @app.get("/services/edit/{index}", response_class=HTMLResponse)
