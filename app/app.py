@@ -24,6 +24,8 @@ from core.dabmux_parser import parse_dabmux_conf
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
 from core.visuals import visuals as ensemble_visuals
+from core import transmitters as txm
+from starlette.concurrency import run_in_threadpool
 from core.languages import LANGUAGES
 from core.components import (
     LABEL_MAX, find_primary, insert_position, is_secondary, primaries, secondaries_of,
@@ -172,6 +174,9 @@ def multiplex_page(request: Request):
         "mux": mux,
         "mux_index": k,
         "page": "multiplex",
+        "mux_transmitters": txm.of_mux(project, mux),
+        "tx_frequency_hz": txm.mux_frequency_hz(mux),
+        "tx_warnings": txm.tii_clashes(project, mux),
     })
 
 
@@ -236,6 +241,8 @@ async def ensemble_delete(request: Request):
         return _redirect_with_error(
             "/multiplex", f"Delete or move the {len(mux['services'])} service(s) of {mux.get('label')} first.", mux)
     project["multiplexes"].pop(k)
+    for tx in txm.of_mux(project, mux):
+        tx["mux"] = None
     save_project(PROJECT, project)
     return _redirect_with_notice(
         "/multiplex", f"Ensemble {mux.get('label')} deleted; {program_name(mux)} will be stopped.",
@@ -249,6 +256,8 @@ async def multiplex_save(request: Request):
     k, mux = _select(request, project, form)
 
     config_name = str(form.get("config_name", mux_name(mux))).strip().lower()
+    for tx in txm.of_mux(project, mux):
+        tx["mux"] = config_name       # its transmitters follow a rename
     mux["id"] = config_name
     ports = dict(mux_ports(mux))
     for key in DEFAULT_PORTS:
@@ -1045,6 +1054,146 @@ def api_visuals(request: Request):
     project = load_project(PROJECT)
     k, mux = _select(request, project)
     return ensemble_visuals(mux)
+
+
+# --- transmitters (EasyDABv2), see core/transmitters.py -----------------------------------
+
+def _tx_public(tx):
+    """A transmitter as the browser may see it: never the password."""
+    return {k: v for k, v in tx.items() if k != "password"} | {"has_password": bool(tx.get("password"))}
+
+
+@app.get("/transmission", response_class=HTMLResponse)
+def transmission_page(request: Request):
+    project = load_project(PROJECT)
+    k, mux = _select(request, project)
+    labels = {m["id"]: f"{m.get('label')} · {m.get('channel')}" for m in project["multiplexes"]}
+    return templates.TemplateResponse(request, "transmission.html", {
+        "project": project,
+        "mux": mux,
+        "txs": [_tx_public(t) for t in txm.transmitters(project)],
+        "mux_labels": labels,
+        "page": "transmission",
+        "error": request.query_params.get("error"),
+        "notice": request.query_params.get("notice"),
+    })
+
+
+def _tx_from_form(form, tx, project):
+    """Name, host, login and ensemble from the add/edit form. Returns an error or None."""
+    name = str(form.get("name") or "").strip()
+    host = str(form.get("host") or "").strip()
+    if not name:
+        return "Give the transmitter a name."
+    error = txm.host_error(host)
+    if error:
+        return f"Address: {error}."
+    others = [t for t in txm.transmitters(project) if t is not tx]
+    if any(t.get("host", "").lower() == host.lower() for t in others):
+        return f"{host} is already added."
+    mux_id = str(form.get("mux") or "").strip() or None
+    if mux_id and mux_index(project, mux_id) is None:
+        return "That ensemble doesn't exist."
+    tx["name"] = name[:40]
+    tx["host"] = host
+    tx["username"] = str(form.get("username") or "").strip() or txm.DEFAULT_USERNAME
+    password = str(form.get("password") or "")
+    if password or "password" not in tx:
+        tx["password"] = password or txm.DEFAULT_PASSWORD       # blank on edit: keep the stored one
+    tx["mux"] = mux_id
+    tx.setdefault("settings", None)
+    return None
+
+
+@app.post("/transmitters/new")
+async def transmitter_new(request: Request):
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    tx = {"id": txm.new_id(project)}
+    error = _tx_from_form(form, tx, project)
+    if error:
+        return _redirect_with_error("/transmission", error, mux)
+    txm.transmitters(project).append(tx)
+    save_project(PROJECT, project)
+    return _redirect_with_notice("/transmission", f"Transmitter {tx['name']} added.", mux)
+
+
+@app.post("/transmitters/save/{tx_id}")
+async def transmitter_save(tx_id: str, request: Request):
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    tx = txm.find(project, tx_id)
+    if tx is None:
+        return _redirect_with_error("/transmission", "No such transmitter.", mux)
+    old = dict(tx)
+    error = _tx_from_form(form, tx, project)
+    if error:
+        return _redirect_with_error("/transmission", error, mux)
+    txm.forget_status(old)
+    save_project(PROJECT, project)
+    return _redirect_with_notice("/transmission", f"Transmitter {tx['name']} saved.", mux)
+
+
+@app.post("/transmitters/delete/{tx_id}")
+async def transmitter_delete(tx_id: str, request: Request):
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    tx = txm.find(project, tx_id)
+    if tx is not None:
+        txm.transmitters(project).remove(tx)
+        save_project(PROJECT, project)
+    return _redirect_with_notice("/transmission", "Transmitter removed from ODCC (the board itself is unchanged).", mux)
+
+
+def _tx_back(mux):
+    return "/multiplex"       # no #fragment: _redirect appends the ?notice= query after the URL
+
+
+@app.post("/transmitters/settings/{tx_id}")
+async def transmitter_settings(tx_id: str, request: Request):
+    """Save a transmitter's settings in the project (Multiplex page). With apply=1, write them
+    and the ensemble's frequency to the board too, which reboots it."""
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project, form)
+    tx = txm.find(project, tx_id)
+    if tx is None or tx.get("mux") != mux.get("id"):
+        return _redirect_with_error("/multiplex", "That transmitter isn't assigned to this ensemble.", mux)
+    try:
+        tx["settings"] = txm.normalize_settings(form)
+    except ValueError as e:
+        return _redirect_with_error("/multiplex", f"{tx['name']}: {e}.", mux)
+    save_project(PROJECT, project)
+    if not form.get("apply"):
+        return _redirect_with_notice(_tx_back(mux), f"{tx['name']}: settings saved (not yet sent to the transmitter).", mux)
+
+    hz = txm.mux_frequency_hz(mux)
+    if hz is None:
+        return _redirect_with_error("/multiplex", f"{mux.get('label')} has no channel to transmit on.", mux)
+    try:
+        written = await run_in_threadpool(txm._client(tx).write, tx["settings"], hz)
+    except txm.TransmitterError as e:
+        return _redirect_with_error("/multiplex", f"{tx['name']}: not applied: {e}.", mux)
+    txm.forget_status(tx)
+    if not written:
+        return _redirect_with_notice(_tx_back(mux), f"{tx['name']} already had these settings: nothing written.", mux)
+    return _redirect_with_notice(_tx_back(mux), f"{tx['name']}: written, and the board is restarting "
+                                 "(off air for a few seconds).", mux)
+
+
+@app.get("/api/transmitters/status")
+def api_transmitter_status(request: Request):
+    """Live status of every transmitter, or with ?scope=mux of the selected ensemble's."""
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    txs = txm.of_mux(project, mux) if request.query_params.get("scope") == "mux" else txm.transmitters(project)
+    fresh = request.query_params.get("fresh") == "1"
+    if fresh:
+        for t in txs:
+            txm.forget_status(t)
+    return txm.read_statuses(txs)
 
 
 @app.get("/api/capacity")

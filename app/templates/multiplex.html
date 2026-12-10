@@ -299,6 +299,10 @@
   <p style="opacity:.75;margin:6px 0 0;">Ports must be unique on this host, across all ensembles and their service inputs. Changing a port or the config name restarts this ensemble's ODR-DabMux.</p>
 </section>
 
+<link rel="stylesheet" href="/static/css/transmitters.css?v=1">
+{% include "_mux_transmitters.html" %}
+<script src="/static/js/transmitters.js?v=1" data-mux="{{ mux.id }}"></script>
+
 {% if project.multiplexes|length > 1 %}
 <section class="panel form-panel">
   <div class="panel-head"><h2>Delete ensemble</h2></div>

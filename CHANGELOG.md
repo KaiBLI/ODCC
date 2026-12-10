@@ -5,6 +5,13 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Transmission** page (sidebar) for EasyDABv2 transmitters: add each one by DNS name or IP address (with
+  its web login) and assign it to an ensemble. The page reads every transmitter every 20 seconds: on-air
+  state, ETI input, the frequency it transmits on, transmit power (output amplitude, 0-255), DAC current
+  and TII. On the **Multiplex** page each assigned transmitter has its TII (Main/Sub Id), transmit power
+  and DAC current, with the live value beside each field; the frequency is the ensemble's channel.
+  **Save and apply** writes them to the transmitter, which restarts (a few seconds off air). See
+  `docs/transmitters.md`.
 - **Visuals** page (sidebar), for the ensemble selected at the top: a pie of the capacity in use now (free
   capacity in white) and a stacked chart of each sub-channel's size over the next 24 hours, following bitrate
   slots and off-air sizes, with a table of the same figures. With runtime reconfiguration the sizes now come

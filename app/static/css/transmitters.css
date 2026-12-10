@@ -1,0 +1,54 @@
+/* Transmission page and the Transmitters panel on the Multiplex page. */
+.odtx-muted { opacity: .7; }
+.odtx p.odtx-muted { margin: 0 0 12px; line-height: 1.5; }
+
+.odtx-state { white-space: nowrap; font-weight: 600; }
+.odtx-good { color: #45df69; }
+.odtx-warning { color: #ffb020; }
+.odtx-critical { color: #ff4d55; }
+.odtx-muted.odtx-state, .odtx-state.odtx-muted { color: inherit; opacity: .7; }
+
+.odtx-warning:not(.odtx-state) {
+  margin: 0 0 12px; padding: 10px 12px; border: 1px solid #ffb020; border-radius: 6px;
+}
+
+/* Transmission page table */
+.odtx-table-wrap { overflow-x: auto; }
+.odtx-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.odtx-table th { text-align: left; font-weight: 600; opacity: .7; padding: 6px 10px; border-bottom: 1px solid #28343c; white-space: nowrap; }
+.odtx-table td { padding: 10px; border-bottom: 1px solid #1d272e; vertical-align: top; }
+.odtx-table td[data-live] { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.odtx-row-actions { text-align: right; }
+.odtx-row-actions details { display: inline-block; text-align: left; }
+.odtx-row-actions summary { list-style: none; cursor: pointer; }
+.odtx-row-actions summary::-webkit-details-marker { display: none; }
+.odtx-row-actions details[open] { display: block; min-width: 280px; }
+.odtx-row-actions details[open] form { margin-top: 10px; }
+
+.odtx-edit { display: grid; gap: 10px; }
+.odtx-edit label { display: grid; gap: 4px; font-size: 12px; }
+.odtx-add { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
+.odtx-add .odtx-actions { grid-column: 1 / -1; }
+
+/* Multiplex page panel */
+.odtx-unit { border: 1px solid #28343c; border-radius: 6px; padding: 12px 14px; margin: 0 0 12px; }
+.odtx-unit-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.odtx-unit-head h3 { margin: 0; font-size: 14px; }
+.odtx-unit-head h3 .odtx-muted { font-weight: 400; font-size: 12px; margin-left: 6px; }
+
+.odtx-form { display: grid; gap: 10px; }
+.odtx-field { display: grid; grid-template-columns: 220px minmax(120px, 240px) 1fr; gap: 12px; align-items: center; }
+.odtx-field.odtx-tii { grid-template-columns: 220px auto auto auto 1fr; }
+.odtx-tii label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.odtx-tii input[type=number] { width: 70px; }
+.odtx-label { font-size: 13px; }
+.odtx-live { font-size: 12px; opacity: .85; font-variant-numeric: tabular-nums; }
+.odtx-live b { font-weight: 600; }
+.odtx-diff { font-style: normal; margin-left: 6px; padding: 1px 6px; border: 1px solid #ffb020; border-radius: 4px; color: #ffb020; font-size: 11px; }
+.odtx-diff::before { content: "≠ "; }
+.odtx-check input { width: auto; }
+.odtx-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+
+@media (max-width: 900px) {
+  .odtx-field, .odtx-field.odtx-tii { grid-template-columns: 1fr; }
+}
