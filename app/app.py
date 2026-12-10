@@ -1128,11 +1128,10 @@ def _tx_public(tx):
 @app.get("/transmission", response_class=HTMLResponse)
 def transmission_page(request: Request):
     project = load_project(PROJECT)
-    k, mux = _select(request, project)
     labels = {m["id"]: f"{m.get('label')} · {m.get('channel')}" for m in project["multiplexes"]}
+    # No "mux": everything here covers all ensembles, so the top bar has no ensemble drop-down.
     return templates.TemplateResponse(request, "transmission.html", {
         "project": project,
-        "mux": mux,
         "txs": [_tx_public(t) for t in txm.transmitters(project)],
         "mux_labels": labels,
         "server_ip": txm.server_ip_setting(project) or "",
