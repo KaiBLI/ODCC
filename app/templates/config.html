@@ -49,6 +49,38 @@
   </div>
 </section>
 
+<section class="panel brand-panel">
+  <div class="panel-head">
+    <h2>Logo</h2>
+    <span class="tag">{{ "Custom" if brand_custom() else "ODCC default" }} · all ensembles</span>
+  </div>
+  <div class="brand-row">
+    <div class="brand-preview"><img src="{{ brand_logo() }}" alt="Current logo"></div>
+    <div class="brand-forms">
+      <p>The logo at the top left of every page. PNG, JPEG, WebP or GIF, up to 2 MB; a transparent PNG about
+        380 × 290 pixels looks best. It is shown up to 188 × 145 pixels.</p>
+      <form method="post" action="/settings/logo" enctype="multipart/form-data" class="brand-upload">
+        <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif" required>
+        <button class="button orange">Upload logo</button>
+      </form>
+      {% if brand_custom() %}
+      <form method="post" action="/settings/logo/reset" onsubmit="return confirm('Go back to the ODCC logo?')">
+        <button class="button">Use the ODCC logo</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+<style>
+  .brand-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .brand-preview { width: 220px; height: 160px; display: grid; place-items: center; border: 1px dashed #3a4651;
+                   border-radius: 8px; background: #0b1116; }
+  .brand-preview img { max-width: 188px; max-height: 145px; object-fit: contain; }
+  .brand-forms { flex: 1; min-width: 260px; display: grid; gap: 10px; }
+  .brand-forms p { margin: 0; opacity: .8; line-height: 1.5; }
+  .brand-upload { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+</style>
+
 <section class="panel">
   <div class="panel-head">
     <h2>{{ dabmux_conf(mux).split('/')[-1] }} Preview</h2>

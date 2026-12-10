@@ -22,6 +22,7 @@ from core.audioenc_config import (
 )
 from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
+from core import branding
 from core import now_playing as now_playing_module
 from core.now_playing import now_playing
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
@@ -64,6 +65,9 @@ DABMUX_CONF = Path("/home/odr/config/dabmux.conf")
 app = FastAPI(title="OpenDAB Control Center")
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE / "templates"))
+branding.BRAND_DIR = BASE / "config" / "branding"
+templates.env.globals["brand_logo"] = branding.logo_url
+templates.env.globals["brand_custom"] = branding.is_custom
 templates.env.globals["protection_label"] = protection_label
 templates.env.globals["service_profile"] = service_profile
 templates.env.globals["broadcast_mode"] = normalize_broadcast_mode
@@ -404,6 +408,46 @@ def config_page(request: Request):
         "page": "config",
     })
 
+
+
+# --- sidebar logo (Settings), see core/branding.py ----------------------------------------
+
+@app.get("/branding/logo")
+def branding_logo():
+    path = branding.current()
+    if path is None:
+        return RedirectResponse(branding.DEFAULT_LOGO, status_code=302)
+    ext = path.suffix.lstrip(".")
+    # The URL carries the file's mtime, so it can be cached for long.
+    return FileResponse(path, media_type=branding.TYPES[ext], headers={
+        "Cache-Control": "max-age=86400", "X-Content-Type-Options": "nosniff"})
+
+
+@app.post("/settings/logo")
+async def settings_logo(request: Request):
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    upload = form.get("logo")
+    data = await upload.read(branding.MAX_BYTES + 1) if hasattr(upload, "read") else b""
+    try:
+        branding.save_logo(data)
+    except branding.BrandingError as e:
+        return _redirect_with_error("/config", f"Logo not changed: {e}.", mux)
+    except OSError as e:
+        return _redirect_with_error("/config", f"Logo not changed: cannot store it ({e}).", mux)
+    return _redirect_with_notice("/config", "Logo changed.", mux)
+
+
+@app.post("/settings/logo/reset")
+async def settings_logo_reset(request: Request):
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    try:
+        branding.reset()
+    except OSError as e:
+        return _redirect_with_error("/config", f"Logo not reset: {e}.", mux)
+    return _redirect_with_notice("/config", "Back to the ODCC logo.", mux)
 
 
 @app.get("/services/edit/{index}", response_class=HTMLResponse)

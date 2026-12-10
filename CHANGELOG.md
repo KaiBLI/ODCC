@@ -5,6 +5,8 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Logo** on the Settings page: upload a PNG, JPEG, WebP or GIF (up to 2 MB) to replace the logo at the top
+  left of every page, or go back to the ODCC logo. Kept in `config/branding/`.
 - **Now Playing** page (sidebar; it used to open the dashboard): every station of the ensemble selected at
   the top as a card with its logo, the song or programme on air and for how long, the DLS text actually on
   air when the rotation shows something else, AUTO/manual, and its state (on air, no metadata, encoder
