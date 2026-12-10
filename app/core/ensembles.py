@@ -25,7 +25,8 @@ DEFAULT_PORTS = {key: port for key, _, port in PORT_FIELDS}
 PORT_LABELS = {key: label for key, label, _ in PORT_FIELDS}
 
 # Other ODCC listeners on this host.
-RESERVED_PORTS = {8090: "the ODCC web interface", 8091: "the PAD manager", 8092: "the PAD helper"}
+RESERVED_PORTS = {8090: "the ODCC web interface", 8091: "the PAD manager", 8092: "the PAD helper",
+                  5991: "the EDInbark stream server (Listen on Now Playing)"}
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 NAME_RULE = "1-32 characters: lower-case letters, digits and '-', not starting with '-'"

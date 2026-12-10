@@ -11,7 +11,7 @@
 # (not in a home directory), so the build does not depend on who owns /home/odr. Only the binary
 # goes to /usr/local/bin; the stream server runs as the odr user.
 #
-# It runs under supervisor as edinbark-stream-server, on 127.0.0.1:9002 only, and may read EDI from
+# It runs under supervisor as edinbark-stream-server, on 127.0.0.1:5991 only, and may read EDI from
 # 127.0.0.1 only. Each ensemble to listen to needs its EDI TCP output on (Multiplex page).
 set -Eeuo pipefail
 
@@ -26,7 +26,7 @@ BIN=/usr/local/bin/edinbark-stream-server
 CONF=/etc/supervisor/conf.d/edinbark-stream-server.conf
 PROGRAM=edinbark-stream-server
 LOGDIR=/home/odr/opendab-control-center/logs
-PORT=9002
+PORT=5991          # not 9002, its default: ODCC numbers station inputs from 9001
 
 [ "$(id -u)" -eq 0 ] || { echo "Run as root: sudo $0 $*"; exit 1; }
 
@@ -80,7 +80,7 @@ stderr_logfile=$LOGDIR/$PROGRAM.stderr.log
 EOF
 supervisorctl reread >/dev/null
 supervisorctl update
-supervisorctl restart "$PROGRAM" >/dev/null 2>&1 || supervisorctl start "$PROGRAM"
+supervisorctl restart "$PROGRAM" || true
 
 for _ in $(seq 1 10); do
   if curl -fsS "http://127.0.0.1:$PORT/api/v1/health" >/dev/null 2>&1; then
@@ -90,5 +90,6 @@ for _ in $(seq 1 10); do
   fi
   sleep 1
 done
-echo "WARN: the stream server did not answer on port $PORT: see $LOGDIR/$PROGRAM.stderr.log"
+echo "WARN: the stream server did not answer on port $PORT. Last lines of $LOGDIR/$PROGRAM.stderr.log:"
+tail -n 15 "$LOGDIR/$PROGRAM.stderr.log" 2>/dev/null || true
 exit 1

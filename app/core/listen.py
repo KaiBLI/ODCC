@@ -3,7 +3,7 @@
 EDInbark (https://github.com/KaiBLI/Edinbark) is a separate program: its stream server
 (edinbark-stream-server) connects to an ensemble's EDI output, decodes a service (DAB+ or DAB/MP2)
 and serves it as a plain AAC stream over HTTP. ODCC only talks to it over HTTP; it is installed with
-install-edinbark.sh and runs under supervisor on 127.0.0.1:9002, allowed to read EDI from
+install-edinbark.sh and runs under supervisor on 127.0.0.1:5991, allowed to read EDI from
 127.0.0.1 only.
 
 The browser does not reach the stream server: ODCC relays the stream at
@@ -23,7 +23,7 @@ from .components import find_primary, is_secondary, primaries, service_number
 from .ensembles import edi_output_enabled, edi_settings
 
 STREAM_HOST = "127.0.0.1"
-STREAM_PORT = 9002
+STREAM_PORT = 5991                # reserved in core/ensembles.py
 EDI_HOST = "127.0.0.1"          # ODR-DabMux runs on this host
 HEALTH_TTL = 15                  # seconds a health check result is kept
 CONNECT_TIMEOUT = 3

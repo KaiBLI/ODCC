@@ -5,7 +5,7 @@ the ensemble's EDI output is decoded on the server by EDInbark's stream server
 (https://github.com/KaiBLI/Edinbark) and relayed by ODCC to the browser as AAC.
 
 ```
-ODR-DabMux --EDI TCP--> edinbark-stream-server (127.0.0.1:9002) --AAC--> ODCC /api/listen/... --> browser
+ODR-DabMux --EDI TCP--> edinbark-stream-server (127.0.0.1:5991) --AAC--> ODCC /api/listen/... --> browser
 ```
 
 ## Setup
@@ -18,7 +18,7 @@ ODR-DabMux --EDI TCP--> edinbark-stream-server (127.0.0.1:9002) --AAC--> ODCC /a
 
    It installs Rust in `/opt/edinbark` if needed, builds `edinbark-stream-server` from source there
    (a few minutes the first time), installs it in `/usr/local/bin` and runs it under supervisor as
-   `edinbark-stream-server`, listening on 127.0.0.1:9002 only and allowed to read EDI from
+   `edinbark-stream-server`, listening on 127.0.0.1:5991 only and allowed to read EDI from
    127.0.0.1 only. `sudo ./install-edinbark.sh --remove` takes it away.
 
 2. On the **Multiplex** page of each ensemble to listen to, switch on the **EDI output** with a
