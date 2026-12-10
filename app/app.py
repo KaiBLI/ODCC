@@ -1,9 +1,10 @@
+import ipaddress
 import json
 import re
 import subprocess
 from pathlib import Path
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -21,13 +22,24 @@ from core.audioenc_config import (
 )
 from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
+from core import branding
+from core import now_playing as now_playing_module
+from core.now_playing import now_playing
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
+from core.visuals import visuals as ensemble_visuals
+from core import transmitters as txm
+from starlette.concurrency import run_in_threadpool
 from core.languages import LANGUAGES
 from core.components import (
     LABEL_MAX, find_primary, insert_position, is_secondary, primaries, secondaries_of,
 )
 from core.schedule import DAY_NAMES, ScheduleError, describe_slot, normalize_schedule
+from core.reconfig import (
+    MAX_LEAD_CIFS, ReconfigError, can_drop, describe_size, normalize_reconfig, reconfig_enabled,
+    reconfig_settings, size_at, size_reason,
+)
+from core.reconfig import capacity as reconfig_capacity
 from core.schedule import status as schedule_status
 from core.ensembles import (
     DEFAULT_PORTS, LEGACY_CONF, PORT_FIELDS, conf_path, edi_output_enabled, edi_settings, ensemble_errors,
@@ -53,6 +65,9 @@ DABMUX_CONF = Path("/home/odr/config/dabmux.conf")
 app = FastAPI(title="OpenDAB Control Center")
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE / "templates"))
+branding.BRAND_DIR = BASE / "config" / "branding"
+templates.env.globals["brand_logo"] = branding.logo_url
+templates.env.globals["brand_custom"] = branding.is_custom
 templates.env.globals["protection_label"] = protection_label
 templates.env.globals["service_profile"] = service_profile
 templates.env.globals["broadcast_mode"] = normalize_broadcast_mode
@@ -77,6 +92,14 @@ templates.env.globals["port_fields"] = PORT_FIELDS
 templates.env.globals["zmq_output_enabled"] = zmq_output_enabled
 templates.env.globals["edi_output_enabled"] = edi_output_enabled
 templates.env.globals["edi_settings"] = edi_settings
+templates.env.globals["reconfig_enabled"] = reconfig_enabled
+templates.env.globals["can_drop"] = can_drop
+templates.env.globals["reconfig_settings"] = reconfig_settings
+templates.env.globals["reconfig_capacity"] = reconfig_capacity
+templates.env.globals["max_lead_cifs"] = MAX_LEAD_CIFS
+templates.env.globals["describe_size"] = describe_size
+templates.env.globals["size_at"] = size_at
+templates.env.globals["size_reason"] = size_reason
 
 MUX_COOKIE = "odcc_mux"
 
@@ -158,6 +181,11 @@ def multiplex_page(request: Request):
         "mux": mux,
         "mux_index": k,
         "page": "multiplex",
+        "mux_transmitters": txm.of_mux(project, mux),
+        "tx_frequency_hz": txm.mux_frequency_hz(mux),
+        "tx_warnings": txm.tii_clashes(project, mux),
+        "tx_sources": {t["id"]: txm.expected_source(project, t, mux) for t in txm.of_mux(project, mux)},
+        "tx_eti_port": _mux_eti_port_or_none(mux),
     })
 
 
@@ -222,6 +250,8 @@ async def ensemble_delete(request: Request):
         return _redirect_with_error(
             "/multiplex", f"Delete or move the {len(mux['services'])} service(s) of {mux.get('label')} first.", mux)
     project["multiplexes"].pop(k)
+    for tx in txm.of_mux(project, mux):
+        tx["mux"] = None
     save_project(PROJECT, project)
     return _redirect_with_notice(
         "/multiplex", f"Ensemble {mux.get('label')} deleted; {program_name(mux)} will be stopped.",
@@ -233,8 +263,12 @@ async def multiplex_save(request: Request):
     form = await request.form()
     project = load_project(PROJECT)
     k, mux = _select(request, project, form)
+    old_hz = txm.mux_frequency_hz(mux)
+    old_eti_port = _mux_eti_port_or_none(mux)
 
     config_name = str(form.get("config_name", mux_name(mux))).strip().lower()
+    for tx in txm.of_mux(project, mux):
+        tx["mux"] = config_name       # its transmitters follow a rename
     mux["id"] = config_name
     ports = dict(mux_ports(mux))
     for key in DEFAULT_PORTS:
@@ -259,6 +293,13 @@ async def multiplex_save(request: Request):
             mux["edi"] = edi
         else:
             mux.pop("edi", None)
+    if form.get("reconfig_form"):
+        lead = str(form.get("reconfig_lead_cifs") or "").strip()
+        mux["reconfig"] = {
+            "enabled": bool(form.get("reconfig_enabled")),
+            "mode": str(form.get("reconfig_mode") or "announce"),
+            "lead_cifs": int(lead) if lead.isdigit() else lead,
+        }
 
     mux["label"] = form.get("label", mux.get("label", "MUX"))
     mux["shortlabel"] = form.get("shortlabel", mux.get("shortlabel", "MUX"))[:8]
@@ -294,9 +335,52 @@ async def multiplex_save(request: Request):
     if error:
         return _redirect_with_error("/multiplex", error)
     save_project(PROJECT, project)
+
+    # A new channel or ZMQ output port goes to the ensemble's transmitters at once (they reboot).
+    hz = txm.mux_frequency_hz(mux)
+    eti_port = _mux_eti_port_or_none(mux)
+    txs = txm.of_mux(project, mux)
+    if hz is None or (hz == old_hz and eti_port == old_eti_port) or not txs:
+        return _redirect("/multiplex", mux)
+    results = await run_in_threadpool(txm.write_many, txs, hz, eti_port, txm.server_ip_setting(project))
+    done = [t["name"] for t in txs if results[t["id"]] is True]
+    failed = [f"{t['name']} ({results[t['id']]})" for t in txs if isinstance(results[t["id"]], str)]
+    where = f"{mux.get('channel')} ({hz / 1e6:.3f} MHz)" + (f", ZMQ output port {eti_port}" if eti_port else "")
+    if failed:
+        return _redirect_with_error("/multiplex", f"Saved, and the ensemble is now on {where}, but it could not be "
+                                    f"written to {', '.join(failed)}. Use Save and apply below once they can be "
+                                    "reached." + (f" Written to {', '.join(done)}, now restarting." if done else ""), mux)
+    if done:
+        return _redirect_with_notice("/multiplex", f"Saved. {where}: written to {', '.join(done)}, now "
+                                     "restarting (off air for a few seconds).", mux)
     return _redirect("/multiplex", mux)
 
 
+
+
+def _mux_eti_port_or_none(mux):
+    try:
+        return txm.mux_eti_port(mux)
+    except txm.TransmitterError:
+        return None
+
+
+async def _tx_write(project, tx, mux):
+    """Write a transmitter's saved settings plus the ensemble's frequency and ETI source (this
+    server and the ensemble's ZMQ output port), in a worker thread. True / False as Client.write;
+    raises TransmitterError."""
+    hz = txm.mux_frequency_hz(mux)
+    if hz is None:
+        raise txm.TransmitterError(f"{mux.get('label')} has no channel to transmit on")
+    port = txm.mux_eti_port(mux)
+    server_ip = txm.server_ip_setting(project)
+
+    def work():
+        return txm._client(tx).write(tx.get("settings"), hz, txm.source_for(tx, port, server_ip))
+    try:
+        return await run_in_threadpool(work)
+    finally:
+        txm.forget_status(tx)
 
 
 @app.get("/services", response_class=HTMLResponse)
@@ -324,6 +408,46 @@ def config_page(request: Request):
         "page": "config",
     })
 
+
+
+# --- sidebar logo (Settings), see core/branding.py ----------------------------------------
+
+@app.get("/branding/logo")
+def branding_logo():
+    path = branding.current()
+    if path is None:
+        return RedirectResponse(branding.DEFAULT_LOGO, status_code=302)
+    ext = path.suffix.lstrip(".")
+    # The URL carries the file's mtime, so it can be cached for long.
+    return FileResponse(path, media_type=branding.TYPES[ext], headers={
+        "Cache-Control": "max-age=86400", "X-Content-Type-Options": "nosniff"})
+
+
+@app.post("/settings/logo")
+async def settings_logo(request: Request):
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    upload = form.get("logo")
+    data = await upload.read(branding.MAX_BYTES + 1) if hasattr(upload, "read") else b""
+    try:
+        branding.save_logo(data)
+    except branding.BrandingError as e:
+        return _redirect_with_error("/config", f"Logo not changed: {e}.", mux)
+    except OSError as e:
+        return _redirect_with_error("/config", f"Logo not changed: cannot store it ({e}).", mux)
+    return _redirect_with_notice("/config", "Logo changed.", mux)
+
+
+@app.post("/settings/logo/reset")
+async def settings_logo_reset(request: Request):
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    try:
+        branding.reset()
+    except OSError as e:
+        return _redirect_with_error("/config", f"Logo not reset: {e}.", mux)
+    return _redirect_with_notice("/config", "Back to the ODCC logo.", mux)
 
 
 @app.get("/services/edit/{index}", response_class=HTMLResponse)
@@ -372,6 +496,33 @@ def _schedule_from_form(form):
     return normalize_schedule({"always_on": form.get("schedule_always_on") == "on", "slots": slots})
 
 
+def _reconfig_from_form(form, service):
+    """Bitrate slots (rslot_*_N) and off-air shrinking (offair_enabled) from the form. Raises ReconfigError."""
+    rows = sorted({int(m.group(1)) for key in form.keys() for m in [re.match(r"rslot_start_(\d+)$", key)] if m})
+    slots = []
+    for i in rows:
+        start = str(form.get(f"rslot_start_{i}") or "").strip()
+        end = str(form.get(f"rslot_end_{i}") or "").strip()
+        days = form.getlist(f"rslot_days_{i}")
+        if not (start or end or days):
+            continue  # an empty row
+        slots.append({
+            "days": days,
+            "start": start,
+            "end": end,
+            "every_weeks": form.get(f"rslot_every_{i}") or 1,
+            "from": form.get(f"rslot_from_{i}") or "",
+            "until": form.get(f"rslot_until_{i}") or "",
+            "bitrate": form.get(f"rslot_bitrate_{i}"),
+            "protection_profile": form.get(f"rslot_profile_{i}"),
+            "protection": form.get(f"rslot_protection_{i}"),
+        })
+    raw = {"slots": slots}
+    if form.get("offair_enabled") == "on":
+        raw["off_air"] = True
+    return normalize_reconfig(raw, service)
+
+
 def _primary_choices(mux, service=None):
     """Services a service can be a secondary component of: every primary but itself."""
     return [p for p in primaries(mux["services"]) if p is not service]
@@ -398,6 +549,10 @@ def _apply_role_and_schedule(s, form, mux):
             return ("This service has secondary components of its own, so it can't become one. "
                     "Move or delete them first.")
         s["primary"] = primary["number"]
+        # A primary with secondary components can't be dropped from the ensemble off air.
+        prc = primary.get("reconfig") or {}
+        if prc.pop("off_air", None) is not None and not prc.get("slots"):
+            primary.pop("reconfig", None)
         s["name"] = str(s.get("name") or "")[:LABEL_MAX]
         # Radios take these from the primary service.
         for key in ("service_id", "pty", "language"):
@@ -452,6 +607,19 @@ async def service_save(index: int, request: Request):
         if s["broadcast_mode"] != previous_mode:
             enc["stereo_mode"] = default_stereo_mode(s["broadcast_mode"], service_channels(s))
     s["encoder"] = enc
+
+    if form.get("reconfig_form"):
+        # After the mode and protection above: the sizes are checked against them.
+        try:
+            rc = _reconfig_from_form(form, s)
+        except ReconfigError as e:
+            return _redirect_with_error(f"/services/edit/{index}", f"Bitrate schedule: {e}.", mux)
+        if not can_drop(mux, s):
+            rc.pop("off_air", None)     # greyed out on the form: a primary with secondary components
+        if rc["slots"] or rc.get("off_air"):
+            s["reconfig"] = rc
+        else:
+            s.pop("reconfig", None)
 
     # Nothing is saved unless the service validates, so the changes above are discarded on error.
     error = service_config_error(s) or _host_error(project)
@@ -876,14 +1044,57 @@ def api_audio_levels(request: Request):
 
 @app.get("/pad", response_class=HTMLResponse)
 def pad_sls_page(request: Request):
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
     return templates.TemplateResponse(request, "pad_sls.html", {
         "page": "pad",
+        "project": project,
+        "mux": mux,
     })
 
 
+@app.get("/now-playing", response_class=HTMLResponse)
+def now_playing_page(request: Request):
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    return templates.TemplateResponse(request, "now_playing.html", {
+        "page": "now-playing",
+        "project": project,
+        "mux": mux,
+        "data": now_playing(mux),
+    })
+
+
+@app.get("/api/now-playing")
+def api_now_playing(request: Request):
+    """What each station of the selected ensemble (?mux=) is playing, for the Now Playing page."""
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    return now_playing(mux)
+
+
+@app.get("/api/now-playing/logo/{number}")
+def api_now_playing_logo(number: int):
+    path = now_playing_module.pad.PADROOT / f"radio{number}" / "slides" / "station-logo.png"
+    if not path.is_file():
+        return Response(status_code=404)
+    # The URL carries the file's mtime, so it can be cached for long.
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
+
 @app.get("/api/pad/services")
-def api_pad_services():
-    return list_pad_services()
+def api_pad_services(request: Request):
+    """Every station's PAD state; with ?mux=<ensemble id>, only that ensemble's stations."""
+    services = list_pad_services()
+    mux_id = request.query_params.get("mux")
+    if not mux_id:
+        return services
+    project = load_project(PROJECT)
+    k = mux_index(project, mux_id)
+    if k is None:
+        return []
+    numbers = {service_number(s) for s in project["multiplexes"][k].get("services") or []}
+    return [s for s in services if s.get("id") in numbers]
 
 
 @app.post("/api/pad/metadata/{index}")
@@ -961,6 +1172,201 @@ async def api_dls_station(number: int, request: Request):
     service["dls"] = settings
     save_project(PROJECT, project)
     return {"ok": True, "settings": settings}
+
+
+@app.get("/visuals", response_class=HTMLResponse)
+def visuals_page(request: Request):
+    project = load_project(PROJECT)
+    k, mux = _select(request, project)
+    return templates.TemplateResponse(request, "visuals.html", {
+        "project": project,
+        "mux": mux,
+        "data": ensemble_visuals(mux),
+        "page": "visuals",
+    })
+
+
+@app.get("/api/visuals")
+def api_visuals(request: Request):
+    project = load_project(PROJECT)
+    k, mux = _select(request, project)
+    return ensemble_visuals(mux)
+
+
+# --- transmitters (EasyDABv2), see core/transmitters.py -----------------------------------
+
+def _tx_public(tx):
+    """A transmitter as the browser may see it: never the password."""
+    return {k: v for k, v in tx.items() if k != "password"} | {"has_password": bool(tx.get("password"))}
+
+
+@app.get("/transmission", response_class=HTMLResponse)
+def transmission_page(request: Request):
+    project = load_project(PROJECT)
+    labels = {m["id"]: f"{m.get('label')} · {m.get('channel')}" for m in project["multiplexes"]}
+    # No "mux": everything here covers all ensembles, so the top bar has no ensemble drop-down.
+    return templates.TemplateResponse(request, "transmission.html", {
+        "project": project,
+        "txs": [_tx_public(t) for t in txm.transmitters(project)],
+        "mux_labels": labels,
+        "server_ip": txm.server_ip_setting(project) or "",
+        "page": "transmission",
+        "error": request.query_params.get("error"),
+        "notice": request.query_params.get("notice"),
+    })
+
+
+@app.post("/transmission/server")
+async def transmission_server(request: Request):
+    """The ODCC server address transmitters connect to; blank for automatic."""
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    value = str(form.get("server_ip") or "").strip()
+    if value:
+        try:
+            value = str(ipaddress.IPv4Address(value))
+        except ValueError:
+            return _redirect_with_error("/transmission", f"'{value}' is not an IPv4 address (the transmitters "
+                                        "only take IPv4).", mux)
+    project.setdefault("transmission", {})["server_ip"] = value or None
+    save_project(PROJECT, project)
+    return _redirect_with_notice("/transmission", f"Server address set to {value or 'automatic'}. It is written to a "
+                                 "transmitter the next time its settings are applied.", mux)
+
+
+def _tx_from_form(form, tx, project):
+    """Name, host, login and ensemble from the add/edit form. Returns an error or None."""
+    name = str(form.get("name") or "").strip()
+    host = str(form.get("host") or "").strip()
+    if not name:
+        return "Give the transmitter a name."
+    error = txm.host_error(host)
+    if error:
+        return f"Address: {error}."
+    others = [t for t in txm.transmitters(project) if t is not tx]
+    if any(t.get("host", "").lower() == host.lower() for t in others):
+        return f"{host} is already added."
+    mux_id = str(form.get("mux") or "").strip() or None
+    if mux_id and mux_index(project, mux_id) is None:
+        return "That ensemble doesn't exist."
+    tx["name"] = name[:40]
+    tx["host"] = host
+    tx["username"] = str(form.get("username") or "").strip() or txm.DEFAULT_USERNAME
+    password = str(form.get("password") or "")
+    if password or "password" not in tx:
+        tx["password"] = password or txm.DEFAULT_PASSWORD       # blank on edit: keep the stored one
+    tx["mux"] = mux_id
+    tx.setdefault("settings", None)
+    return None
+
+
+@app.post("/transmitters/new")
+async def transmitter_new(request: Request):
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    tx = {"id": txm.new_id(project)}
+    error = _tx_from_form(form, tx, project)
+    if error:
+        return _redirect_with_error("/transmission", error, mux)
+    txm.transmitters(project).append(tx)
+    save_project(PROJECT, project)
+    return await _tx_after_assign(project, tx, None, f"Transmitter {tx['name']} added.", mux)
+
+
+@app.post("/transmitters/save/{tx_id}")
+async def transmitter_save(tx_id: str, request: Request):
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    tx = txm.find(project, tx_id)
+    if tx is None:
+        return _redirect_with_error("/transmission", "No such transmitter.", mux)
+    old = dict(tx)
+    error = _tx_from_form(form, tx, project)
+    if error:
+        return _redirect_with_error("/transmission", error, mux)
+    txm.forget_status(old)
+    save_project(PROJECT, project)
+    return await _tx_after_assign(project, tx, old.get("mux"), f"Transmitter {tx['name']} saved.", mux)
+
+
+async def _tx_after_assign(project, tx, old_mux_id, done, mux):
+    """A transmitter newly assigned to an ensemble takes on that ensemble's settings at once: its
+    frequency and its ETI source (this server, the ensemble's ZMQ output port), plus the
+    transmitter's own saved power, DAC current and TII if it has them. The board restarts.
+    Moving it to "Not assigned", or saving it on the same ensemble, writes nothing."""
+    if not tx.get("mux") or tx["mux"] == old_mux_id:
+        return _redirect_with_notice("/transmission", done, mux)
+    target = project["multiplexes"][mux_index(project, tx["mux"])]
+    try:
+        written = await _tx_write(project, tx, target)
+    except txm.TransmitterError as e:
+        return _redirect_with_error("/transmission", f"{done} Assigned to {target.get('label')}, but its settings "
+                                    f"could not be written to the transmitter: {e}. Use Save and apply on the "
+                                    "Multiplex page once that is sorted out.", mux)
+    if not written:
+        return _redirect_with_notice("/transmission", f"{done} It already had {target.get('label')}'s settings: "
+                                     "nothing written.", mux)
+    return _redirect_with_notice("/transmission", f"{done} {target.get('label')}'s settings were written to it, "
+                                 "and it is restarting (off air for a few seconds).", mux)
+
+
+@app.post("/transmitters/delete/{tx_id}")
+async def transmitter_delete(tx_id: str, request: Request):
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    tx = txm.find(project, tx_id)
+    if tx is not None:
+        txm.transmitters(project).remove(tx)
+        save_project(PROJECT, project)
+    return _redirect_with_notice("/transmission", "Transmitter removed from ODCC (the board itself is unchanged).", mux)
+
+
+def _tx_back(mux):
+    return "/multiplex"       # no #fragment: _redirect appends the ?notice= query after the URL
+
+
+@app.post("/transmitters/settings/{tx_id}")
+async def transmitter_settings(tx_id: str, request: Request):
+    """Save a transmitter's settings in the project (Multiplex page). With apply=1, write them
+    and the ensemble's frequency to the board too, which reboots it."""
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project, form)
+    tx = txm.find(project, tx_id)
+    if tx is None or tx.get("mux") != mux.get("id"):
+        return _redirect_with_error("/multiplex", "That transmitter isn't assigned to this ensemble.", mux)
+    try:
+        tx["settings"] = txm.normalize_settings(form)
+    except ValueError as e:
+        return _redirect_with_error("/multiplex", f"{tx['name']}: {e}.", mux)
+    save_project(PROJECT, project)
+    if not form.get("apply"):
+        return _redirect_with_notice(_tx_back(mux), f"{tx['name']}: settings saved (not yet sent to the transmitter).", mux)
+
+    try:
+        written = await _tx_write(project, tx, mux)
+    except txm.TransmitterError as e:
+        return _redirect_with_error("/multiplex", f"{tx['name']}: not applied: {e}.", mux)
+    if not written:
+        return _redirect_with_notice(_tx_back(mux), f"{tx['name']} already had these settings: nothing written.", mux)
+    return _redirect_with_notice(_tx_back(mux), f"{tx['name']}: written, and the board is restarting "
+                                 "(off air for a few seconds).", mux)
+
+
+@app.get("/api/transmitters/status")
+def api_transmitter_status(request: Request):
+    """Live status of every transmitter, or with ?scope=mux of the selected ensemble's."""
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    txs = txm.of_mux(project, mux) if request.query_params.get("scope") == "mux" else txm.transmitters(project)
+    fresh = request.query_params.get("fresh") == "1"
+    if fresh:
+        for t in txs:
+            txm.forget_status(t)
+    return txm.read_statuses(txs)
 
 
 @app.get("/api/capacity")

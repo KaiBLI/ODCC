@@ -9,6 +9,8 @@ from .protection import (
     subchannel_cu,
 )
 
+from .reconfig import capacity as reconfig_capacity
+from .reconfig import reconfig_enabled
 from .schedule import describe_time, is_on_air, is_scheduled, normalize_schedule, windows
 
 PROJECT = Path("/home/odr/opendab-control-center/config/project.json")
@@ -76,9 +78,10 @@ def get_capacity_summary(mux_index=0, project=None, now=None):
     """Capacity of one ensemble (default: the first)."""
     try:
         data = project if project is not None else json.loads(PROJECT.read_text())
-        services = data["multiplexes"][mux_index].get("services", [])
+        mux = data["multiplexes"][mux_index]
+        services = mux.get("services", [])
     except Exception:
-        services = []
+        mux, services = {}, []
 
     now = now or datetime.now()
     detail = []
@@ -108,6 +111,12 @@ def get_capacity_summary(mux_index=0, project=None, now=None):
             "on_air": on_air,
         })
 
+    # With runtime reconfiguration the mux starts at each sub-channel's start size and
+    # odcc-scheduler resizes from there, so what must fit is the start and the peak.
+    resize = reconfig_capacity(mux, now) if reconfig_enabled(mux) else None
+    if resize:
+        used = resize["start_cu"]
+
     free = max(0, TOTAL_CU - used)
     percent = round((used / TOTAL_CU) * 100, 1) if TOTAL_CU else 0
     peak, peak_at, peak_names = peak_on_air(services, now)
@@ -129,5 +138,7 @@ def get_capacity_summary(mux_index=0, project=None, now=None):
         "services": len(services),
         "detail": detail,
         "errors": errors,
-        "over_capacity": used > TOTAL_CU,
+        "over_capacity": used > TOTAL_CU or bool(resize and resize["peak_cu"] > TOTAL_CU),
+        # None unless runtime reconfiguration is on: {"start_cu", "now_cu", "peak_cu", "peak_at"}.
+        "reconfig": resize,
     }

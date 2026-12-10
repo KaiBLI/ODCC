@@ -21,6 +21,9 @@
       <div class="validate-item ok">✓ Components <b>{{ mux.services|length }}</b>{% set n_secondary = mux.services|selectattr("primary")|list|length %}{% if n_secondary %} ({{ n_secondary }} secondary){% endif %}</div>
       {% set ports = mux_ports(mux) %}
       <div class="validate-item {{ 'ok' if not capacity.over_capacity else 'bad' }}">{{ '✓' if not capacity.over_capacity else '✗' }} Capacity allocated <b>{{ capacity.used }} / {{ capacity.total }} CU</b></div>
+      {% if capacity.reconfig %}{% set r = capacity.reconfig %}
+      <div class="validate-item {{ 'ok' if r.peak_cu <= capacity.total else 'bad' }}">{{ '✓' if r.peak_cu <= capacity.total else '✗' }} Resizing: now <b>{{ r.now_cu }} CU</b>, peak <b>{{ r.peak_cu }} CU</b>{% if r.peak_at %} ({{ r.peak_at }}){% endif %}</div>
+      {% endif %}
       <div class="validate-item ok">✓ On air now <b>{{ capacity.on_air_cu }} CU</b>{% if capacity.off_air_cu %} · off air {{ capacity.off_air_cu }} CU{% endif %}</div>
       <div class="validate-item {{ 'ok' if not capacity.peak_over_capacity else 'bad' }}" title="{{ capacity.peak_on_air_services|join(', ') }}">{{ '✓' if not capacity.peak_over_capacity else '✗' }} Peak on air <b>{{ capacity.peak_on_air_cu }} CU</b>{% if capacity.peak_on_air_at %} ({{ capacity.peak_on_air_at }}){% endif %}</div>
       <div class="validate-item ok">✓ ZMQ Output <b>{{ ports.output if zmq_output_enabled(mux) else "off" }}</b></div>
@@ -45,6 +48,38 @@
     </div>
   </div>
 </section>
+
+<section class="panel brand-panel">
+  <div class="panel-head">
+    <h2>Logo</h2>
+    <span class="tag">{{ "Custom" if brand_custom() else "ODCC default" }} · all ensembles</span>
+  </div>
+  <div class="brand-row">
+    <div class="brand-preview"><img src="{{ brand_logo() }}" alt="Current logo"></div>
+    <div class="brand-forms">
+      <p>The logo at the top left of every page. PNG, JPEG, WebP or GIF, up to 2 MB; a transparent PNG about
+        380 × 290 pixels looks best. It is shown up to 188 × 145 pixels.</p>
+      <form method="post" action="/settings/logo" enctype="multipart/form-data" class="brand-upload">
+        <input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif" required>
+        <button class="button orange">Upload logo</button>
+      </form>
+      {% if brand_custom() %}
+      <form method="post" action="/settings/logo/reset" onsubmit="return confirm('Go back to the ODCC logo?')">
+        <button class="button">Use the ODCC logo</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</section>
+<style>
+  .brand-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .brand-preview { width: 220px; height: 160px; display: grid; place-items: center; border: 1px dashed #3a4651;
+                   border-radius: 8px; background: #0b1116; }
+  .brand-preview img { max-width: 188px; max-height: 145px; object-fit: contain; }
+  .brand-forms { flex: 1; min-width: 260px; display: grid; gap: 10px; }
+  .brand-forms p { margin: 0; opacity: .8; line-height: 1.5; }
+  .brand-upload { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+</style>
 
 <section class="panel">
   <div class="panel-head">

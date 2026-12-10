@@ -60,22 +60,24 @@
 </head>
 <body>
   <aside class="sidebar">
-  <div class="od41f-sidebar-brand"><img src="/static/img/odcc-logo-transparent.png?v=041f" alt="ODCC OpenDAB Control Center"></div>
+  <div class="od41f-sidebar-brand"><img src="{{ brand_logo() }}" alt="{{ 'Logo' if brand_custom() else 'ODCC OpenDAB Control Center' }}"></div>
     </div>
   </div>
   <nav class="nav">
     <a class="{% if page=='dashboard' %}active{% endif %} od41h-hidden-nav" href="/">⌂ &nbsp; Dashboard</a>
     <a class="{% if page=='multiplex' %}active{% endif %}" href="/multiplex">☷ &nbsp; Multiplex</a>
+    <a class="{% if page=='visuals' %}active{% endif %}" href="/visuals">◔ &nbsp; Visuals</a>
+    <a class="{% if page=='transmission' %}active{% endif %}" href="/transmission">≋ &nbsp; Transmission</a>
     <a class="{% if page=='services' %}active{% endif %}" href="/services">▣ &nbsp; Services</a>
     <a class="{% if page=='encoders' %}active{% endif %}" href="/encoders">◉ &nbsp; Audio Encoders</a>
-    <a href="/pad">▤ &nbsp; PAD / SLS</a>
+    <a class="{% if page=='pad' %}active{% endif %}" href="/pad">▤ &nbsp; PAD / SLS</a>
     <a href="/config">◫ &nbsp; Outputs</a>
-    <a href="/#now-playing">▷ &nbsp; Now Playing</a>
-    <a href="/validator">◇ &nbsp; Logs / Validator</a>
-    <a href="/config-files">⚙ &nbsp; System</a>
+    <a class="{% if page=='now-playing' %}active{% endif %}" href="/now-playing">▷ &nbsp; Now Playing</a>
+    <a class="{% if page=='validator' %}active{% endif %}" href="/validator">◇ &nbsp; Logs / Validator</a>
+    <a class="{% if page=='configfiles' %}active{% endif %}" href="/config-files">⚙ &nbsp; System</a>
     <a href="/config">⌁ &nbsp; Maintenance</a>
-    <a href="/config">⚙ &nbsp; Settings</a>
-    <a href="/about">ⓘ &nbsp; About</a>
+    <a class="{% if page=='config' %}active{% endif %}" href="/config">⚙ &nbsp; Settings</a>
+    <a class="{% if page=='about' %}active{% endif %}" href="/about">ⓘ &nbsp; About</a>
   </nav>
 </aside>
 

@@ -1,7 +1,7 @@
 (function(){
 function esc(x){return String(x||"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]))}
 function initials(name){const p=String(name||"").trim().split(/\s+/);return p.slice(0,2).map(x=>x[0]||"").join("").toUpperCase().slice(0,4)||"DAB"}
-async function getServices(){const r=await fetch("/api/pad/services",{cache:"no-store"});if(!r.ok)throw new Error("PAD API error");return await r.json()}
+async function getServices(){const r=await fetch("/api/pad/services"+(window.PAD_MUX?"?mux="+encodeURIComponent(window.PAD_MUX):""),{cache:"no-store"});if(!r.ok)throw new Error("PAD API error");return await r.json()}
 function card(s){const auto=s.mode==="AUTO";const logo=s.logo_data?`<img class="pad-logo-preview" src="${s.logo_data}">`:`<div class="pad-logo-preview"></div>`;
 return `<article class="pad-service-card"><div class="pad-card-head"><div class="pad-name-row"><div class="pad-logo-badge">${esc(initials(s.name))}</div><div><div class="pad-service-name">${esc(s.name)} <span class="pad-mode ${auto?"auto":"manual"}">${esc(s.mode)}</span></div><div class="pad-radio-id">radio${s.id}</div></div></div>
 <div class="pad-statuses"><span class="pad-status ${s.audio_running?"ok":"bad"}">● AUDIO</span><span class="pad-status ${s.pad_running?"ok":"bad"}">● PAD</span><span class="pad-status ${s.has_metadata?"ok":"bad"}">● METADATA</span></div></div>

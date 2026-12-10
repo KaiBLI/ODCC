@@ -1,0 +1,73 @@
+{# Transmitters assigned to this ensemble, with their settings and live read-back (Multiplex page).
+   Needs: mux, mux_transmitters, tx_frequency_hz, tx_warnings. #}
+<section class="panel form-panel odtx" id="transmitters" data-tx-scope="mux">
+  <div class="panel-head">
+    <h2>Transmitters</h2>
+    <span class="tag">{{ mux_transmitters|length }} assigned</span>
+  </div>
+
+  {% if not mux_transmitters %}
+  <p class="odtx-muted">No transmitters are assigned to {{ mux.label }}. Add them on the <a href="/transmission">Transmission</a> page
+    and pick this ensemble.</p>
+  {% else %}
+  <p class="odtx-muted">Every transmitter of this ensemble transmits on its channel,
+    <b>{{ mux.channel }}</b>{% if tx_frequency_hz %} ({{ "%.3f"|format(tx_frequency_hz / 1e6) }} MHz){% endif %}, and takes its
+    ETI from this server on the ensemble's ZMQ output port{% if tx_eti_port %}, <b>{{ tx_eti_port }}</b>{% endif %}: change
+    them above, and the new values are written to them at once.
+    <b>Save</b> keeps the settings in ODCC only. <b>Save and apply</b> also writes them, the frequency and the ETI source to the transmitter, which
+    then restarts: it is off air for a few seconds.</p>
+  {% if not tx_eti_port %}
+  <div class="odtx-warning"><span aria-hidden="true">⚠</span> This ensemble's ZMQ output is switched off, so its transmitters
+    have nothing to read: switch it on above before applying settings to them.</div>
+  {% endif %}
+  {% for w in tx_warnings %}
+  <div class="odtx-warning"><span aria-hidden="true">⚠</span> {{ w }}</div>
+  {% endfor %}
+
+  {% for tx in mux_transmitters %}
+  {% set s = tx.settings %}
+  <div class="odtx-unit" data-tx="{{ tx.id }}" data-expected-hz="{{ tx_frequency_hz or '' }}" data-expected-source="{{ tx_sources[tx.id] or '' }}">
+    <div class="odtx-unit-head">
+      <h3>{{ tx.name }} <span class="odtx-muted">{{ tx.host }}</span></h3>
+      <span class="odtx-state" data-live="state">Reading…</span>
+    </div>
+    <form method="post" action="/transmitters/settings/{{ tx.id }}" class="odtx-form" {% if not s %}data-unset="1"{% endif %}>
+      <input type="hidden" name="mux" value="{{ mux.id }}">
+      <div class="odtx-field">
+        <span class="odtx-label">Transmit frequency</span>
+        <input type="text" value="{{ mux.channel }}{% if tx_frequency_hz %} · {{ '%.3f'|format(tx_frequency_hz / 1e6) }} MHz{% endif %}" readonly>
+        <span class="odtx-live">Now: <b data-live="frequency">—</b> <i class="odtx-diff" data-diff="frequency" hidden>differs</i></span>
+      </div>
+      <div class="odtx-field">
+        <span class="odtx-label">ETI source (ZMQ)</span>
+        <input type="text" value="{{ tx_sources[tx.id] or 'unknown' }}" readonly>
+        <span class="odtx-live">Now: <b data-live="source">—</b> <i class="odtx-diff" data-diff="source" hidden>differs</i></span>
+      </div>
+      <div class="odtx-field">
+        <span class="odtx-label">Transmit power (amplitude)</span>
+        <input type="number" name="amplitude" min="0" max="255" step="1" required value="{{ s.amplitude if s else '' }}" data-fill="amplitude">
+        <span class="odtx-live">Now: <b data-live="amplitude">—</b> <i class="odtx-diff" data-diff="amplitude" hidden>differs</i></span>
+      </div>
+      <div class="odtx-field">
+        <span class="odtx-label">DAC current</span>
+        <input type="number" name="dac_current" min="0" max="255" step="1" required value="{{ s.dac_current if s else '' }}" data-fill="dac_current">
+        <span class="odtx-live">Now: <b data-live="dac_current">—</b> <i class="odtx-diff" data-diff="dac_current" hidden>differs</i></span>
+      </div>
+      <div class="odtx-field odtx-tii">
+        <span class="odtx-label">Transmitter Identification (TII)</span>
+        <label class="odtx-check"><input type="checkbox" name="tii_enabled" {% if s and s.tii_enabled %}checked{% endif %} data-fill="tii_enabled"> Send TII</label>
+        <label>Main Id <input type="number" name="tii_main" min="0" max="69" step="1" required value="{{ s.tii_main if s else '' }}" data-fill="tii_main"></label>
+        <label>Sub Id <input type="number" name="tii_sub" min="0" max="23" step="1" required value="{{ s.tii_sub if s else '' }}" data-fill="tii_sub"></label>
+        <span class="odtx-live">Now: <b data-live="tii">—</b> <i class="odtx-diff" data-diff="tii" hidden>differs</i></span>
+      </div>
+      <div class="odtx-actions">
+        <button class="button">Save</button>
+        <button class="button orange" name="apply" value="1"
+                onclick="return confirm('Write these settings, {{ mux.channel }} and the ETI source to {{ tx.name|e }}? The transmitter restarts and is off air for a few seconds.')">Save and apply to transmitter</button>
+        {% if not s %}<span class="odtx-muted">Not saved yet: the fields show what the transmitter has now.</span>{% endif %}
+      </div>
+    </form>
+  </div>
+  {% endfor %}
+  {% endif %}
+</section>

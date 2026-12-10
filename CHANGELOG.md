@@ -5,6 +5,35 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Logo** on the Settings page: upload a PNG, JPEG, WebP or GIF (up to 2 MB) to replace the logo at the top
+  left of every page, or go back to the ODCC logo. Kept in `config/branding/`.
+- **Now Playing** page (sidebar; it used to open the dashboard): every station of the ensemble selected at
+  the top as a card with its logo, the song or programme on air and for how long, the DLS text actually on
+  air when the rotation shows something else, AUTO/manual, and its state (on air, no metadata, encoder
+  stopped, off air with when it is back). Each card lists the recently played songs, which
+  odcc-metadata-engine now records per station (`/home/odr/pad/radio<N>/history.json`, also manual updates).
+  Refreshes every 10 seconds, with a filter box.
+- The **PAD / SLS** page has the ensemble drop-down and shows only the selected ensemble's stations. DLS
+  Sources (RSS feeds, weather/clock) stay shared by all ensembles.
+- **Transmission** page (sidebar) for EasyDABv2 transmitters: add each one by DNS name or IP address (with
+  its web login) and assign it to an ensemble. The page reads every transmitter every 20 seconds: on-air
+  state, ETI input, the frequency it transmits on, transmit power (output amplitude, 0-255), DAC current
+  and TII. On the **Multiplex** page each assigned transmitter has its TII (Main/Sub Id), transmit power
+  and DAC current, with the live value beside each field; the frequency is the ensemble's channel.
+  **Save and apply** writes them to the transmitter, which restarts (a few seconds off air). Assigning a
+  transmitter to an ensemble (or to a different one) applies that ensemble's settings to it at once, which
+  also restarts it; unassigned transmitters and unchanged assignments are left alone. Changing an
+  ensemble's channel or ZMQ output port writes it to its transmitters the same way. Each write also points
+  the transmitter's ETI input at this server's address (found automatically, or set on the Transmission page)
+  and the ensemble's ZMQ output port, as a client. Every write is read back
+  before the transmitter is rebooted, and its previous settings are kept in
+  `/home/odr/config/transmitters/`. See
+  `docs/transmitters.md`.
+- **Visuals** page (sidebar), for the ensemble selected at the top: a pie of the capacity in use now (free
+  capacity in white) and a stacked chart of each sub-channel's size over the next 24 hours, following bitrate
+  slots and off-air sizes, with a table of the same figures. With runtime reconfiguration the sizes now come
+  from odcc-scheduler's tracking of the running mux. Each primary service gets its own colour, and its
+  secondary components a lighter tone of it.
 - DLS rotation per station (PAD page, **DLS rotation** button): now playing, custom
   lines, a weather/clock line and RSS headlines rotate at a set interval, with an
   optional top-of-hour line. Now playing can also be set to always-on or off.
@@ -36,8 +65,21 @@ All notable ODCC release changes are documented here.
 - Capacity: CU on air now, off air now, and the peak on air at once by the schedules, on
   the dashboard and the config page. Off-air services keep their subchannel, so the
   allocated total stays what ODR-DabMux reserves and checks.
+- **Scheduled runtime reconfiguration** (experimental, needs ODR-DynamicDabMux): tick
+  "Runtime reconfiguration" on the multiplex page, then give services **bitrate slots** (time
+  slots with their own bitrate and protection) and, for services with on-air hours,
+  **shrink while off air** (to 8 kbps EEP 4-A, 4 CU, for MP2 and DAB+ alike). `odcc-scheduler` resizes the sub-channels over the mux's remote control
+  (`reconfig_stage` / `reconfig_apply`, announce or splice) without restarting the mux, and
+  restarts each changed encoder at its new bitrate once the mux has switched. ODCC refuses a
+  schedule that needs more than 864 CU at any moment. See `docs/scheduled-reconfiguration.md`.
+- **Drop from the ensemble while off air** (service page, Bitrate schedule; replaces "Shrink the
+  sub-channel while off air"): while a service or secondary component with on-air hours is off air, it
+  leaves the service list (`set srv_radioN hidden 1`, or `set comp_radioN hidden 1` for a component on its
+  own; ODR-DynamicDabMux `8e811f2` or later), so radios stop listing it, and its sub-channel shrinks to
+  4 CU. It is listed again on air. Greyed out on a primary service that has secondary components.
 
 ### Fixed
+- Updating ODCC (`install.sh`) no longer deletes `config/scheduler-state.json`.
 - Stream URLs containing `%` (such as BBC `...audio%3d96000...`) broke the supervisor config;
   they are now escaped as `%%`.
 
