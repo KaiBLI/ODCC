@@ -70,14 +70,14 @@
     <a class="{% if page=='transmission' %}active{% endif %}" href="/transmission">≋ &nbsp; Transmission</a>
     <a class="{% if page=='services' %}active{% endif %}" href="/services">▣ &nbsp; Services</a>
     <a class="{% if page=='encoders' %}active{% endif %}" href="/encoders">◉ &nbsp; Audio Encoders</a>
-    <a href="/pad">▤ &nbsp; PAD / SLS</a>
+    <a class="{% if page=='pad' %}active{% endif %}" href="/pad">▤ &nbsp; PAD / SLS</a>
     <a href="/config">◫ &nbsp; Outputs</a>
     <a class="{% if page=='now-playing' %}active{% endif %}" href="/now-playing">▷ &nbsp; Now Playing</a>
-    <a href="/validator">◇ &nbsp; Logs / Validator</a>
-    <a href="/config-files">⚙ &nbsp; System</a>
+    <a class="{% if page=='validator' %}active{% endif %}" href="/validator">◇ &nbsp; Logs / Validator</a>
+    <a class="{% if page=='configfiles' %}active{% endif %}" href="/config-files">⚙ &nbsp; System</a>
     <a href="/config">⌁ &nbsp; Maintenance</a>
-    <a href="/config">⚙ &nbsp; Settings</a>
-    <a href="/about">ⓘ &nbsp; About</a>
+    <a class="{% if page=='config' %}active{% endif %}" href="/config">⚙ &nbsp; Settings</a>
+    <a class="{% if page=='about' %}active{% endif %}" href="/about">ⓘ &nbsp; About</a>
   </nav>
 </aside>
 
