@@ -6,7 +6,7 @@
 
 {% block content %}
 {% include "_banners.html" %}
-<link rel="stylesheet" href="/static/css/transmitters.css?v=1">
+<link rel="stylesheet" href="/static/css/transmitters.css?v=3">
 
 <section class="panel form-panel odtx" data-tx-scope="all">
   <div class="panel-head">
@@ -48,13 +48,16 @@
               <label>Username <input type="text" name="username" value="{{ tx.username }}" autocomplete="off"></label>
               <label>Password <input name="password" type="password" placeholder="unchanged" autocomplete="new-password"></label>
               <label>Ensemble
-                <select name="mux">
+                <select name="mux" data-assigned="{{ tx.mux or '' }}">
                   <option value="">Not assigned</option>
                   {% for id, label in mux_labels.items() %}
                   <option value="{{ id }}" {% if tx.mux == id %}selected{% endif %}>{{ label }}</option>
                   {% endfor %}
                 </select>
               </label>
+              <p class="odtx-danger"><span aria-hidden="true">⚠</span> Assigning a transmitter to an ensemble is disruptive: it at once
+                takes on that ensemble's frequency and its own saved power, DAC current and TII, and <b>the transmitter reboots</b>
+                (off air for a few seconds).</p>
               <div class="odtx-actions">
                 <button class="button orange">Save</button>
               </div>
@@ -81,20 +84,23 @@
     <label>Username <input type="text" name="username" value="admin" autocomplete="off"></label>
     <label>Password <input name="password" type="password" placeholder="admin" autocomplete="new-password"></label>
     <label>Ensemble
-      <select name="mux">
+      <select name="mux" data-assigned="">
         <option value="">Not assigned</option>
         {% for id, label in mux_labels.items() %}
-        <option value="{{ id }}" {% if mux and mux.id == id %}selected{% endif %}>{{ label }}</option>
+        <option value="{{ id }}">{{ label }}</option>
         {% endfor %}
       </select>
     </label>
+    <p class="odtx-danger"><span aria-hidden="true">⚠</span> Assigning a transmitter to an ensemble is disruptive: it at once
+      takes on that ensemble's frequency, and <b>the transmitter reboots</b>
+      (off air for a few seconds).</p>
     <div class="odtx-actions">
       <button class="button orange">Add transmitter</button>
     </div>
   </form>
-  <p class="odtx-muted">Adding a transmitter changes nothing on it. Its settings are written only when you choose
-    <b>Save and apply</b> on the Multiplex page.</p>
+  <p class="odtx-muted">Added as <b>Not assigned</b>, nothing is written to the transmitter. Its power, DAC current and
+    TII are set on the Multiplex page.</p>
 </section>
 
-<script src="/static/js/transmitters.js?v=1"></script>
+<script src="/static/js/transmitters.js?v=3"></script>
 {% endblock %}

@@ -254,6 +254,7 @@ async def multiplex_save(request: Request):
     form = await request.form()
     project = load_project(PROJECT)
     k, mux = _select(request, project, form)
+    old_hz = txm.mux_frequency_hz(mux)
 
     config_name = str(form.get("config_name", mux_name(mux))).strip().lower()
     for tx in txm.of_mux(project, mux):
@@ -324,6 +325,23 @@ async def multiplex_save(request: Request):
     if error:
         return _redirect_with_error("/multiplex", error)
     save_project(PROJECT, project)
+
+    # A new channel goes to the ensemble's transmitters at once (they reboot).
+    hz = txm.mux_frequency_hz(mux)
+    txs = txm.of_mux(project, mux)
+    if hz is None or hz == old_hz or not txs:
+        return _redirect("/multiplex", mux)
+    results = await run_in_threadpool(txm.write_many, txs, hz)
+    done = [t["name"] for t in txs if results[t["id"]] is True]
+    failed = [f"{t['name']} ({results[t['id']]})" for t in txs if isinstance(results[t["id"]], str)]
+    where = f"{mux.get('channel')} ({hz / 1e6:.3f} MHz)"
+    if failed:
+        return _redirect_with_error("/multiplex", f"Saved, and the ensemble is now on {where}, but it could not be "
+                                    f"written to {', '.join(failed)}. Use Save and apply below once they can be "
+                                    "reached." + (f" Written to {', '.join(done)}, now restarting." if done else ""), mux)
+    if done:
+        return _redirect_with_notice("/multiplex", f"Saved. {where} was written to {', '.join(done)}, now "
+                                     "restarting (off air for a few seconds).", mux)
     return _redirect("/multiplex", mux)
 
 
@@ -1116,7 +1134,7 @@ async def transmitter_new(request: Request):
         return _redirect_with_error("/transmission", error, mux)
     txm.transmitters(project).append(tx)
     save_project(PROJECT, project)
-    return _redirect_with_notice("/transmission", f"Transmitter {tx['name']} added.", mux)
+    return await _tx_after_assign(project, tx, None, f"Transmitter {tx['name']} added.", mux)
 
 
 @app.post("/transmitters/save/{tx_id}")
@@ -1133,7 +1151,33 @@ async def transmitter_save(tx_id: str, request: Request):
         return _redirect_with_error("/transmission", error, mux)
     txm.forget_status(old)
     save_project(PROJECT, project)
-    return _redirect_with_notice("/transmission", f"Transmitter {tx['name']} saved.", mux)
+    return await _tx_after_assign(project, tx, old.get("mux"), f"Transmitter {tx['name']} saved.", mux)
+
+
+async def _tx_after_assign(project, tx, old_mux_id, done, mux):
+    """A transmitter newly assigned to an ensemble takes on that ensemble's settings at once: its
+    frequency, plus the transmitter's own saved power, DAC current and TII if it has them. The
+    board restarts. Moving it to "Not assigned", or saving it on the same ensemble, writes nothing."""
+    if not tx.get("mux") or tx["mux"] == old_mux_id:
+        return _redirect_with_notice("/transmission", done, mux)
+    target = project["multiplexes"][mux_index(project, tx["mux"])]
+    hz = txm.mux_frequency_hz(target)
+    if hz is None:
+        return _redirect_with_error("/transmission", f"{done} Not applied: {target.get('label')} has no channel "
+                                    "to transmit on.", mux)
+    try:
+        written = await run_in_threadpool(txm._client(tx).write, tx.get("settings"), hz)
+    except txm.TransmitterError as e:
+        return _redirect_with_error("/transmission", f"{done} Assigned to {target.get('label')}, but its settings "
+                                    f"could not be written to the transmitter: {e}. Use Save and apply on the "
+                                    "Multiplex page once it can be reached.", mux)
+    finally:
+        txm.forget_status(tx)
+    if not written:
+        return _redirect_with_notice("/transmission", f"{done} It already had {target.get('label')}'s settings: "
+                                     "nothing written.", mux)
+    return _redirect_with_notice("/transmission", f"{done} {target.get('label')}'s settings were written to it, "
+                                 "and it is restarting (off air for a few seconds).", mux)
 
 
 @app.post("/transmitters/delete/{tx_id}")

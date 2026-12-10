@@ -172,10 +172,29 @@ class ClientTests(unittest.TestCase):
         self.assertEqual((d["block"], d["amplitude"], d["dac_current"], d["tii_main"], d["tii_sub"]),
                          ("12A", 150, 210, 1, 2))
 
+    def test_write_without_settings_changes_only_the_frequency(self):
+        before = bytearray(self.board.cfg)
+        self.assertTrue(self.client().write(None, 223936000))
+        changed = {i for i in range(txm.CFG_LEN) if before[i] != self.board.cfg[i]}
+        self.assertTrue(changed and changed <= {34, 35, 36, 37})
+        self.assertEqual(txm.decode_config(self.board.cfg)["block"], "12A")
+        self.assertIn("r_000000", [p for _, p in self.board.calls])
+
     def test_write_with_nothing_to_change_does_not_reboot(self):
         settings = {"tii_enabled": False, "tii_main": 0, "tii_sub": 0, "amplitude": 100, "dac_current": 200}
         self.assertFalse(self.client().write(settings, 190640000))
         self.assertNotIn("r_000000", [p for _, p in self.board.calls])
+
+    def test_write_many_reports_each_board(self):
+        s = {"tii_enabled": True, "tii_main": 2, "tii_sub": 1, "amplitude": 130, "dac_current": 200}
+        txs = [{"id": "a", "host": self.board.host, "username": "admin", "password": "secret", "settings": s},
+               {"id": "b", "host": "127.0.0.1:1", "username": "admin", "password": "x", "settings": None}]
+        r = txm.write_many(txs, 223936000)
+        self.assertIs(r["a"], True)
+        self.assertIsInstance(r["b"], str)
+        d = txm.decode_config(self.board.cfg)
+        self.assertEqual((d["block"], d["amplitude"], d["tii_main"]), ("12A", 130, 2))
+        self.assertIs(txm.write_many(txs[:1], 223936000)["a"], False)
 
     def test_unreachable_board_is_an_error_status(self):
         tx = {"id": "tx1", "host": "127.0.0.1:1", "username": "admin", "password": "x"}

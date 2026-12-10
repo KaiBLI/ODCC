@@ -10,7 +10,10 @@ All notable ODCC release changes are documented here.
   state, ETI input, the frequency it transmits on, transmit power (output amplitude, 0-255), DAC current
   and TII. On the **Multiplex** page each assigned transmitter has its TII (Main/Sub Id), transmit power
   and DAC current, with the live value beside each field; the frequency is the ensemble's channel.
-  **Save and apply** writes them to the transmitter, which restarts (a few seconds off air). See
+  **Save and apply** writes them to the transmitter, which restarts (a few seconds off air). Assigning a
+  transmitter to an ensemble (or to a different one) applies that ensemble's settings to it at once, which
+  also restarts it; unassigned transmitters and unchanged assignments are left alone. Changing an
+  ensemble's channel writes the new frequency to its transmitters the same way. See
   `docs/transmitters.md`.
 - **Visuals** page (sidebar), for the ensemble selected at the top: a pie of the capacity in use now (free
   capacity in white) and a stacked chart of each sub-channel's size over the next 24 hours, following bitrate

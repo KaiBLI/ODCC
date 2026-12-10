@@ -122,6 +122,31 @@
       .then(function () { timer = setTimeout(load, POLL_MS); });
   }
 
+  // Assigning a transmitter to a (different) ensemble writes to it and reboots it: confirm first.
+  document.querySelectorAll("select[data-assigned]").forEach(function (sel) {
+    sel.form.addEventListener("submit", function (e) {
+      if (!sel.value || sel.value === sel.getAttribute("data-assigned")) return;
+      var label = sel.options[sel.selectedIndex].text;
+      if (!confirm("Assign this transmitter to " + label + "? It takes on the ensemble's settings and reboots: " +
+                   "off air for a few seconds.")) e.preventDefault();
+    });
+  });
+
+  // A new channel on the Multiplex page is written to the ensemble's transmitters: confirm first.
+  var warning = document.getElementById("channel-tx-warning");
+  var channel = document.getElementById("channel-pack");
+  if (warning && channel && channel.form) {
+    channel.form.addEventListener("submit", function (e) {
+      var was = Array.prototype.find.call(channel.options, function (o) { return o.defaultSelected; });
+      if (was && was.value === channel.value) return;
+      var n = warning.getAttribute("data-tx-count");
+      if (!confirm("Move the ensemble to " + channel.options[channel.selectedIndex].text + "? The new frequency is " +
+                   "written to its " + n + " transmitter(s) at once, and they reboot: off air for a few seconds.")) {
+        e.preventDefault();
+      }
+    });
+  }
+
   var refresh = root.querySelector("[data-refresh]");
   if (refresh) refresh.addEventListener("click", function () { load(true); });
 

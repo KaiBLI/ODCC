@@ -127,10 +127,13 @@ def decode_config(cfg):
 
 
 def apply_settings(cfg, settings, hz):
-    """Write the settings and the frequency into a copy of the struct; returns the copy."""
+    """Write the settings and the frequency into a copy of the struct; returns the copy.
+    settings None leaves the power, DAC current and TII as the board has them."""
     out = bytearray(cfg)
     if hz is not None:
         set_frequency(out, hz)
+    if not settings:
+        return out
     out[31] = settings["amplitude"]
     out[48] = settings["dac_current"]
     if settings["tii_enabled"]:
@@ -295,6 +298,25 @@ def read_statuses(txs):
     with ThreadPoolExecutor(max_workers=min(8, len(txs))) as pool:
         results = list(pool.map(read_status, txs))
     return {tx["id"]: r for tx, r in zip(txs, results)}
+
+
+def write_many(txs, hz):
+    """Write hz, with each transmitter's own saved settings, to several boards in parallel.
+    {id: True (written, rebooting) | False (already had it) | "error text"}."""
+    txs = list(txs)
+
+    def one(tx):
+        try:
+            return _client(tx).write(tx.get("settings"), hz)
+        except TransmitterError as e:
+            return str(e)
+        finally:
+            forget_status(tx)
+
+    if not txs:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(8, len(txs))) as pool:
+        return {tx["id"]: r for tx, r in zip(txs, pool.map(one, txs))}
 
 
 # --- project ----------------------------------------------------------------------------

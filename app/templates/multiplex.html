@@ -6,6 +6,7 @@
 
 {% block content %}
 {% include "_banners.html" %}
+<link rel="stylesheet" href="/static/css/transmitters.css?v=3">
 
 <section class="panel form-panel">
   <div class="panel-head">
@@ -292,6 +293,13 @@
       DAB block <b>{{ mux.channel or "—" }}</b> = <b>{{ mux.frequency_mhz or "—" }} MHz</b>.
     </div>
 
+    {% if mux_transmitters %}
+    <p class="odtx-danger" id="channel-tx-warning" data-tx-count="{{ mux_transmitters|length }}"><span aria-hidden="true">⚠</span>
+      Changing the channel is disruptive: the new frequency is written at once to this ensemble's
+      {{ mux_transmitters|length }} transmitter{{ "s" if mux_transmitters|length != 1 }}
+      ({{ mux_transmitters|map(attribute="name")|join(", ") }}), and <b>they reboot</b> (off air for a few seconds).</p>
+    {% endif %}
+
     <div class="form-actions">
       <button class="button orange">Save configuration</button>
     </div>
@@ -299,9 +307,8 @@
   <p style="opacity:.75;margin:6px 0 0;">Ports must be unique on this host, across all ensembles and their service inputs. Changing a port or the config name restarts this ensemble's ODR-DabMux.</p>
 </section>
 
-<link rel="stylesheet" href="/static/css/transmitters.css?v=1">
 {% include "_mux_transmitters.html" %}
-<script src="/static/js/transmitters.js?v=1" data-mux="{{ mux.id }}"></script>
+<script src="/static/js/transmitters.js?v=3" data-mux="{{ mux.id }}"></script>
 
 {% if project.multiplexes|length > 1 %}
 <section class="panel form-panel">

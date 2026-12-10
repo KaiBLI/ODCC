@@ -12,6 +12,9 @@
   margin: 0 0 12px; padding: 10px 12px; border: 1px solid #ffb020; border-radius: 6px;
 }
 
+.odtx-danger { grid-column: 1 / -1; margin: 0; padding: 10px 12px; border: 1px solid #ff4d55; border-radius: 6px;
+  color: #ff4d55; line-height: 1.5; font-size: 13px; }
+
 /* Transmission page table */
 .odtx-table-wrap { overflow-x: auto; }
 .odtx-table { width: 100%; border-collapse: collapse; font-size: 13px; }

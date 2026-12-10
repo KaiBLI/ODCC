@@ -11,7 +11,8 @@
     and pick this ensemble.</p>
   {% else %}
   <p class="odtx-muted">Every transmitter of this ensemble transmits on its channel,
-    <b>{{ mux.channel }}</b>{% if tx_frequency_hz %} ({{ "%.3f"|format(tx_frequency_hz / 1e6) }} MHz){% endif %}: change it above.
+    <b>{{ mux.channel }}</b>{% if tx_frequency_hz %} ({{ "%.3f"|format(tx_frequency_hz / 1e6) }} MHz){% endif %}: change it above,
+    and the new channel is written to them at once.
     <b>Save</b> keeps the settings in ODCC only. <b>Save and apply</b> also writes them and the frequency to the transmitter, which
     then restarts: it is off air for a few seconds.</p>
   {% for w in tx_warnings %}
