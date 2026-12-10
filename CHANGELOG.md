@@ -5,6 +5,11 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Visuals** page (sidebar), for the ensemble selected at the top: a pie of the capacity in use now (free
+  capacity in white) and a stacked chart of each sub-channel's size over the next 24 hours, following bitrate
+  slots and off-air sizes, with a table of the same figures. With runtime reconfiguration the sizes now come
+  from odcc-scheduler's tracking of the running mux. Each primary service gets its own colour, and its
+  secondary components a lighter tone of it.
 - DLS rotation per station (PAD page, **DLS rotation** button): now playing, custom
   lines, a weather/clock line and RSS headlines rotate at a set interval, with an
   optional top-of-hour line. Now playing can also be set to always-on or off.

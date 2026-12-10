@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% set page = "visuals" %}
+{% block title %}Visuals - OpenDAB{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="/static/css/visuals.css?v=1">
+<section class="odv" data-odv>
+  <header class="odv-head">
+    <h1>Visuals <span class="odv-sub">{{ mux.label }} · {{ mux.channel }}</span></h1>
+    <p class="odv-note">Capacity units (CU) of this ensemble's sub-channels, out of {{ data.total }}. Updates every 15 seconds.</p>
+  </header>
+
+  <div class="odv-legend" data-legend aria-label="Services"></div>
+
+  <div class="odv-grid">
+    <article class="odv-card odv-card-pie">
+      <h2>Capacity in use now</h2>
+      <div class="odv-pie-wrap">
+        <svg class="odv-pie" data-pie viewBox="0 0 240 240" role="group" aria-label="Capacity in use now, by service"></svg>
+        <div class="odv-figure" data-figure></div>
+      </div>
+      <p class="odv-caption" data-source></p>
+    </article>
+
+    <article class="odv-card odv-card-area">
+      <h2>Sub-channel sizes, next 24 hours</h2>
+      <div class="odv-area-wrap">
+        <svg class="odv-area" data-area viewBox="0 0 900 330" height="330" role="group" aria-label="Sub-channel sizes over the next 24 hours, stacked by service"></svg>
+      </div>
+      <p class="odv-caption">Stacked by service, in ensemble order. A service off air keeps its sub-channel: at its full size,
+        or at 4 CU with "Drop from the ensemble while off air" ticked (only its listing leaves the ensemble). Hover or use the
+        arrow keys for the values at any time.</p>
+    </article>
+  </div>
+
+  <article class="odv-card">
+    <h2>Services</h2>
+    <div class="odv-table-wrap">
+      <table class="odv-table" data-table>
+        <thead><tr><th><span class="odv-sr">Colour</span></th><th>Name</th><th class="odv-num">CU now</th><th>Size now</th><th>Status now</th><th class="odv-num">CU, next 24 h</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </article>
+
+  <div class="odv-tip" data-tip role="status" hidden></div>
+</section>
+<script id="odv-data" type="application/json">{{ data|tojson }}</script>
+<script src="/static/js/visuals.js?v=1"></script>
+{% endblock %}

@@ -23,6 +23,7 @@ from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
+from core.visuals import visuals as ensemble_visuals
 from core.languages import LANGUAGES
 from core.components import (
     LABEL_MAX, find_primary, insert_position, is_secondary, primaries, secondaries_of,
@@ -1025,6 +1026,25 @@ async def api_dls_station(number: int, request: Request):
     service["dls"] = settings
     save_project(PROJECT, project)
     return {"ok": True, "settings": settings}
+
+
+@app.get("/visuals", response_class=HTMLResponse)
+def visuals_page(request: Request):
+    project = load_project(PROJECT)
+    k, mux = _select(request, project)
+    return templates.TemplateResponse(request, "visuals.html", {
+        "project": project,
+        "mux": mux,
+        "data": ensemble_visuals(mux),
+        "page": "visuals",
+    })
+
+
+@app.get("/api/visuals")
+def api_visuals(request: Request):
+    project = load_project(PROJECT)
+    k, mux = _select(request, project)
+    return ensemble_visuals(mux)
 
 
 @app.get("/api/capacity")
