@@ -84,6 +84,37 @@ def _logo_data(path):
     try:return "data:image/png;base64,"+base64.b64encode(path.read_bytes()).decode()
     except Exception:return None
 
+def station_now(i):
+    """What station i is playing: {"artist", "title", "dls" (the text on air now), "mode", "has_metadata",
+    "updated" (when the metadata engine last read the stream, AUTO only), "ok"}."""
+    d=PADROOT/f"radio{i}"
+    meta={}
+    try: meta=json.loads((d/"metadata.json").read_text())
+    except Exception: pass
+    dls=_parse_dls(d/"dls.txt")
+    forced=""
+    try: forced=(d/"metadata_mode.txt").read_text(errors="ignore").strip().upper()
+    except Exception: pass
+    mode="MANUAL" if forced=="MANUAL" else "AUTO"
+    auto={}
+    if mode=="AUTO":
+        # dls.txt may be showing another line of the rotation: take now playing from the
+        # metadata engine's last ICY result instead.
+        try: auto=json.loads((d/"auto_metadata.json").read_text())
+        except Exception: pass
+        if auto.get("ok"):
+            artist,title=auto.get("artist",""),auto.get("title","")
+        elif auto:
+            artist=title=""
+        else:
+            artist,title=(dls["artist"],dls["title"]) if dls["valid"] else ("","")
+        has_meta=bool(artist or title)
+    else:
+        artist,title=meta.get("artist",""),meta.get("title","")
+        has_meta=dls["valid"]
+    return {"artist":artist,"title":title,"dls":dls["display"] if dls["valid"] else "","mode":mode,
+            "has_metadata":has_meta,"updated":auto.get("updated"),"ok":auto.get("ok") if auto else None}
+
 def list_pad_services():
     names=_names()
     stat=_helper_get("/status")
@@ -94,36 +125,14 @@ def list_pad_services():
     # "id" is the service's permanent number: /api/pad/*/{id} and /home/odr/pad/radio{id}.
     for i in numbers:
         d=PADROOT/f"radio{i}"
-        meta={}
-        try: meta=json.loads((d/"metadata.json").read_text())
-        except Exception: pass
-        dls=_parse_dls(d/"dls.txt")
-        forced=""
-        try: forced=(d/"metadata_mode.txt").read_text(errors="ignore").strip().upper()
-        except Exception: pass
-        mode="MANUAL" if forced=="MANUAL" else "AUTO"
-        if mode=="AUTO":
-            # dls.txt may be showing another line of the rotation: take now playing from the
-            # metadata engine's last ICY result instead.
-            auto={}
-            try: auto=json.loads((d/"auto_metadata.json").read_text())
-            except Exception: pass
-            if auto.get("ok"):
-                artist,title=auto.get("artist",""),auto.get("title","")
-            elif auto:
-                artist=title=""
-            else:
-                artist,title=(dls["artist"],dls["title"]) if dls["valid"] else ("","")
-            has_meta=bool(artist or title)
-        else:
-            artist,title=meta.get("artist",""),meta.get("title","")
-            has_meta=dls["valid"]
+        now=station_now(i)
+        artist,title,dls,mode,has_meta=now["artist"],now["title"],now["dls"],now["mode"],now["has_metadata"]
         out.append({
             "id":i,
             "name":names.get(i) or f"Radio {i}",
             "artist":artist,
             "title":title,
-            "dls":dls["display"] if dls["valid"] else "",
+            "dls":dls,
             "mode":mode,
             "has_metadata":has_meta,
             "pad_running":programs.get(f"odcc-padenc-radio{i}",{}).get("state")=="RUNNING",
@@ -139,6 +148,8 @@ def set_manual_metadata(index,artist,title):
     (d/"metadata.json").write_text(json.dumps({"artist":artist,"title":title},indent=2))
     dls=" - ".join(v for v in (artist,title) if v) or " "
     (d/"dls.txt").write_text(dls+"\n")
+    from .now_playing import record
+    record(index,artist,title)
     _helper_post(f"/restart/pad/{index}")
     return {"ok":True,"dls":dls}
 

@@ -5,6 +5,12 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Now Playing** page (sidebar; it used to open the dashboard): every station of the ensemble selected at
+  the top as a card with its logo, the song or programme on air and for how long, the DLS text actually on
+  air when the rotation shows something else, AUTO/manual, and its state (on air, no metadata, encoder
+  stopped, off air with when it is back). Each card lists the recently played songs, which
+  odcc-metadata-engine now records per station (`/home/odr/pad/radio<N>/history.json`, also manual updates).
+  Refreshes every 10 seconds, with a filter box.
 - The **PAD / SLS** page has the ensemble drop-down and shows only the selected ensemble's stations. DLS
   Sources (RSS feeds, weather/clock) stay shared by all ensembles.
 - **Transmission** page (sidebar) for EasyDABv2 transmitters: add each one by DNS name or IP address (with

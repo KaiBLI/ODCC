@@ -4,7 +4,7 @@ import re
 import subprocess
 from pathlib import Path
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -22,6 +22,8 @@ from core.audioenc_config import (
 )
 from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
+from core import now_playing as now_playing_module
+from core.now_playing import now_playing
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
 from core.visuals import visuals as ensemble_visuals
@@ -1005,6 +1007,35 @@ def pad_sls_page(request: Request):
         "project": project,
         "mux": mux,
     })
+
+
+@app.get("/now-playing", response_class=HTMLResponse)
+def now_playing_page(request: Request):
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    return templates.TemplateResponse(request, "now_playing.html", {
+        "page": "now-playing",
+        "project": project,
+        "mux": mux,
+        "data": now_playing(mux),
+    })
+
+
+@app.get("/api/now-playing")
+def api_now_playing(request: Request):
+    """What each station of the selected ensemble (?mux=) is playing, for the Now Playing page."""
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    return now_playing(mux)
+
+
+@app.get("/api/now-playing/logo/{number}")
+def api_now_playing_logo(number: int):
+    path = now_playing_module.pad.PADROOT / f"radio{number}" / "slides" / "station-logo.png"
+    if not path.is_file():
+        return Response(status_code=404)
+    # The URL carries the file's mtime, so it can be cached for long.
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
 
 
 @app.get("/api/pad/services")

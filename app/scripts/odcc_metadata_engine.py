@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, "/home/odr/opendab-control-center")
 from core.project import all_services, read_project, service_number  # noqa: E402
 from core.audioenc_config import stream_key_url  # noqa: E402
+from core.now_playing import record as record_history  # noqa: E402
 from core.dls_rotation import (  # noqa: E402
     Entry, RotationState, fetch_headlines, fetch_weather, headline_entries, normalize_central,
     now_playing_entry, pick_entry, station_settings, weather_clock_entry,
@@ -221,6 +222,8 @@ def icy_job(index, name, url, stream_key=False):
         atomic_json(PADROOT / f"radio{index}" / "auto_metadata.json", state)
     except Exception as e:
         log(f"radio{index}: cannot write auto_metadata.json: {e!r}")
+    if result.get("ok"):
+        record_history(index, result.get("artist"), result.get("title"))   # the Now Playing page's history
     return state
 
 def manual_entry(index):
