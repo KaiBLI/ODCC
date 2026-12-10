@@ -13,7 +13,9 @@ All notable ODCC release changes are documented here.
   **Save and apply** writes them to the transmitter, which restarts (a few seconds off air). Assigning a
   transmitter to an ensemble (or to a different one) applies that ensemble's settings to it at once, which
   also restarts it; unassigned transmitters and unchanged assignments are left alone. Changing an
-  ensemble's channel writes the new frequency to its transmitters the same way. Every write is read back
+  ensemble's channel or ZMQ output port writes it to its transmitters the same way. Each write also points
+  the transmitter's ETI input at this server's address (found automatically, or set on the Transmission page)
+  and the ensemble's ZMQ output port, as a client. Every write is read back
   before the transmitter is rebooted, and its previous settings are kept in
   `/home/odr/config/transmitters/`. See
   `docs/transmitters.md`.

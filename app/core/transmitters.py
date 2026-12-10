@@ -22,12 +22,15 @@ In the project: project["transmitters"] = [{"id", "name", "host", "username", "p
 import base64
 import ipaddress
 import re
+import socket
 import threading
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+
+from .ensembles import mux_ports, zmq_output_enabled
 
 CFG_LEN = 222
 SECTOR = "070000"
@@ -129,12 +132,22 @@ def decode_config(cfg):
     }
 
 
-def apply_settings(cfg, settings, hz):
-    """Write the settings and the frequency into a copy of the struct; returns the copy.
-    settings None leaves the power, DAC current and TII as the board has them."""
+def set_source(cfg, ip, port):
+    """Point the board's ETI input at ip:port, as a client (it connects to the mux's ZMQ output)."""
+    cfg[22:26] = ipaddress.IPv4Address(ip).packed
+    cfg[26:28] = int(port).to_bytes(2, "big")
+    cfg[28] = 0x04
+
+
+def apply_settings(cfg, settings, hz, source=None):
+    """Write the settings, the frequency and the ETI source (ip, port) into a copy of the struct;
+    returns the copy. settings None leaves the power, DAC current and TII as the board has them;
+    hz or source None leave those as they are."""
     out = bytearray(cfg)
     if hz is not None:
         set_frequency(out, hz)
+    if source is not None:
+        set_source(out, *source)
     if not settings:
         return out
     out[31] = settings["amplitude"]
@@ -258,8 +271,9 @@ class Client:
         except TransmitterError:
             return False
 
-    def write(self, settings, hz):
-        """Write the settings and frequency, check them by reading back, then reboot the board.
+    def write(self, settings, hz, source=None):
+        """Write the settings, frequency and ETI source (ip, port), check them by reading back,
+        then reboot the board.
         Returns False if the board already had them (nothing written, no reboot).
 
         The board runs on the settings it loaded at boot, so until it reboots a failed write
@@ -271,7 +285,7 @@ class Client:
                 raise TransmitterError("its settings sector is blank or unreadable, so ODCC won't write onto it "
                                        "(the other settings in it, like the ETI source, would be lost). Restore "
                                        "them on the transmitter's own web page first")
-            new = apply_settings(cfg, settings, hz)
+            new = apply_settings(cfg, settings, hz, source)
             if new == cfg:
                 return False
             _backup(self.host, cfg)
@@ -356,14 +370,15 @@ def read_statuses(txs):
     return {tx["id"]: r for tx, r in zip(txs, results)}
 
 
-def write_many(txs, hz):
-    """Write hz, with each transmitter's own saved settings, to several boards in parallel.
+def write_many(txs, hz, port=None, server_ip=None):
+    """Write hz and the ETI source (this server, port), with each transmitter's own saved
+    settings, to several boards in parallel.
     {id: True (written, rebooting) | False (already had it) | "error text"}."""
     txs = list(txs)
 
     def one(tx):
         try:
-            return _client(tx).write(tx.get("settings"), hz)
+            return _client(tx).write(tx.get("settings"), hz, source_for(tx, port, server_ip))
         except TransmitterError as e:
             return str(e)
         finally:
@@ -433,6 +448,64 @@ def normalize_settings(raw):
 def settings_from_status(status):
     """Settings matching what a board has now, to start the form from."""
     return {k: status[k] for k in ("tii_enabled", "tii_main", "tii_sub", "amplitude", "dac_current")}
+
+
+def split_host(host):
+    """(name or address, port or None) from "host", "host:port", "[v6]" or "[v6]:port"."""
+    host = host.strip()
+    if host.startswith("["):
+        name, _, rest = host[1:].partition("]")
+        return name, int(rest[1:]) if rest.startswith(":") and rest[1:].isdigit() else None
+    if host.count(":") == 1:
+        name, _, port = host.partition(":")
+        return name, int(port) if port.isdigit() else None
+    return host, None
+
+
+def server_ip_toward(host):
+    """This server's IPv4 address on the route to a board: what the board must connect to.
+    A UDP connect sends nothing; it only picks the route."""
+    name, _ = split_host(host)
+    try:
+        addr = socket.getaddrinfo(name, 80, socket.AF_INET, socket.SOCK_DGRAM)[0][4][0]
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect((addr, 80))
+            return sock.getsockname()[0]
+    except OSError as e:
+        raise TransmitterError(f"can't work out this server's address towards {host}: {e}") from e
+
+
+def source_for(tx, port, server_ip=None):
+    """(ip, port) the board should take its ETI from, or None to leave it as it is."""
+    if port is None:
+        return None
+    return (server_ip or server_ip_toward(tx["host"]), port)
+
+
+def server_ip_setting(project):
+    """The fixed ODCC server address for transmitters, or None for automatic."""
+    return (project.get("transmission") or {}).get("server_ip") or None
+
+
+def mux_eti_port(mux):
+    """The ensemble's ZMQ output port, which its transmitters connect to. Raises
+    TransmitterError if the ensemble has no ZMQ output."""
+    if not zmq_output_enabled(mux):
+        raise TransmitterError(f"{mux.get('label')} has its ZMQ output switched off, which is what the "
+                               "transmitters read: switch it on first")
+    port = mux_ports(mux).get("output")
+    if not str(port).isdigit():
+        raise TransmitterError(f"{mux.get('label')} has no ZMQ output port")
+    return int(port)
+
+
+def expected_source(project, tx, mux):
+    """"ip:port" the board should be on, for showing beside its live value; None if unknown."""
+    try:
+        ip = server_ip_setting(project) or server_ip_toward(tx["host"])
+        return f"{ip}:{mux_eti_port(mux)}"
+    except TransmitterError:
+        return None
 
 
 def mux_frequency_hz(mux):

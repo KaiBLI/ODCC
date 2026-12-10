@@ -144,6 +144,15 @@ class StructTests(unittest.TestCase):
         self.assertEqual(off[59], 0)
         self.assertEqual(off[34:38], new[34:38])
 
+    def test_set_source_points_the_board_at_the_mux_as_a_client(self):
+        cfg = make_cfg()
+        cfg[28] = 0x10
+        new = txm.apply_settings(cfg, None, None, ("10.1.2.3", 9088))
+        changed = {i for i in range(txm.CFG_LEN) if cfg[i] != new[i]}
+        self.assertTrue(changed <= set(range(22, 29)))
+        d = txm.decode_config(new)
+        self.assertEqual((d["eti_remote"], d["connection_mode"]), ("10.1.2.3:9088", "client"))
+
     def test_decode_live(self):
         s = txm.decode_live(ON_AIR)
         self.assertEqual((s["rf_frontend"], s["eti"], s["broadcasting"], s["buffer_pct"]),
@@ -236,6 +245,18 @@ class ClientTests(unittest.TestCase):
         self.assertFalse(self.client().write(settings, 190640000))
         self.assertNotIn("r_000000", [p for _, p in self.board.calls])
 
+    def test_write_with_source(self):
+        self.assertTrue(self.client().write(None, None, ("10.0.0.9", 9100)))
+        self.assertEqual(txm.decode_config(self.board.cfg)["eti_remote"], "10.0.0.9:9100")
+
+    def test_write_many_sets_this_servers_address(self):
+        tx = {"id": "a", "host": self.board.host, "username": "admin", "password": "secret", "settings": None}
+        self.assertIs(txm.write_many([tx], 223936000, 9200)["a"], True)
+        # Reached over loopback, so this server is 127.0.0.1 to it.
+        self.assertEqual(txm.decode_config(self.board.cfg)["eti_remote"], "127.0.0.1:9200")
+        self.assertIs(txm.write_many([tx], 223936000, 9200, "192.168.5.5")["a"], True)
+        self.assertEqual(txm.decode_config(self.board.cfg)["eti_remote"], "192.168.5.5:9200")
+
     def test_write_many_reports_each_board(self):
         s = {"tii_enabled": True, "tii_main": 2, "tii_sub": 1, "amplitude": 130, "dac_current": 200}
         txs = [{"id": "a", "host": self.board.host, "username": "admin", "password": "secret", "settings": s},
@@ -286,6 +307,20 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(txm.new_id(project), "tx2")
         self.assertEqual([t["id"] for t in txm.of_mux(project, {"id": "b"})], ["tx3"])
         self.assertEqual(txm.transmitters({}), [])
+
+    def test_split_host_and_server_ip(self):
+        self.assertEqual(txm.split_host("tx1.example.net:8080"), ("tx1.example.net", 8080))
+        self.assertEqual(txm.split_host("192.168.1.5"), ("192.168.1.5", None))
+        self.assertEqual(txm.split_host("[::1]:81"), ("::1", 81))
+        self.assertEqual(txm.server_ip_toward("127.0.0.1:1234"), "127.0.0.1")
+
+    def test_mux_eti_port(self):
+        self.assertEqual(txm.mux_eti_port({"ports": {"output": 9100}}), 9100)
+        self.assertEqual(txm.mux_eti_port({}), 9088)
+        with self.assertRaisesRegex(txm.TransmitterError, "switched off"):
+            txm.mux_eti_port({"zmq_output": False, "label": "X"})
+        self.assertIsNone(txm.server_ip_setting({}))
+        self.assertEqual(txm.server_ip_setting({"transmission": {"server_ip": "10.0.0.1"}}), "10.0.0.1")
 
     def test_mux_frequency(self):
         self.assertEqual(txm.mux_frequency_hz({"channel": "7b"}), 190640000)

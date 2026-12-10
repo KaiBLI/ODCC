@@ -6,7 +6,7 @@
 
 {% block content %}
 {% include "_banners.html" %}
-<link rel="stylesheet" href="/static/css/transmitters.css?v=3">
+<link rel="stylesheet" href="/static/css/transmitters.css?v=4">
 
 <section class="panel form-panel odtx" data-tx-scope="all">
   <div class="panel-head">
@@ -56,7 +56,7 @@
                 </select>
               </label>
               <p class="odtx-danger"><span aria-hidden="true">⚠</span> Assigning a transmitter to an ensemble is disruptive: it at once
-                takes on that ensemble's frequency and its own saved power, DAC current and TII, and <b>the transmitter reboots</b>
+                takes on that ensemble's frequency and ETI source (this server, its ZMQ output port), plus its own saved power, DAC current and TII, and <b>the transmitter reboots</b>
                 (off air for a few seconds).</p>
               <div class="odtx-actions">
                 <button class="button orange">Save</button>
@@ -77,6 +77,18 @@
 </section>
 
 <section class="panel form-panel">
+  <div class="panel-head"><h2>Server address</h2></div>
+  <form method="post" action="/transmission/server" class="odtx-edit odtx-add">
+    <label>ODCC server address the transmitters connect to
+      <input type="text" name="server_ip" value="{{ server_ip }}" placeholder="Automatic" inputmode="decimal"></label>
+    <div class="odtx-actions"><button class="button">Save</button></div>
+  </form>
+  <p class="odtx-muted">Each transmitter takes its ETI from its ensemble's ZMQ output on this server, as a client. Leave the
+    address blank for automatic: the address this server uses to reach each transmitter. Set it if the transmitters
+    reach this server through another address (NAT, a VPN). It is written with a transmitter's other settings.</p>
+</section>
+
+<section class="panel form-panel">
   <div class="panel-head"><h2>Add a transmitter</h2></div>
   <form method="post" action="/transmitters/new" class="odtx-edit odtx-add">
     <label>Name <input type="text" name="name" maxlength="40" required placeholder="e.g. Hilltop"></label>
@@ -92,7 +104,7 @@
       </select>
     </label>
     <p class="odtx-danger"><span aria-hidden="true">⚠</span> Assigning a transmitter to an ensemble is disruptive: it at once
-      takes on that ensemble's frequency, and <b>the transmitter reboots</b>
+      takes on that ensemble's frequency and ETI source (this server, its ZMQ output port), and <b>the transmitter reboots</b>
       (off air for a few seconds).</p>
     <div class="odtx-actions">
       <button class="button orange">Add transmitter</button>
@@ -102,5 +114,5 @@
     TII are set on the Multiplex page.</p>
 </section>
 
-<script src="/static/js/transmitters.js?v=3"></script>
+<script src="/static/js/transmitters.js?v=4"></script>
 {% endblock %}

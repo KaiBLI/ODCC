@@ -72,7 +72,8 @@
     if (!s.ok) {
       state(el, "critical", "Unreachable", s.error);
       ["eti", "frequency", "amplitude", "dac_current", "tii"].forEach(function (n) { set(el, n, "—"); });
-      ["frequency", "amplitude", "dac_current", "tii"].forEach(function (n) { diff(el, n, false); });
+      ["frequency", "source", "amplitude", "dac_current", "tii"].forEach(function (n) { diff(el, n, false); });
+      set(el, "source", "—");
       return;
     }
     var problems = [];
@@ -97,6 +98,9 @@
     fillOnce(form, s);
     var expected = Number(el.getAttribute("data-expected-hz"));
     diff(el, "frequency", expected > 0 && Math.abs(expected - s.frequency_hz) >= 1000);
+    set(el, "source", s.eti_remote + " · " + s.connection_mode);
+    var source = el.getAttribute("data-expected-source");
+    diff(el, "source", !!source && (source !== s.eti_remote || s.connection_mode !== "client"));
     diff(el, "amplitude", inputValue(form, "amplitude") !== s.amplitude);
     diff(el, "dac_current", inputValue(form, "dac_current") !== s.dac_current);
     var on = inputValue(form, "tii_enabled");
@@ -138,10 +142,14 @@
   if (warning && channel && channel.form) {
     channel.form.addEventListener("submit", function (e) {
       var was = Array.prototype.find.call(channel.options, function (o) { return o.defaultSelected; });
-      if (was && was.value === channel.value) return;
+      var port = channel.form.querySelector('[name="port_output"]');
+      var changes = [];
+      if (was && was.value !== channel.value) changes.push("channel to " + channel.options[channel.selectedIndex].text);
+      if (port && port.value !== port.defaultValue) changes.push("ZMQ output port to " + port.value);
+      if (!changes.length) return;
       var n = warning.getAttribute("data-tx-count");
-      if (!confirm("Move the ensemble to " + channel.options[channel.selectedIndex].text + "? The new frequency is " +
-                   "written to its " + n + " transmitter(s) at once, and they reboot: off air for a few seconds.")) {
+      if (!confirm("Change the " + changes.join(" and the ") + "? It is written to this ensemble's " + n +
+                   " transmitter(s) at once, and they reboot: off air for a few seconds.")) {
         e.preventDefault();
       }
     });

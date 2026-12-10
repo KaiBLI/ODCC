@@ -1,3 +1,4 @@
+import ipaddress
 import json
 import re
 import subprocess
@@ -177,6 +178,8 @@ def multiplex_page(request: Request):
         "mux_transmitters": txm.of_mux(project, mux),
         "tx_frequency_hz": txm.mux_frequency_hz(mux),
         "tx_warnings": txm.tii_clashes(project, mux),
+        "tx_sources": {t["id"]: txm.expected_source(project, t, mux) for t in txm.of_mux(project, mux)},
+        "tx_eti_port": _mux_eti_port_or_none(mux),
     })
 
 
@@ -255,6 +258,7 @@ async def multiplex_save(request: Request):
     project = load_project(PROJECT)
     k, mux = _select(request, project, form)
     old_hz = txm.mux_frequency_hz(mux)
+    old_eti_port = _mux_eti_port_or_none(mux)
 
     config_name = str(form.get("config_name", mux_name(mux))).strip().lower()
     for tx in txm.of_mux(project, mux):
@@ -326,25 +330,51 @@ async def multiplex_save(request: Request):
         return _redirect_with_error("/multiplex", error)
     save_project(PROJECT, project)
 
-    # A new channel goes to the ensemble's transmitters at once (they reboot).
+    # A new channel or ZMQ output port goes to the ensemble's transmitters at once (they reboot).
     hz = txm.mux_frequency_hz(mux)
+    eti_port = _mux_eti_port_or_none(mux)
     txs = txm.of_mux(project, mux)
-    if hz is None or hz == old_hz or not txs:
+    if hz is None or (hz == old_hz and eti_port == old_eti_port) or not txs:
         return _redirect("/multiplex", mux)
-    results = await run_in_threadpool(txm.write_many, txs, hz)
+    results = await run_in_threadpool(txm.write_many, txs, hz, eti_port, txm.server_ip_setting(project))
     done = [t["name"] for t in txs if results[t["id"]] is True]
     failed = [f"{t['name']} ({results[t['id']]})" for t in txs if isinstance(results[t["id"]], str)]
-    where = f"{mux.get('channel')} ({hz / 1e6:.3f} MHz)"
+    where = f"{mux.get('channel')} ({hz / 1e6:.3f} MHz)" + (f", ZMQ output port {eti_port}" if eti_port else "")
     if failed:
         return _redirect_with_error("/multiplex", f"Saved, and the ensemble is now on {where}, but it could not be "
                                     f"written to {', '.join(failed)}. Use Save and apply below once they can be "
                                     "reached." + (f" Written to {', '.join(done)}, now restarting." if done else ""), mux)
     if done:
-        return _redirect_with_notice("/multiplex", f"Saved. {where} was written to {', '.join(done)}, now "
+        return _redirect_with_notice("/multiplex", f"Saved. {where}: written to {', '.join(done)}, now "
                                      "restarting (off air for a few seconds).", mux)
     return _redirect("/multiplex", mux)
 
 
+
+
+def _mux_eti_port_or_none(mux):
+    try:
+        return txm.mux_eti_port(mux)
+    except txm.TransmitterError:
+        return None
+
+
+async def _tx_write(project, tx, mux):
+    """Write a transmitter's saved settings plus the ensemble's frequency and ETI source (this
+    server and the ensemble's ZMQ output port), in a worker thread. True / False as Client.write;
+    raises TransmitterError."""
+    hz = txm.mux_frequency_hz(mux)
+    if hz is None:
+        raise txm.TransmitterError(f"{mux.get('label')} has no channel to transmit on")
+    port = txm.mux_eti_port(mux)
+    server_ip = txm.server_ip_setting(project)
+
+    def work():
+        return txm._client(tx).write(tx.get("settings"), hz, txm.source_for(tx, port, server_ip))
+    try:
+        return await run_in_threadpool(work)
+    finally:
+        txm.forget_status(tx)
 
 
 @app.get("/services", response_class=HTMLResponse)
@@ -1091,10 +1121,30 @@ def transmission_page(request: Request):
         "mux": mux,
         "txs": [_tx_public(t) for t in txm.transmitters(project)],
         "mux_labels": labels,
+        "server_ip": txm.server_ip_setting(project) or "",
         "page": "transmission",
         "error": request.query_params.get("error"),
         "notice": request.query_params.get("notice"),
     })
+
+
+@app.post("/transmission/server")
+async def transmission_server(request: Request):
+    """The ODCC server address transmitters connect to; blank for automatic."""
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    value = str(form.get("server_ip") or "").strip()
+    if value:
+        try:
+            value = str(ipaddress.IPv4Address(value))
+        except ValueError:
+            return _redirect_with_error("/transmission", f"'{value}' is not an IPv4 address (the transmitters "
+                                        "only take IPv4).", mux)
+    project.setdefault("transmission", {})["server_ip"] = value or None
+    save_project(PROJECT, project)
+    return _redirect_with_notice("/transmission", f"Server address set to {value or 'automatic'}. It is written to a "
+                                 "transmitter the next time its settings are applied.", mux)
 
 
 def _tx_from_form(form, tx, project):
@@ -1156,23 +1206,18 @@ async def transmitter_save(tx_id: str, request: Request):
 
 async def _tx_after_assign(project, tx, old_mux_id, done, mux):
     """A transmitter newly assigned to an ensemble takes on that ensemble's settings at once: its
-    frequency, plus the transmitter's own saved power, DAC current and TII if it has them. The
-    board restarts. Moving it to "Not assigned", or saving it on the same ensemble, writes nothing."""
+    frequency and its ETI source (this server, the ensemble's ZMQ output port), plus the
+    transmitter's own saved power, DAC current and TII if it has them. The board restarts.
+    Moving it to "Not assigned", or saving it on the same ensemble, writes nothing."""
     if not tx.get("mux") or tx["mux"] == old_mux_id:
         return _redirect_with_notice("/transmission", done, mux)
     target = project["multiplexes"][mux_index(project, tx["mux"])]
-    hz = txm.mux_frequency_hz(target)
-    if hz is None:
-        return _redirect_with_error("/transmission", f"{done} Not applied: {target.get('label')} has no channel "
-                                    "to transmit on.", mux)
     try:
-        written = await run_in_threadpool(txm._client(tx).write, tx.get("settings"), hz)
+        written = await _tx_write(project, tx, target)
     except txm.TransmitterError as e:
         return _redirect_with_error("/transmission", f"{done} Assigned to {target.get('label')}, but its settings "
                                     f"could not be written to the transmitter: {e}. Use Save and apply on the "
-                                    "Multiplex page once it can be reached.", mux)
-    finally:
-        txm.forget_status(tx)
+                                    "Multiplex page once that is sorted out.", mux)
     if not written:
         return _redirect_with_notice("/transmission", f"{done} It already had {target.get('label')}'s settings: "
                                      "nothing written.", mux)
@@ -1213,14 +1258,10 @@ async def transmitter_settings(tx_id: str, request: Request):
     if not form.get("apply"):
         return _redirect_with_notice(_tx_back(mux), f"{tx['name']}: settings saved (not yet sent to the transmitter).", mux)
 
-    hz = txm.mux_frequency_hz(mux)
-    if hz is None:
-        return _redirect_with_error("/multiplex", f"{mux.get('label')} has no channel to transmit on.", mux)
     try:
-        written = await run_in_threadpool(txm._client(tx).write, tx["settings"], hz)
+        written = await _tx_write(project, tx, mux)
     except txm.TransmitterError as e:
         return _redirect_with_error("/multiplex", f"{tx['name']}: not applied: {e}.", mux)
-    txm.forget_status(tx)
     if not written:
         return _redirect_with_notice(_tx_back(mux), f"{tx['name']} already had these settings: nothing written.", mux)
     return _redirect_with_notice(_tx_back(mux), f"{tx['name']}: written, and the board is restarting "

@@ -9,7 +9,8 @@ ODR-DabMux over ZMQ. The protocol is ported from [KaiBLI/ha-dabtx](https://githu
 On the **Transmission** page, give a name, the board's DNS name or IP address (a port with
 `host:port` if it isn't 80), its web login (default `admin` / `admin`) and the ensemble it carries.
 **Assigning is disruptive.** When a transmitter is assigned to an ensemble (added with one, or
-moved to a different one), ODCC writes that ensemble's frequency to it at once, with the
+moved to a different one), ODCC writes that ensemble's frequency and ETI source (this server's
+address and the ensemble's ZMQ output port, as a client) to it at once, with the
 transmitter's own saved power, DAC current and TII if it has them, and **the board reboots**
 (off air for a few seconds). The page warns in red and asks to confirm. Nothing else writes to a
 board on this page: adding one as *Not assigned*, unassigning it, or saving it with the ensemble it
@@ -40,6 +41,11 @@ Each transmitter assigned to the ensemble has a panel with:
   in red above **Save configuration** and asks to confirm. Saving without a channel change writes
   nothing. A transmitter that can't be reached is named in the message; use **Save and apply** for
   it once it can be.
+- **ETI source (ZMQ)**: read-only. The transmitter takes its ETI as a client from this server on the
+  ensemble's ZMQ output port. The server address is found automatically (the address this server
+  uses to reach that transmitter), or set it under **Server address** on the Transmission page if the
+  transmitters reach this server another way (NAT, VPN). Changing the ensemble's ZMQ output port
+  writes the new port to its transmitters at once, like a channel change.
 - **Transmit power (amplitude)**, 0-255.
 - **DAC current**, 0-255.
 - **TII**: on or off, Main Id 0-69 and Sub Id 0-23. ODCC warns when two transmitters of one
@@ -64,12 +70,14 @@ reboot: the board stays on air on its old settings, but its stored settings may 
 restart or power-cycle it until a write succeeds. ODCC refuses to write onto a sector that reads as
 blank, since the other settings in it would be lost.
 
-Only the frequency, amplitude, DAC current and TII bytes are changed; the board's other settings
+Only the frequency, ETI source (address, port, client mode), amplitude, DAC current and TII bytes
+are changed; the board's other settings
 (ETI source address, connection mode, and so on) are written back as they were.
 
 ## Project file
 
 ```json
+"transmission": {"server_ip": null},
 "transmitters": [
   {"id": "tx1", "name": "Hilltop", "host": "192.168.1.50", "username": "admin", "password": "admin",
    "mux": "<ensemble id or null>",

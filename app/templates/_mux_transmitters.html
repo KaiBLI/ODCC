@@ -11,17 +11,22 @@
     and pick this ensemble.</p>
   {% else %}
   <p class="odtx-muted">Every transmitter of this ensemble transmits on its channel,
-    <b>{{ mux.channel }}</b>{% if tx_frequency_hz %} ({{ "%.3f"|format(tx_frequency_hz / 1e6) }} MHz){% endif %}: change it above,
-    and the new channel is written to them at once.
-    <b>Save</b> keeps the settings in ODCC only. <b>Save and apply</b> also writes them and the frequency to the transmitter, which
+    <b>{{ mux.channel }}</b>{% if tx_frequency_hz %} ({{ "%.3f"|format(tx_frequency_hz / 1e6) }} MHz){% endif %}, and takes its
+    ETI from this server on the ensemble's ZMQ output port{% if tx_eti_port %}, <b>{{ tx_eti_port }}</b>{% endif %}: change
+    them above, and the new values are written to them at once.
+    <b>Save</b> keeps the settings in ODCC only. <b>Save and apply</b> also writes them, the frequency and the ETI source to the transmitter, which
     then restarts: it is off air for a few seconds.</p>
+  {% if not tx_eti_port %}
+  <div class="odtx-warning"><span aria-hidden="true">⚠</span> This ensemble's ZMQ output is switched off, so its transmitters
+    have nothing to read: switch it on above before applying settings to them.</div>
+  {% endif %}
   {% for w in tx_warnings %}
   <div class="odtx-warning"><span aria-hidden="true">⚠</span> {{ w }}</div>
   {% endfor %}
 
   {% for tx in mux_transmitters %}
   {% set s = tx.settings %}
-  <div class="odtx-unit" data-tx="{{ tx.id }}" data-expected-hz="{{ tx_frequency_hz or '' }}">
+  <div class="odtx-unit" data-tx="{{ tx.id }}" data-expected-hz="{{ tx_frequency_hz or '' }}" data-expected-source="{{ tx_sources[tx.id] or '' }}">
     <div class="odtx-unit-head">
       <h3>{{ tx.name }} <span class="odtx-muted">{{ tx.host }}</span></h3>
       <span class="odtx-state" data-live="state">Reading…</span>
@@ -32,6 +37,11 @@
         <span class="odtx-label">Transmit frequency</span>
         <input type="text" value="{{ mux.channel }}{% if tx_frequency_hz %} · {{ '%.3f'|format(tx_frequency_hz / 1e6) }} MHz{% endif %}" readonly>
         <span class="odtx-live">Now: <b data-live="frequency">—</b> <i class="odtx-diff" data-diff="frequency" hidden>differs</i></span>
+      </div>
+      <div class="odtx-field">
+        <span class="odtx-label">ETI source (ZMQ)</span>
+        <input type="text" value="{{ tx_sources[tx.id] or 'unknown' }}" readonly>
+        <span class="odtx-live">Now: <b data-live="source">—</b> <i class="odtx-diff" data-diff="source" hidden>differs</i></span>
       </div>
       <div class="odtx-field">
         <span class="odtx-label">Transmit power (amplitude)</span>
@@ -53,7 +63,7 @@
       <div class="odtx-actions">
         <button class="button">Save</button>
         <button class="button orange" name="apply" value="1"
-                onclick="return confirm('Write these settings and {{ mux.channel }} to {{ tx.name|e }}? The transmitter restarts and is off air for a few seconds.')">Save and apply to transmitter</button>
+                onclick="return confirm('Write these settings, {{ mux.channel }} and the ETI source to {{ tx.name|e }}? The transmitter restarts and is off air for a few seconds.')">Save and apply to transmitter</button>
         {% if not s %}<span class="odtx-muted">Not saved yet: the fields show what the transmitter has now.</span>{% endif %}
       </div>
     </form>

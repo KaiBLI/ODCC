@@ -6,7 +6,7 @@
 
 {% block content %}
 {% include "_banners.html" %}
-<link rel="stylesheet" href="/static/css/transmitters.css?v=3">
+<link rel="stylesheet" href="/static/css/transmitters.css?v=4">
 
 <section class="panel form-panel">
   <div class="panel-head">
@@ -295,7 +295,7 @@
 
     {% if mux_transmitters %}
     <p class="odtx-danger" id="channel-tx-warning" data-tx-count="{{ mux_transmitters|length }}"><span aria-hidden="true">⚠</span>
-      Changing the channel is disruptive: the new frequency is written at once to this ensemble's
+      Changing the channel or the ZMQ output port is disruptive: the new value is written at once to this ensemble's
       {{ mux_transmitters|length }} transmitter{{ "s" if mux_transmitters|length != 1 }}
       ({{ mux_transmitters|map(attribute="name")|join(", ") }}), and <b>they reboot</b> (off air for a few seconds).</p>
     {% endif %}
@@ -308,7 +308,7 @@
 </section>
 
 {% include "_mux_transmitters.html" %}
-<script src="/static/js/transmitters.js?v=3" data-mux="{{ mux.id }}"></script>
+<script src="/static/js/transmitters.js?v=4" data-mux="{{ mux.id }}"></script>
 
 {% if project.multiplexes|length > 1 %}
 <section class="panel form-panel">
