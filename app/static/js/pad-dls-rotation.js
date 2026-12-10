@@ -44,8 +44,8 @@ function wxRow(w){return `<div class="dlsr-row dlsr-wx" data-id="${esc(w.id||"")
 
 function renderCentral(){
   const box=document.getElementById("dls-sources");if(!box)return;
-  box.innerHTML=`<div class="panel-head"><h2>DLS Sources</h2><span class="tag orange">SHARED</span></div>
-  <div class="pad-help">RSS feeds and weather/clock locations that stations can add to their DLS rotation (button <b>DLS rotation</b> on each station).</div>
+  box.innerHTML=`<div class="panel-head"><h2>DLS Sources</h2><span class="tag orange">ALL ENSEMBLES</span></div>
+  <div class="pad-help">RSS feeds and weather/clock locations that stations of every ensemble can add to their DLS rotation (button <b>DLS rotation</b> on each station). They are shared: a change here applies to all ensembles.</div>
   <h3 class="dlsr-h">RSS feeds</h3><div class="dlsr-head dlsr-feed"><span>Name</span><span>URL</span><span>Prefix</span><span>Min.</span><span></span></div>
   <div id="dlsr-feeds">${cfg.central.feeds.map(feedRow).join("")}</div>
   <button class="pad-btn dlsr-add" data-add="feed">+ Add feed</button>

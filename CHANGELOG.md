@@ -5,6 +5,8 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- The **PAD / SLS** page has the ensemble drop-down and shows only the selected ensemble's stations. DLS
+  Sources (RSS feeds, weather/clock) stay shared by all ensembles.
 - **Transmission** page (sidebar) for EasyDABv2 transmitters: add each one by DNS name or IP address (with
   its web login) and assign it to an ensemble. The page reads every transmitter every 20 seconds: on-air
   state, ETI input, the frequency it transmits on, transmit power (output amplitude, 0-255), DAC current

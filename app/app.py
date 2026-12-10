@@ -998,14 +998,28 @@ def api_audio_levels(request: Request):
 
 @app.get("/pad", response_class=HTMLResponse)
 def pad_sls_page(request: Request):
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
     return templates.TemplateResponse(request, "pad_sls.html", {
         "page": "pad",
+        "project": project,
+        "mux": mux,
     })
 
 
 @app.get("/api/pad/services")
-def api_pad_services():
-    return list_pad_services()
+def api_pad_services(request: Request):
+    """Every station's PAD state; with ?mux=<ensemble id>, only that ensemble's stations."""
+    services = list_pad_services()
+    mux_id = request.query_params.get("mux")
+    if not mux_id:
+        return services
+    project = load_project(PROJECT)
+    k = mux_index(project, mux_id)
+    if k is None:
+        return []
+    numbers = {service_number(s) for s in project["multiplexes"][k].get("services") or []}
+    return [s for s in services if s.get("id") in numbers]
 
 
 @app.post("/api/pad/metadata/{index}")

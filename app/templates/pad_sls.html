@@ -2,11 +2,11 @@
 {% set page = "pad" %}
 {% block title %}PAD / SLS - OpenDAB{% endblock %}
 {% block header %}PAD / DLS / SLS Manager{% endblock %}
-{% block subtitle %}Dynamic Label · DL+ · station logo · MOT Slideshow{% endblock %}
+{% block subtitle %}{{ mux.label }} · Dynamic Label · DL+ · station logo · MOT Slideshow{% endblock %}
 {% block content %}
 <section class="pad-dashboard-wrap">
   <div class="panel pad-summary">
-    <div class="panel-head"><h2>PAD Overview</h2><span class="tag orange">LIVE</span></div>
+    <div class="panel-head"><h2>PAD Overview · {{ mux.label }}</h2><span class="tag orange">LIVE</span></div>
     <div class="pad-summary-values">
       <div><span>Services</span><b id="pad-count">0</b></div>
       <div><span>Auto metadata</span><b id="pad-auto">0</b></div>
@@ -18,6 +18,7 @@
   <div id="dls-sources" class="panel dlsr-panel"></div>
 </section>
 <link rel="stylesheet" href="/static/css/pad-dls-rotation.css?v=1">
-<script src="/static/js/pad-dls-rotation.js?v=1"></script>
-<script src="/static/js/pad-sls-dashboard.js?v=020-en"></script>
+<script src="/static/js/pad-dls-rotation.js?v=2"></script>
+<script>window.PAD_MUX = {{ mux.id|tojson }};</script>
+<script src="/static/js/pad-sls-dashboard.js?v=021-mux"></script>
 {% endblock %}
