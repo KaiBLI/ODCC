@@ -1,9 +1,11 @@
 """EasyDABv2 transmitters (core/transmitters.py): the flash struct, the live status, the client
 against a fake board, and the project helpers."""
 import base64
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from unittest import mock
 
 from tests import core_alias  # noqa: F401
@@ -31,8 +33,11 @@ ON_AIR = bytes([0, 0, 0, 0, 0x02, 0, 0, 0, 0, 0x04, 0x00, 0x17, 255, 0x40])
 class FakeBoard:
     """An HTTP server speaking the board's protocol, with Basic auth admin/secret."""
 
-    def __init__(self, cfg, live=ON_AIR, password="secret"):
+    def __init__(self, cfg, live=ON_AIR, password="secret", post_delay=0, post_lands=True):
         self.cfg = bytearray(cfg)
+        self.post_delay = post_delay        # seconds before answering the write (it lands first)
+        self.post_lands = post_lands        # False: the write is lost
+        self.content_types = []
         self.live = live
         self.calls = []
         self.erased = False
@@ -67,6 +72,7 @@ class FakeBoard:
                     self._send(board.live)
                 elif path == "e_070000":
                     board.erased = True
+                    board.cfg = bytearray(b"\xff" * txm.CFG_LEN)
                     self._send()
                 else:
                     self._send()
@@ -77,9 +83,15 @@ class FakeBoard:
                 path = self.path.lstrip("/")
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 board.calls.append(("POST", path))
-                if path == "_070000" and board.erased:
+                board.content_types.append(self.headers.get("Content-Type"))
+                if path == "_070000" and board.erased and board.post_lands:
                     board.cfg = bytearray(body)
-                self._send()
+                if board.post_delay:
+                    threading.Event().wait(board.post_delay)
+                try:
+                    self._send()
+                except OSError:
+                    pass
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.host = f"127.0.0.1:{self.server.server_address[1]}"
@@ -147,9 +159,48 @@ class ClientTests(unittest.TestCase):
     def setUp(self):
         self.board = FakeBoard(make_cfg(amplitude=100, dac=200))
         self.addCleanup(self.board.close)
-        sleep = mock.patch.object(txm.time, "sleep")
-        sleep.start()
-        self.addCleanup(sleep.stop)
+        self.backups = tempfile.TemporaryDirectory()
+        self.addCleanup(self.backups.cleanup)
+        for patch in (mock.patch.object(txm.time, "sleep"), mock.patch.object(txm, "WRITE_TIMEOUT", 1),
+                      mock.patch.object(txm, "BACKUP_DIR", Path(self.backups.name))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    SETTINGS = {"tii_enabled": True, "tii_main": 1, "tii_sub": 2, "amplitude": 150, "dac_current": 210}
+
+    def use(self, **kw):
+        self.board.close()
+        self.board = FakeBoard(make_cfg(amplitude=100, dac=200), **kw)
+
+    def test_write_sends_octet_stream_and_keeps_a_backup(self):
+        before = bytes(self.board.cfg)
+        self.client().write(self.SETTINGS, None)
+        self.assertEqual(self.board.content_types, ["application/octet-stream"])
+        backups = list(Path(self.backups.name).iterdir())
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), before)
+
+    def test_slow_write_that_lands_is_checked_and_not_resent(self):
+        self.use(password="secret", post_delay=2)
+        self.assertTrue(self.client().write(self.SETTINGS, None))
+        paths = [p for _, p in self.board.calls]
+        self.assertEqual(paths.count("_070000"), 1)          # a timeout is not retried
+        self.assertEqual(paths[-1], "r_000000")
+        self.assertEqual(txm.decode_config(self.board.cfg)["amplitude"], 150)
+
+    def test_lost_write_is_tried_twice_then_no_reboot(self):
+        self.use(password="secret", post_lands=False)
+        with self.assertRaisesRegex(txm.TransmitterError, "NOT restarted"):
+            self.client().write(self.SETTINGS, None)
+        paths = [p for _, p in self.board.calls]
+        self.assertEqual(paths.count("e_070000"), 2)
+        self.assertNotIn("r_000000", paths)
+
+    def test_blank_sector_is_not_written(self):
+        self.board.cfg = bytearray(b"\xff" * txm.CFG_LEN)
+        with self.assertRaisesRegex(txm.TransmitterError, "blank"):
+            self.client().write(self.SETTINGS, None)
+        self.assertNotIn("e_070000", [p for _, p in self.board.calls])
 
     def client(self, password="secret"):
         return txm.Client(self.board.host, "admin", password, timeout=2)
@@ -167,7 +218,7 @@ class ClientTests(unittest.TestCase):
         settings = {"tii_enabled": True, "tii_main": 1, "tii_sub": 2, "amplitude": 150, "dac_current": 210}
         self.assertTrue(self.client().write(settings, 223936000))
         paths = [p for _, p in self.board.calls]
-        self.assertEqual(paths[-4:], ["s_010000", "e_070000", "_070000", "r_000000"])
+        self.assertEqual(paths[-5:], ["s_010000", "e_070000", "_070000", "b_070000", "r_000000"])
         d = txm.decode_config(self.board.cfg)
         self.assertEqual((d["block"], d["amplitude"], d["dac_current"], d["tii_main"], d["tii_sub"]),
                          ("12A", 150, 210, 1, 2))

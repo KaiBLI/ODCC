@@ -54,6 +54,16 @@ says. A transmitter whose settings were never saved starts with the board's own 
   seconds**. If the board already has exactly these settings nothing is written and it doesn't
   restart.
 
+How a write is made safe: the board runs on the settings it loaded at boot, so writing its flash
+doesn't take it off air until it reboots. ODCC keeps a copy of the board's settings from before the
+write in `/home/odr/config/transmitters/<host>.bin`, erases and writes the settings sector (the
+write is sent as `application/octet-stream`, with 15 seconds to answer and never re-sent after a
+timeout), then reads it back. Only when the read-back matches does it reboot the board. If it
+doesn't, it tries the erase and write once more; if that fails too it says so and does **not**
+reboot: the board stays on air on its old settings, but its stored settings may be blank, so don't
+restart or power-cycle it until a write succeeds. ODCC refuses to write onto a sector that reads as
+blank, since the other settings in it would be lost.
+
 Only the frequency, amplitude, DAC current and TII bytes are changed; the board's other settings
 (ETI source address, connection mode, and so on) are written back as they were.
 

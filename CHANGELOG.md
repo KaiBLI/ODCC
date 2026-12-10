@@ -13,7 +13,9 @@ All notable ODCC release changes are documented here.
   **Save and apply** writes them to the transmitter, which restarts (a few seconds off air). Assigning a
   transmitter to an ensemble (or to a different one) applies that ensemble's settings to it at once, which
   also restarts it; unassigned transmitters and unchanged assignments are left alone. Changing an
-  ensemble's channel writes the new frequency to its transmitters the same way. See
+  ensemble's channel writes the new frequency to its transmitters the same way. Every write is read back
+  before the transmitter is rebooted, and its previous settings are kept in
+  `/home/odr/config/transmitters/`. See
   `docs/transmitters.md`.
 - **Visuals** page (sidebar), for the ensemble selected at the top: a pie of the capacity in use now (free
   capacity in white) and a stacked chart of each sub-channel's size over the next 24 hours, following bitrate

@@ -26,6 +26,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 
 CFG_LEN = 222
@@ -34,6 +35,8 @@ DEFAULT_USERNAME = "admin"
 DEFAULT_PASSWORD = "admin"
 STATUS_TTL = 10           # seconds a status read is reused for
 TIMEOUT = 6               # seconds per HTTP request
+WRITE_TIMEOUT = 15        # seconds for the flash erase, write and read-back
+BACKUP_DIR = Path("/home/odr/config/transmitters")   # each board's settings from before a write
 
 # Flash byte 53 <-> the board's source crystal (kHz); they always come as a pair.
 SRC_FREQ_BY_BYTE53 = {0x64: 12288, 0x40: 19200, 0x32: 24576, 0x28: 30720}
@@ -203,14 +206,19 @@ class Client:
         self.auth = f"Basic {token}"
         self.timeout = timeout
 
-    def _request(self, path, data=None, retries=3, delay=0.5):
+    def _request(self, path, data=None, retries=3, delay=0.5, timeout=None, retry_timeouts=True):
+        """One request, retried when the board refuses the connection (its stack takes one at a
+        time). A timeout is retried only if retry_timeouts: a board that is busy writing flash
+        must not be sent the same step again."""
         last = None
+        headers = {"Authorization": self.auth}
+        if data is not None:
+            headers["Content-Type"] = "application/octet-stream"
         for attempt in range(1, retries + 1):
             req = urllib.request.Request(f"{self.base}/{path}", data=data,
-                                         method="POST" if data is not None else "GET",
-                                         headers={"Authorization": self.auth})
+                                         method="POST" if data is not None else "GET", headers=headers)
             try:
-                with _opener.open(req, timeout=self.timeout) as resp:
+                with _opener.open(req, timeout=timeout or self.timeout) as resp:
                     return resp.read()
             except urllib.error.HTTPError as e:
                 if e.code in (401, 403):
@@ -218,13 +226,15 @@ class Client:
                 last = e
             except (urllib.error.URLError, OSError) as e:
                 last = e
+                if not retry_timeouts and _is_timeout(e):
+                    break
             if attempt < retries:
                 time.sleep(delay * attempt)
         reason = getattr(last, "reason", last)
         raise TransmitterError(f"{path}: {reason}")
 
-    def read_config(self, retries=3):
-        data = self._request(f"b_{SECTOR}", retries=retries)
+    def read_config(self, retries=3, timeout=None):
+        data = self._request(f"b_{SECTOR}", retries=retries, timeout=timeout)
         if len(data) < CFG_LEN:
             raise TransmitterError(f"settings block is {len(data)} bytes, expected {CFG_LEN}")
         return bytearray(data[:CFG_LEN])
@@ -235,27 +245,73 @@ class Client:
             live = self._request("s_000000", retries=2)
         return {**decode_config(cfg), **decode_live(live)}
 
+    def _erase_and_write(self, new):
+        """Erase the settings sector and write new into it; True if reading it back gives new."""
+        self._request(f"e_{SECTOR}", timeout=WRITE_TIMEOUT, retry_timeouts=False)
+        try:
+            self._request(f"_{SECTOR}", data=bytes(new), timeout=WRITE_TIMEOUT, retry_timeouts=False)
+        except TransmitterError:
+            pass            # it may have landed all the same: the read-back says
+        time.sleep(0.5)
+        try:
+            return self.read_config(retries=5, timeout=WRITE_TIMEOUT) == new
+        except TransmitterError:
+            return False
+
     def write(self, settings, hz):
-        """Write the settings and frequency, then reboot the board. Returns False if the board
-        already had them (nothing written, no reboot)."""
+        """Write the settings and frequency, check them by reading back, then reboot the board.
+        Returns False if the board already had them (nothing written, no reboot).
+
+        The board runs on the settings it loaded at boot, so until it reboots a failed write
+        doesn't take it off air; it is only rebooted once the read-back matches. A copy of what
+        was there before is kept in BACKUP_DIR."""
         with _host_lock(self.host):
             cfg = self.read_config()
+            if looks_blank(cfg):
+                raise TransmitterError("its settings sector is blank or unreadable, so ODCC won't write onto it "
+                                       "(the other settings in it, like the ETI source, would be lost). Restore "
+                                       "them on the transmitter's own web page first")
             new = apply_settings(cfg, settings, hz)
             if new == cfg:
                 return False
+            _backup(self.host, cfg)
             # The board's own page does this status call before writing; its failure doesn't matter.
             try:
                 self._request("s_010000", retries=1)
             except TransmitterError:
                 pass
-            self._request(f"e_{SECTOR}")
-            self._request(f"_{SECTOR}", data=bytes(new))
+            if not self._erase_and_write(new) and not self._erase_and_write(new):
+                raise TransmitterError(
+                    "the settings could not be written and checked, twice. The transmitter was NOT restarted "
+                    "and still runs on its old settings, but its stored settings may be blank: don't restart "
+                    "or power-cycle it until a write succeeds (try Save and apply again)")
             time.sleep(0.3)
             try:
                 self._request("r_000000", retries=5, delay=1.0)
             except TransmitterError:
                 pass    # it may drop the connection as it reboots: the next status read tells
         return True
+
+
+def _is_timeout(e):
+    reason = getattr(e, "reason", e)
+    return isinstance(reason, TimeoutError) or "timed out" in str(reason)
+
+
+def looks_blank(cfg):
+    """An erased sector reads as 0xFF; without a known source-clock byte nothing can be trusted."""
+    return all(b == 0xFF for b in cfg) or cfg[53] not in SRC_FREQ_BY_BYTE53
+
+
+def _backup(host, cfg):
+    """Keep the board's settings from before a write: BACKUP_DIR/<host>.bin (best effort)."""
+    if BACKUP_DIR is None:
+        return
+    try:
+        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        (BACKUP_DIR / (re.sub(r"[^A-Za-z0-9.-]", "_", host) + ".bin")).write_bytes(bytes(cfg))
+    except OSError:
+        pass
 
 
 # --- status cache -----------------------------------------------------------------------
