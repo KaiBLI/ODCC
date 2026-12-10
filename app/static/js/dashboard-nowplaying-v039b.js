@@ -134,7 +134,7 @@ function render(){
 
 async function refresh(){
   try{
-    const r=await fetch("/api/pad/services",{cache:"no-store"});
+    const r=await fetch("/api/pad/services"+(window.ODCC_MUX?"?mux="+encodeURIComponent(window.ODCC_MUX):""),{cache:"no-store"});
     if(!r.ok) throw new Error("HTTP "+r.status);
     const d=await r.json();
     if(Array.isArray(d)){

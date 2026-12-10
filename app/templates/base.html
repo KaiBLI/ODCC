@@ -121,18 +121,19 @@
   <script src="/static/js/dashboard-metadata-v031d.js?v=031d-en"></script>
   <script src="/static/js/dashboard-service-status-v031e.js?v=031e-en"></script>
   <script src="/static/js/services-audioenc-number-ready-v031f.js?v=031f-en"></script>
-  <script src="/static/js/pro-interface-v033.js?v=033-en"></script>
+  <script src="/static/js/pro-interface-v033.js?v=033-mux"></script>
   <script src="/static/js/stereo-vu-v033a.js?v=033a"></script>
   <script src="/static/js/service-manager-v034a.js?v=034a-sc"></script>
   <script src="/static/js/service-names-bitrate-v034b.js?v=034b"></script>
   <script>window.ODCC_LANGUAGES = {{ languages|tojson }};</script>
+  <script>window.ODCC_MUX = {{ (mux.id if mux is defined and mux else "")|tojson }};</script>
   <script src="/static/js/service-pty-language-v034c.js?v=034c-en"></script>
   <script src="/static/js/multiplex-professional-v034d.js?v=034d-en"></script>
   <script src="/static/js/audioenc-layout-repair-v034f.js?v=034f"></script>
   <script src="/static/js/audio-gain-v035.js?v=035"></script>
   <script src="/static/js/service-delete-fix-v036c.js?v=036c-en"></script>
   <script src="/static/js/pad-manual-metadata-v037a.js?v=037a"></script>
-  <script src="/static/js/dashboard-nowplaying-v039b.js?v=039b"></script>
+  <script src="/static/js/dashboard-nowplaying-v039b.js?v=039c"></script>
   <script src="/static/js/dashboard-service-table-stability-v039d.js?v=039d"></script>
   <script src="/static/js/audio-led-flat-v039e.js?v=039e"></script>
   <script src="/static/js/dashboard-fixed-columns-v039f.js?v=039f"></script>

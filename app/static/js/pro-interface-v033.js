@@ -11,7 +11,7 @@ async function capacity(){
 }
 async function nowPlaying(){
   try{
-    const r=await fetch("/api/pad/services",{cache:"no-store"});if(!r.ok)return;
+    const r=await fetch("/api/pad/services"+(window.ODCC_MUX?"?mux="+encodeURIComponent(window.ODCC_MUX):""),{cache:"no-store"});if(!r.ok)return;
     const x=await r.json();if(!Array.isArray(x)||!x.length)return;
     const best=x.find(s=>s.has_metadata&&(s.artist||s.title||s.dls))||x[0];
     const artist=(best.artist||"").trim(),title=(best.title||"").trim(),dls=(best.dls||"").trim();
