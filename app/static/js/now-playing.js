@@ -8,11 +8,17 @@
   var updated = root.querySelector("[data-updated]");
   var empty = root.querySelector("[data-empty]");
   var search = root.querySelector("[data-search]");
+  var listenNote = root.querySelector("[data-listen-note]");
+  var player = root.querySelector("[data-player]");
+  var playerName = root.querySelector("[data-player-name]");
+  var playerState = root.querySelector("[data-player-state]");
+  var volume = root.querySelector("[data-player-volume]");
   var mux = root.getAttribute("data-mux");
   var POLL_MS = 10000;
   var data = JSON.parse(document.getElementById("np-data").textContent);
   var skew = 0;          // server clock minus ours, for "for 3 min"
   var open = {};         // station number -> history expanded
+  var playing = null;    // station number being listened to
 
   var STATUS = {
     on_air: { icon: "●", label: "On air" },
@@ -87,7 +93,7 @@
             esc(h.artist && h.title ? h.artist + " – " + h.title : (h.title || h.artist)) + "</span></li>";
         }).join("") + "</ol></details>";
     }
-    var badges = (s.secondary_of ? '<span class="np-badge">Secondary of ' + esc(s.secondary_of) + "</span>" : "") +
+    var badges = listenButton(s) + (s.secondary_of ? '<span class="np-badge">Secondary of ' + esc(s.secondary_of) + "</span>" : "") +
       (s.scheduled ? '<span class="np-badge">Scheduled</span>' : "");
 
     return '<article class="np-card np-' + s.status + '" data-key="' +
@@ -100,6 +106,23 @@
       '<div class="np-now">' + nowLine(s) + "</div>" +
       '<div class="np-foot">' + since + badges + "</div>" + dls + history +
       "</article>";
+  }
+
+  // Why station s can't be listened to, or "" when it can.
+  function listenBlock(s) {
+    var l = data.listen || {};
+    if (!l.ok) return l.reason || "Listening is not available.";
+    if (s.secondary_of) return "A secondary component can't be listened to on its own.";
+    if (s.status === "off_air") return "Off air.";
+    return "";
+  }
+
+  function listenButton(s) {
+    var why = listenBlock(s);
+    var on = playing === s.number;
+    if (why && !on) return '<button type="button" class="np-listen" disabled title="' + esc(why) + '">▶ Listen</button>';
+    return '<button type="button" class="np-listen' + (on ? " on" : "") + '" data-listen="' + s.number + '" aria-pressed="' +
+      on + '">' + (on ? "■ Stop" : "▶ Listen") + "</button>";
   }
 
   function renderSummary(d) {
@@ -125,6 +148,9 @@
     data = d;
     skew = d.now - Date.now() / 1000;
     renderSummary(d);
+    var l = d.listen || {};
+    listenNote.hidden = !!l.ok || !l.reason;
+    listenNote.textContent = l.reason || "";
     grid.innerHTML = d.stations.map(card).join("");
     empty.hidden = d.stations.length > 0;
     updated.textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -136,6 +162,76 @@
     if (el) open[el.getAttribute("data-history")] = el.open;
   }, true);
   search.addEventListener("input", applyFilter);
+
+  // Listening: one station at a time, its audio relayed by ODCC from EDInbark's stream server.
+  var audio = new Audio();
+  audio.preload = "none";
+  var saved = parseFloat(localStorage.getItem("odcc-np-volume"));
+  audio.volume = volume.value = isNaN(saved) ? 1 : saved;
+
+  function stationName(n) {
+    var s = (data.stations || []).filter(function (x) { return x.number === n; })[0];
+    return s ? s.name : "Station " + n;
+  }
+
+  function setState(text, live) {
+    playerState.textContent = text;
+    player.classList.toggle("live", !!live);
+  }
+
+  function refreshButtons() {
+    grid.querySelectorAll(".np-listen[data-listen]").forEach(function (b) {
+      var on = +b.getAttribute("data-listen") === playing;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on);
+      b.textContent = on ? "■ Stop" : "▶ Listen";
+    });
+  }
+
+  function stop() {
+    playing = null;
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();                       // closes the connection, so the server stops decoding
+    player.hidden = true;
+    refreshButtons();
+  }
+
+  function play(n) {
+    playing = n;
+    playerName.textContent = stationName(n);
+    setState("Connecting…");
+    player.hidden = false;
+    audio.src = "/api/listen/" + encodeURIComponent(mux) + "/" + n + "/stream.aac?t=" + Date.now();
+    audio.play().catch(function () { /* reported by the error event */ });
+    refreshButtons();
+  }
+
+  audio.addEventListener("playing", function () { if (playing !== null) setState("Live", true); });
+  audio.addEventListener("waiting", function () { if (playing !== null) setState("Buffering…"); });
+  audio.addEventListener("error", function () {
+    if (playing === null) return;
+    var n = playing;
+    // The media error says nothing useful: ask the relay why (it answers errors at once, as JSON).
+    fetch("/api/listen/" + encodeURIComponent(mux) + "/" + n + "/stream.aac?check=" + Date.now(), { cache: "no-store" })
+      .then(function (r) {
+        if (r.ok) { if (r.body && r.body.cancel) r.body.cancel(); return "the stream could not be played"; }
+        return r.json().then(function (j) { return j.error; }, function () { return "error " + r.status; });
+      }, function () { return "ODCC could not be reached"; })
+      .then(function (why) { if (playing === n) setState("Not playing: " + why); });
+    player.classList.remove("live");
+  });
+  volume.addEventListener("input", function () {
+    audio.volume = +volume.value;
+    localStorage.setItem("odcc-np-volume", volume.value);
+  });
+  root.querySelector("[data-player-stop]").addEventListener("click", stop);
+  grid.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-listen]");
+    if (!b) return;
+    var n = +b.getAttribute("data-listen");
+    if (playing === n) stop(); else play(n);
+  });
 
   function poll() {
     fetch("/api/now-playing?mux=" + encodeURIComponent(mux), { cache: "no-store" })

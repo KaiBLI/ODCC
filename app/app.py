@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import ipaddress
 import json
@@ -5,7 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -25,6 +26,7 @@ from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
 from core import branding
 from core import theme
+from core import listen
 from core import now_playing as now_playing_module
 from core.now_playing import now_playing
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
@@ -1102,8 +1104,14 @@ def now_playing_page(request: Request):
         "page": "now-playing",
         "project": project,
         "mux": mux,
-        "data": now_playing(mux),
+        "data": _now_playing_data(mux),
     })
+
+
+def _now_playing_data(mux):
+    data = now_playing(mux)
+    data["listen"] = listen.availability(mux)
+    return data
 
 
 @app.get("/api/now-playing")
@@ -1111,7 +1119,67 @@ def api_now_playing(request: Request):
     """What each station of the selected ensemble (?mux=) is playing, for the Now Playing page."""
     project = load_project(PROJECT)
     _, mux = _select(request, project)
-    return now_playing(mux)
+    return _now_playing_data(mux)
+
+
+@app.get("/api/listen/{mux_id}/{number}/stream.aac")
+async def api_listen(mux_id: str, number: int):
+    """A station's audio as broadcast (AAC), relayed from EDInbark's stream server: see core/listen.py."""
+    project = load_project(PROJECT)
+    k = mux_index(project, mux_id)
+    mux = project["multiplexes"][k] if k is not None else None
+    service = listen.find_station(mux, number) if mux else None
+    if service is None:
+        return JSONResponse({"error": "No such station."}, status_code=404)
+    if listen.is_secondary(service):
+        return JSONResponse({"error": "A secondary component can't be listened to on its own."}, status_code=409)
+    path = listen.stream_path(mux, service)
+    if path is None:
+        return JSONResponse({"error": "The ensemble's EDI TCP output is off."}, status_code=409)
+
+    try:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(listen.STREAM_HOST, listen.STREAM_PORT), listen.CONNECT_TIMEOUT)
+    except (OSError, asyncio.TimeoutError):
+        return JSONResponse({"error": "The EDInbark stream server is not running."}, status_code=502)
+    try:
+        # HTTP/1.0: the stream server then sends the endless body as is, ended by closing.
+        writer.write(f"GET {path} HTTP/1.0\r\nHost: {listen.STREAM_HOST}\r\n\r\n".encode("ascii"))
+        await writer.drain()
+        head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), listen.HEADER_TIMEOUT)
+        parts = head.split(b"\r\n", 1)[0].split()
+        status = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 502
+        if status != 200:
+            body = await asyncio.wait_for(reader.read(4096), 2)
+            writer.close()
+            return JSONResponse({"error": listen.error_text(status, body)}, status_code=502 if status < 400 else status)
+    except (OSError, ValueError, asyncio.TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+        writer.close()
+        return JSONResponse({"error": "The stream server did not answer in time."}, status_code=504)
+
+    chunked = b"transfer-encoding: chunked" in head.lower()
+
+    async def relay():
+        try:
+            while True:
+                if chunked:
+                    size = int((await reader.readline()).split(b";")[0].strip() or b"0", 16)
+                    if size == 0:
+                        break
+                    chunk = await reader.readexactly(size)
+                    await reader.readline()
+                else:
+                    chunk = await reader.read(listen.CHUNK)
+                    if not chunk:
+                        break
+                yield chunk
+        except (OSError, ValueError, asyncio.IncompleteReadError):
+            pass
+        finally:
+            writer.close()
+
+    return StreamingResponse(relay(), media_type="audio/aac",
+                             headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/now-playing/logo/{number}")

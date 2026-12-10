@@ -5,6 +5,10 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Listen** on the Now Playing page: a Listen button on each station plays it in the browser as it
+  goes on air, with a player bar (volume, stop). The ensemble's EDI output is decoded by EDInbark's
+  stream server and relayed by ODCC (`/api/listen/<ensemble>/<station>/stream.aac`). Install it with
+  `sudo ./install-edinbark.sh`, and switch on the ensemble's EDI TCP output. See `docs/listening.md`.
 - **Theme** on the Settings page: choose the interface's highlight colour from predefined gradients (Ember,
   ODCC's orange, by default; Sunset, Rose, Violet, Ocean, Lagoon, Aurora, Steel). The stylesheets'
   accent oranges are recoloured as they are served, and the active menu entry and orange buttons get the

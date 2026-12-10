@@ -80,3 +80,29 @@
 /* Older global stylesheets colour every <p>: keep the song readable. */
 .np .np-title { color: #fff !important; }
 .np .np-artist, .np .np-dls, .np .np-history li span { color: #c7d3de !important; }
+
+/* Listening (EDInbark stream server, relayed by ODCC) */
+.np-listen { font: inherit; font-size: 12px; font-weight: 700; padding: 4px 11px; border-radius: 999px; cursor: pointer;
+             border: 1px solid var(--np-accent); background: transparent; color: var(--np-accent); }
+.np-listen:hover:not(:disabled), .np-listen.on { background: var(--np-accent); color: #fff; }
+.np-listen:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.np-listen:disabled { cursor: not-allowed; border-color: var(--np-line); color: var(--np-muted); }
+.np-listen-note { margin: -4px 0 14px; font-size: 12px; color: var(--np-muted); }
+.np-listen-note[hidden] { display: none; }
+
+.np-player { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 14px; margin: 0 0 14px;
+             padding: 10px 14px; border: 1px solid var(--np-accent); border-radius: 10px; background: #0d1318;
+             box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.np-player[hidden] { display: none; }
+.np-player-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--np-muted); flex: 0 0 10px; }
+.np-player.live .np-player-dot { background: var(--np-good); animation: np-pulse 1.6s ease-in-out infinite; }
+@keyframes np-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .np-player.live .np-player-dot { animation: none; } }
+.np-player-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.np-player-who b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-player-who span { font-size: 12px; color: var(--np-muted); }
+.np-player-vol { display: flex; align-items: center; gap: 6px; color: var(--np-muted); }
+.np-player-vol input { width: 110px; accent-color: var(--np-accent); }
+.np-player-stop { font: inherit; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+                  border: 1px solid var(--np-line); background: #1b252d; color: #fff; }
+.np-player-stop:hover { background: #26323b; }

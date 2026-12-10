@@ -5,7 +5,7 @@
 {% block subtitle %}{{ mux.label }} · {{ mux.channel }} · {{ data.stations|length }} station{{ "s" if data.stations|length != 1 }}{% endblock %}
 
 {% block content %}
-<link rel="stylesheet" href="/static/css/now-playing.css?v=1">
+<link rel="stylesheet" href="/static/css/now-playing.css?v=2">
 <section class="np" data-np data-mux="{{ mux.id }}">
   <header class="np-head">
     <div class="np-summary" data-summary aria-live="polite"></div>
@@ -15,9 +15,17 @@
       <span class="np-updated" data-updated></span>
     </div>
   </header>
+  <p class="np-listen-note" data-listen-note hidden></p>
+  <div class="np-player" data-player hidden role="region" aria-label="Listening">
+    <span class="np-player-dot" aria-hidden="true"></span>
+    <div class="np-player-who"><b data-player-name></b><span data-player-state aria-live="polite"></span></div>
+    <label class="np-player-vol"><span aria-hidden="true">🔊</span>
+      <input type="range" min="0" max="1" step="0.05" value="1" data-player-volume aria-label="Volume"></label>
+    <button type="button" class="np-player-stop" data-player-stop>■ Stop</button>
+  </div>
   <div class="np-grid" data-grid></div>
   <p class="np-empty" data-empty hidden>No stations in {{ mux.label }}.</p>
 </section>
 <script type="application/json" id="np-data">{{ data|tojson }}</script>
-<script src="/static/js/now-playing.js?v=1"></script>
+<script src="/static/js/now-playing.js?v=2"></script>
 {% endblock %}
