@@ -7,7 +7,9 @@
 # EDInbark (https://github.com/KaiBLI/Edinbark, GPLv2) is a separate program: ODCC only talks to it
 # over HTTP. Its stream server reads an ensemble's EDI output, decodes a station (DAB+ or DAB/MP2) and
 # serves it as AAC; ODCC relays that to the browser (core/listen.py). It is built from source with
-# Rust (installed for the odr user with rustup if missing): the first build takes a few minutes.
+# Rust: the first build takes a few minutes. The Rust toolchain and the sources are kept in /opt/edinbark
+# (not in a home directory), so the build does not depend on who owns /home/odr. Only the binary
+# goes to /usr/local/bin; the stream server runs as the odr user.
 #
 # It runs under supervisor as edinbark-stream-server, on 127.0.0.1:9002 only, and may read EDI from
 # 127.0.0.1 only. Each ensemble to listen to needs its EDI TCP output on (Multiplex page).
@@ -16,7 +18,10 @@ set -Eeuo pipefail
 REPO=https://github.com/KaiBLI/Edinbark.git
 BRANCH=main
 RUN_AS=odr
-SRC=/home/$RUN_AS/src/Edinbark
+TOP=/opt/edinbark
+SRC=$TOP/src
+export RUSTUP_HOME=$TOP/rustup CARGO_HOME=$TOP/cargo
+CARGO=$CARGO_HOME/bin/cargo
 BIN=/usr/local/bin/edinbark-stream-server
 CONF=/etc/supervisor/conf.d/edinbark-stream-server.conf
 PROGRAM=edinbark-stream-server
@@ -29,32 +34,33 @@ if [ "${1:-}" = "--remove" ]; then
   supervisorctl stop "$PROGRAM" >/dev/null 2>&1 || true
   rm -f "$CONF" "$BIN"
   supervisorctl reread >/dev/null; supervisorctl update
-  echo "EDInbark stream server removed (sources left in $SRC)."
+  echo "EDInbark stream server removed (Rust and sources left in $TOP: rm -rf $TOP to free the space)."
   exit 0
 fi
-
-as_user() { sudo -u "$RUN_AS" -H bash -lc "$1"; }
 
 echo "== Packages"
 apt-get update
 apt-get install -y git curl ca-certificates build-essential pkg-config cmake ffmpeg
 
-echo "== Rust (for $RUN_AS)"
-if ! as_user 'command -v cargo >/dev/null || [ -x "$HOME/.cargo/bin/cargo" ]'; then
-  as_user 'curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'
+echo "== Rust ($TOP)"
+mkdir -p "$TOP"
+if [ ! -x "$CARGO" ]; then
+  curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
 fi
-as_user '"$HOME/.cargo/bin/rustup" update stable >/dev/null 2>&1 || true'
+"$CARGO_HOME/bin/rustup" update stable >/dev/null 2>&1 || true
+"$CARGO" --version
 
 echo "== Sources ($SRC)"
 if [ -d "$SRC/.git" ]; then
-  as_user "git -C '$SRC' fetch --depth 1 origin '$BRANCH' && git -C '$SRC' reset --hard 'origin/$BRANCH'"
+  git -C "$SRC" fetch --depth 1 origin "$BRANCH"
+  git -C "$SRC" reset --hard "origin/$BRANCH"
 else
-  as_user "mkdir -p '$(dirname "$SRC")' && git clone --depth 1 --branch '$BRANCH' '$REPO' '$SRC'"
+  git clone --depth 1 --branch "$BRANCH" "$REPO" "$SRC"
 fi
-as_user "git -C '$SRC' log --oneline -1"
+git -C "$SRC" log --oneline -1
 
 echo "== Build (a few minutes the first time)"
-as_user "cd '$SRC' && \"\$HOME/.cargo/bin/cargo\" build --release --package edinbark-stream-server"
+(cd "$SRC" && "$CARGO" build --release --package edinbark-stream-server)
 install -m 0755 "$SRC/target/release/edinbark-stream-server" "$BIN"
 
 echo "== Supervisor ($PROGRAM)"

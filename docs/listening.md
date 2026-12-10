@@ -16,7 +16,7 @@ ODR-DabMux --EDI TCP--> edinbark-stream-server (127.0.0.1:9002) --AAC--> ODCC /a
    sudo ./install-edinbark.sh
    ```
 
-   It installs Rust for the `odr` user if needed, builds `edinbark-stream-server` from source
+   It installs Rust in `/opt/edinbark` if needed, builds `edinbark-stream-server` from source there
    (a few minutes the first time), installs it in `/usr/local/bin` and runs it under supervisor as
    `edinbark-stream-server`, listening on 127.0.0.1:9002 only and allowed to read EDI from
    127.0.0.1 only. `sudo ./install-edinbark.sh --remove` takes it away.
