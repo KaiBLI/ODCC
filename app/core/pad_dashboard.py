@@ -1,7 +1,8 @@
-import base64, json, re, subprocess, urllib.request
+import base64, json, re, urllib.request
 from pathlib import Path
 
 from .project import all_services, read_project, service_number
+from . import album_art, station_art
 
 PADROOT=Path("/home/odr/pad")
 PROJECT=Path("/home/odr/opendab-control-center/config/project.json")
@@ -24,7 +25,13 @@ def _helper_post(path):
     except Exception as e:
         return {"ok":False,"result":str(e)}
 
-def _names():
+def _services_by_number():
+    try:
+        return {service_number(s):s for _,_,s in all_services(read_project(PROJECT))}
+    except Exception:
+        return {}
+
+def _names(services=None):
     """{service number: name} for every service, from project.json, else from dabmux.conf."""
     names={}
     try:
@@ -80,7 +87,7 @@ def _parse_dls(path):
     return {"display":"","artist":"","title":"","valid":False}
 
 def _logo_data(path):
-    if not path.exists(): return None
+    if not path or not path.exists(): return None
     try:return "data:image/png;base64,"+base64.b64encode(path.read_bytes()).decode()
     except Exception:return None
 
@@ -115,8 +122,20 @@ def station_now(i):
     return {"artist":artist,"title":title,"dls":dls["display"] if dls["valid"] else "","mode":mode,
             "has_metadata":has_meta,"updated":auto.get("updated"),"ok":auto.get("ok") if auto else None}
 
+def _album_art(i,service):
+    settings=album_art.station_settings(service)
+    state=album_art.read_state(i) if settings["lookup"] else {}
+    url=None
+    try:
+        url=f"/api/pad/album-art/{i}/image?v={int(album_art.display_path(i).stat().st_mtime)}"
+    except OSError: pass
+    return {"lookup":settings["lookup"],"slideshow":settings["slideshow"],"status":state.get("status",""),
+            "artist":state.get("artist",""),"title":state.get("title",""),"provider":state.get("provider",""),
+            "error":state.get("error",""),"url":url if settings["lookup"] else None}
+
 def list_pad_services():
     names=_names()
+    services=_services_by_number()
     stat=_helper_get("/status")
     programs=stat.get("programs",{})
     numbers=list(names) or sorted(int(k[len("odcc-audioenc-radio"):]) for k in programs
@@ -137,7 +156,8 @@ def list_pad_services():
             "has_metadata":has_meta,
             "pad_running":programs.get(f"odcc-padenc-radio{i}",{}).get("state")=="RUNNING",
             "audio_running":programs.get(f"odcc-audioenc-radio{i}",{}).get("state")=="RUNNING",
-            "logo_data":_logo_data(d/"slides/station-logo.png")
+            "logo_data":_logo_data(station_art.current(i)),
+            "album_art":_album_art(i,services.get(i) or {}),
         })
     return out
 
@@ -162,15 +182,10 @@ def restart_pad(index):
     return _helper_post(f"/restart/pad/{index}")
 
 def save_logo(index,b64data):
-    raw=base64.b64decode(b64data or "")
-    d=PADROOT/f"radio{index}/slides"; d.mkdir(parents=True,exist_ok=True)
-    src=d/"upload.tmp"; dst=d/"station-logo.png"
-    src.write_bytes(raw)
-    result=subprocess.run([
-        "/usr/bin/convert",str(src),"-resize","320x240>",
-        "-gravity","center","-background","black",
-        "-extent","320x240",str(dst)
-    ],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-    src.unlink(missing_ok=True)
+    """New station art (core/station_art.py), and its slide."""
+    try:
+        station_art.save(index,base64.b64decode(b64data or ""))
+    except Exception as e:
+        return {"ok":False,"message":str(e)}
     _helper_post(f"/restart/pad/{index}")
-    return {"ok":result.returncode==0,"message":result.stdout.decode(errors="ignore")}
+    return {"ok":True,"message":""}

@@ -5,6 +5,17 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Album art** on the PAD / SLS page. Each station has two switches: **Look up album art** and
+  **Add to slideshow**. odcc-metadata-engine looks up the cover of each song as its artist and title
+  change (only those two are sent), from the source chosen on the page: iTunes Search (default), Deezer,
+  or MusicBrainz + Cover Art Archive. The old song's cover leaves the slideshow at once. Free radio text
+  and songs with no cover found show none. Files go in `pad/radio<N>/art/album.jpg` and `album.json`;
+  the slide is `slides/album-art.jpg`, there only while Add to slideshow is on.
+- **Station art** has its own place, `pad/radio<N>/art/station.png` (up to 1024 px), apart from its
+  320x240 slideshow copy `slides/station-logo.png`. Other pages use it through `/api/station-art/<N>`
+  (Now Playing already does). Uploads are converted with ffmpeg, which ODCC already installs, instead
+  of ImageMagick, and now accept WebP and GIF as well. Stations uploaded before this keep working from
+  their slide until their art is next uploaded.
 - **Encoder** choice per service, which replaces the port fields: each service has a drop-down choosing
   its encoder. **ODCC encoder** is the built-in one, which ODCC now always points at the service's
   input. **External encoder** means an encoder outside ODCC: ODCC deploys no program for it, and the

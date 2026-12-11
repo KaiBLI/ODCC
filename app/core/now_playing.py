@@ -10,6 +10,7 @@ import time
 from datetime import datetime, timedelta
 
 from . import pad_dashboard as pad
+from . import station_art
 from .components import find_primary, is_secondary
 from .project import service_number
 from .schedule import is_on_air, is_scheduled, windows
@@ -58,11 +59,8 @@ def record(number, artist, title, now=None, root=None):
 
 
 def _logo_url(number):
-    path = pad.PADROOT / f"radio{number}" / "slides" / "station-logo.png"
-    try:
-        return f"/api/now-playing/logo/{number}?v={int(path.stat().st_mtime)}"
-    except OSError:
-        return None
+    version = station_art.url_version(number)
+    return f"/api/station-art/{number}?v={version}" if version is not None else None
 
 
 def _next_on_air(service, now):

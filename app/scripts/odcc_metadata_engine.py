@@ -21,6 +21,7 @@ sys.path.insert(0, "/home/odr/opendab-control-center")
 from core.project import all_services, read_project, service_number  # noqa: E402
 from core.audioenc_config import stream_key_url  # noqa: E402
 from core.now_playing import record as record_history  # noqa: E402
+from core import album_art  # noqa: E402
 from core.dls_rotation import (  # noqa: E402
     Entry, RotationState, fetch_headlines, fetch_weather, headline_entries, normalize_central,
     now_playing_entry, pick_entry, station_settings, weather_clock_entry,
@@ -226,6 +227,16 @@ def icy_job(index, name, url, stream_key=False):
         record_history(index, result.get("artist"), result.get("title"))   # the Now Playing page's history
     return state
 
+def manual_track(index):
+    """(artist, title) set by hand; ("", "") for free radio text."""
+    try:
+        meta = json.loads((PADROOT / f"radio{index}" / "metadata.json").read_text(errors="ignore"))
+    except Exception:
+        return "", ""
+    if str(meta.get("radiotext") or "").strip():
+        return "", ""
+    return str(meta.get("artist") or ""), str(meta.get("title") or "")
+
 def manual_entry(index):
     try:
         meta = json.loads((PADROOT / f"radio{index}" / "metadata.json").read_text(errors="ignore"))
@@ -283,6 +294,9 @@ class Engine:
         self.np_good = {}          # number -> (Entry, mono): last good ICY title
         self.icy = {}              # number -> last ICY result, for the state file
         self.on_air = {}           # number -> text on air
+        self.np_track = {}         # number -> (artist, title) of the last good ICY title
+        self.art_provider = album_art.DEFAULT_PROVIDER
+        self.album_art = album_art.Tracker(self.pool, log)
         self.last_state = 0.0
 
     def reload(self):
@@ -300,6 +314,7 @@ class Engine:
             log(f"PROJECT ERROR: {e!r}")
             return
         self.items = [(service_number(s), s) for _, _, s in all_services(project)][:MAX_SERVICES]
+        self.art_provider = album_art.provider(project)
         try:
             self.central = normalize_central(project.get("dls"))
         except ValueError as e:
@@ -330,10 +345,25 @@ class Engine:
                 if entry and entry != old:
                     log(f"radio{index} {name}: {entry.text}")
                 self.np_good[index] = (entry, mono)
+                self.np_track[index] = ((result.get("artist", ""), result.get("title", ""))
+                                        if result.get("kind") == "artist_title" else ("", ""))
         good = self.np_good.get(index)
         if good and mono - good[1] <= NP_STALE:
             return good[0]
         return None
+
+    def update_album_art(self, index, service, mode, np_entry):
+        """Album art follows the song now playing; none while there is no artist and title."""
+        if mode == "MANUAL":
+            artist, title = manual_track(index)
+        elif np_entry is not None:
+            artist, title = self.np_track.get(index, ("", ""))
+        else:
+            artist = title = ""     # the ICY title went stale
+        try:
+            self.album_art.update(index, album_art.station_settings(service), self.art_provider, artist, title)
+        except Exception as e:
+            log(f"radio{index}: album art: {e!r}")
 
     def shared_slots(self, cfg, mono, used):
         slots = []
@@ -364,6 +394,7 @@ class Engine:
             cfg = station_settings(service, self.central)
             mode = mode_for(index)
             np_entry = self.now_playing(index, service, mode, mono, used)
+            self.update_album_art(index, service, mode, np_entry)
             slots = [Entry(t) for t in cfg["lines"]] + self.shared_slots(cfg, mono, used)
             st = self.rotation.setdefault(index, RotationState(last_switch=mono))
             entry = pick_entry(cfg, st, now, mono, np_entry, slots)
@@ -385,7 +416,8 @@ class Engine:
         for k in [k for k in self.pollers if k not in used]:
             del self.pollers[k]
         live = {i for i, _ in self.items}
-        for table in (self.rotation, self.np_good, self.icy, self.on_air):
+        self.album_art.forget_except(live)
+        for table in (self.rotation, self.np_good, self.icy, self.on_air, self.np_track):
             for k in [k for k in table if k not in live]:
                 del table[k]
 

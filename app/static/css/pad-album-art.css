@@ -1,0 +1,10 @@
+/* PAD / SLS: station art and album art columns, album art source. */
+.pad-fields{grid-template-columns:1fr 1fr 200px 200px}
+.pad-album-preview{width:150px;height:76px}
+.pad-art-status{margin-top:5px;color:#7f93aa;font-size:10px;min-height:12px}
+.pad-field label.pad-check{display:flex;align-items:center;gap:6px;margin:6px 0 0;color:#dce6f0;font-size:11px;cursor:pointer}
+.pad-field label.pad-check input{width:auto;margin:0;padding:0}
+.pad-field label.pad-check.off{opacity:.5;cursor:default}
+.pad-art-source-row{display:flex;align-items:center;gap:10px;color:#dce6f0;font-size:13px}
+.pad-art-source-row select{background:#0c121a;border:1px solid #304052;border-radius:8px;color:#fff;padding:8px 10px}
+@media(max-width:1000px){.pad-fields{grid-template-columns:1fr}}

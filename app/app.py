@@ -28,6 +28,8 @@ from core.dabmux_parser import parse_dabmux_conf
 from core import branding
 from core import theme
 from core import listen
+from core import album_art
+from core import station_art
 from core import now_playing as now_playing_module
 from core.now_playing import now_playing
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
@@ -1212,13 +1214,55 @@ async def api_listen(mux_id: str, number: int):
                              headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"})
 
 
-@app.get("/api/now-playing/logo/{number}")
-def api_now_playing_logo(number: int):
-    path = now_playing_module.pad.PADROOT / f"radio{number}" / "slides" / "station-logo.png"
-    if not path.is_file():
+@app.get("/api/station-art/{number}")
+@app.get("/api/now-playing/logo/{number}")      # its older name
+def api_station_art(number: int):
+    """A station's own picture (core/station_art.py), for any page that shows the station."""
+    path = station_art.current(number)
+    if path is None:
         return Response(status_code=404)
     # The URL carries the file's mtime, so it can be cached for long.
     return FileResponse(path, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/api/pad/album-art/{number}/image")
+def api_album_art_image(number: int):
+    path = album_art.display_path(number)
+    if not path.is_file():
+        return Response(status_code=404)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/api/pad/album-art")
+def api_album_art_settings():
+    project = load_project(PROJECT)
+    return {"provider": album_art.provider(project), "providers": album_art.PROVIDERS}
+
+
+@app.post("/api/pad/album-art")
+async def api_album_art_provider(request: Request):
+    """Where album art is looked up, for every station."""
+    data = await request.json()
+    choice = str(data.get("provider") or "")
+    if choice not in album_art.PROVIDERS:
+        return JSONResponse({"ok": False, "error": "unknown album art source"}, status_code=400)
+    project = load_project(PROJECT)
+    project.setdefault("pad", {})["album_art_provider"] = choice
+    save_project(PROJECT, project)
+    return {"ok": True, "provider": choice}
+
+
+@app.post("/api/pad/album-art/{number}")
+async def api_album_art_station(number: int, request: Request):
+    """A station's album art switches: look it up, and add it to the slideshow."""
+    data = await request.json()
+    project = load_project(PROJECT)
+    service = next((s for _, _, s in all_services(project) if service_number(s) == number), None)
+    if service is None:
+        return JSONResponse({"ok": False, "error": "no such station"}, status_code=404)
+    album_art.set_station(service, data.get("lookup"), data.get("slideshow"))
+    save_project(PROJECT, project)
+    return {"ok": True, **album_art.station_settings(service)}
 
 
 @app.get("/api/pad/services")
