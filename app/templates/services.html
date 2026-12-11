@@ -51,7 +51,7 @@
           <span>{% if broadcast_mode(s) == 'dab' %}DAB / MP2{% else %}DAB+ / AAC{% endif %}</span>
           <span>{{ s.bitrate }} kbps</span>
           <span>{{ protection_label(s) }}</span>
-          <span>ZMQ {{ s.zmq_port }}</span>
+          <span>{% if is_external(s) %}External encoder{% else %}ODCC encoder{% endif %}</span>
           {% if not secondary %}
           <span>PTY {{ s.pty }}</span>
           <span>LANG {{ s.language }}</span>

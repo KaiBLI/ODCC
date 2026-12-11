@@ -17,6 +17,15 @@
   </div>
   {% endif %}
 
+  {% if is_external(service) %}
+  <div class="form-note" style="margin:0 0 12px;padding:10px 12px;border:1px solid #7f8c8d;border-radius:6px;">
+    An external encoder feeds this service, so ODCC runs none for it: point its ZMQ output at
+    <code>tcp://{{ feed_host }}:{{ service.zmq_port }}</code>. The codec, bitrate and channel settings below
+    describe what it must send. To have ODCC encode it again, choose the ODCC encoder on the
+    <a href="/services/edit/{{ index }}">service's page</a>.
+  </div>
+  {% endif %}
+
   <form method="post" action="/encoders/save/{{ index }}" class="form-grid" data-dab-form data-original-mode="{{ broadcast_mode(service) }}" data-protection-profile="{{ service_profile(service) }}" data-protection-level="{{ service.protection }}">
     <input type="hidden" name="mux" value="{{ mux.id }}">
 
@@ -77,10 +86,6 @@
       <small data-format-hint></small>
     </label>
 
-    <label>Output URL
-      <input name="output_url" value="{{ enc.output_url }}">
-    </label>
-
     <label>Auto start
       <select name="autostart">
         <option value="true" {% if enc.autostart == true %}selected{% endif %}>Enabled</option>
@@ -111,8 +116,10 @@
 <script src="/static/js/dab-form.js?v=codec1"></script>
 </section>
 
+{% if not is_external(service) %}
 <section class="panel">
   <div class="panel-head"><h2>Command Preview</h2><span class="tag">planned supervisor command</span></div>
   <pre class="config-preview">{{ command }}</pre>
 </section>
+{% endif %}
 {% endblock %}

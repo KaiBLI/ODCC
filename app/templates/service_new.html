@@ -100,8 +100,13 @@
       </select>
     </label>
 
-    <label>ZMQ/TCP input port
-      <input name="zmq_port" value="{{ next_zmq_port }}">
+    <label>Encoder
+      <select name="encoder_kind" data-encoder-kind>
+        <option value="odcc" {% if not false %}selected{% endif %}>ODCC encoder (runs on this server)</option>
+        <option value="external" {% if false %}selected{% endif %}>External encoder (sends to this server)</option>
+      </select>
+      <small data-encoder-hint="odcc">ODCC connects its encoder to this service's input (port {{ next_zmq_port }}) itself. Set its source on the Encoders page.</small>
+      <small data-encoder-hint="external">Point the external encoder's ZMQ output (odr-audioenc <code>-o</code>) at <code>tcp://{{ feed_host }}:{{ next_zmq_port }}</code>, sending {{ 'MP2' if 'dabplus' == 'dab' else 'DAB+ (AAC)' }} at this service's bitrate. ODCC's DLS and slideshow don't reach an external encoder.</small>
     </label>
 
     <label>Broadcast mode
@@ -121,6 +126,18 @@
     </div>
   </form>
 
+<script>
+document.querySelectorAll("[data-encoder-kind]").forEach(function (sel) {
+  var label = sel.closest("label");
+  function show() {
+    label.querySelectorAll("[data-encoder-hint]").forEach(function (h) {
+      h.hidden = h.getAttribute("data-encoder-hint") !== sel.value;
+    });
+  }
+  sel.addEventListener("change", show);
+  show();
+});
+</script>
 <script>window.ODCC_FORM_RULES = {{ form_rules|tojson }};</script>
 <script src="/static/js/dab-form.js?v=codec1"></script>
 <script src="/static/js/schedule-editor.js?v=2"></script>

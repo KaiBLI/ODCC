@@ -21,6 +21,21 @@ def stream_key_url(url, now=None):
     return url + ("&" if "?" in url else "?") + "aw_0_1st.skey=" + key
 
 
+def is_external(service):
+    """True if the service is fed by an encoder outside ODCC, which ODCC doesn't run."""
+    return bool((service.get("encoder") or {}).get("external"))
+
+
+def input_port(service, index):
+    """The port the ensemble's ODR-DabMux takes this service's audio on."""
+    return int(service.get("zmq_port", 9000 + index))
+
+
+def output_url(service, index):
+    """Where ODCC's own encoder for the service sends its audio: always the service's input."""
+    return f"tcp://127.0.0.1:{input_port(service, index)}"
+
+
 def _source(service):
     enc = service.get("encoder") or {}
     return str(enc.get("source_url") or service.get("source_url") or "").strip()
@@ -28,7 +43,6 @@ def _source(service):
 def encoder_defaults(service, index):
     """index is the service's permanent number (radioN), not its position."""
     enc = service.get("encoder") or {}
-    port = int(service.get("zmq_port", 9000 + index))
     source = _source(service)
 
     typ = str(enc.get("input_type") or "").strip().lower()
@@ -54,7 +68,8 @@ def encoder_defaults(service, index):
         "channels": int(enc.get("channels") or service.get("channels", 2)),
         "stereo_mode": service_stereo_mode(service),
         "sample_rate": int(enc.get("sample_rate") or service.get("sample_rate", 48000)),
-        "output_url": str(enc.get("output_url") or service.get("output_url") or f"tcp://127.0.0.1:{port}"),
+        # Never taken from the stored config: an output that misses the input is no use.
+        "output_url": output_url(service, index),
         "input_type": typ,
         "codec": str(enc.get("codec") or service.get("codec") or "aacplus").strip().lower(),
         "vlc_cache": int(enc.get("vlc_cache", 3000)),
@@ -86,7 +101,7 @@ def audioenc_command(service, index, dynamic_bitrate=False):
     dynamic_bitrate: take -b from reconfig.bitrate_file(index) at each start (the normal
     bitrate if the file is missing), for a service whose size odcc-scheduler changes."""
     e = encoder_defaults(service, index)
-    if not e["source_url"]:
+    if not e["source_url"] or is_external(service):
         return None
 
     cmd = ["/usr/bin/odr-audioenc"]
@@ -153,8 +168,9 @@ def generate_supervisor_config(project):
         name = program_name(i)
 
         if not command:
+            why = "an external encoder feeds this service" if is_external(service) else "source_url is empty"
             lines += [
-                f"; {name} skipped: source_url is empty",
+                f"; {name} skipped: {why}",
                 ""
             ]
             continue
@@ -216,7 +232,7 @@ def encoder_states(project, status_text, mux_index=0):
     """What each service's encoder is doing, for the encoders page.
 
     Returns one dict per service of the ensemble, in order: {"program", "state", "reason"}.
-    state is the supervisor state, or NO SOURCE / NOT DEPLOYED when there's no program for it.
+    state is the supervisor state, or EXTERNAL / NO SOURCE / NOT DEPLOYED when there's no program for it.
     """
     states = parse_status(status_text)
     migrate_project(project)
@@ -225,7 +241,10 @@ def encoder_states(project, status_text, mux_index=0):
         i = service_number(service)
         e = encoder_defaults(service, i)
         name = program_name(i)
-        if not e["source_url"]:
+        if is_external(service):
+            out.append({"program": name, "state": "EXTERNAL",
+                        "reason": "Fed by an encoder outside ODCC, so no program is deployed."})
+        elif not e["source_url"]:
             out.append({"program": name, "state": "NO SOURCE", "reason": "No source URL set, so no program is deployed."})
         elif name not in states:
             out.append({"program": name, "state": "NOT DEPLOYED", "reason": "Not in supervisor yet: press Deploy AudioEnc Config."})
@@ -246,13 +265,14 @@ def deploy_summary(project, status_text):
     """One-line result of a deploy, naming encoders that won't be producing audio and why."""
     rows = [r for k in range(len(project.get("multiplexes") or []))
             for r in encoder_states(project, status_text, k)]
-    deployed = [r for r in rows if r["state"] != "NO SOURCE"]
+    deployed = [r for r in rows if r["state"] not in ("NO SOURCE", "EXTERNAL")]
     parts = [f"Deployed {len(deployed)} encoder program(s)."]
     for label, match in (
         ("Running", lambda r: r["state"] in ("RUNNING", "STARTING")),
         ("Stopped, auto start disabled (use Start All)", lambda r: r["state"] == "STOPPED"),
         ("Failing", lambda r: r["state"] in ("FATAL", "BACKOFF", "EXITED")),
         ("Skipped, no source URL", lambda r: r["state"] == "NO SOURCE"),
+        ("External encoder", lambda r: r["state"] == "EXTERNAL"),
     ):
         names = [r["program"].replace("odcc-audioenc-", "") for r in rows if match(r)]
         if names:

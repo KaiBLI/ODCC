@@ -55,7 +55,7 @@ def main():
             if int(s.get('bitrate',0) or 0)<=0: errors.append(f'Service {i}: ongeldige bitrate')
         except: errors.append(f'Service {i}: ongeldige bitrate')
         src=str((s.get('encoder') or {}).get('source_url') or '').strip()
-        if not src: warnings.append(f'Service {i} {name}: AudioEnc source_url is leeg')
+        if not src and not (s.get('encoder') or {}).get('external'): warnings.append(f'Service {i} {name}: AudioEnc source_url is leeg')
     if changes:
         tmp=PROJECT.with_name(PROJECT.name+'.v031.tmp'); tmp.write_text(json.dumps(d,indent=4,ensure_ascii=False)+'\n'); tmp.replace(PROJECT)
     print('=== ODCC v0.31 PRE-FLIGHT ==='); print('Services:',len(mux.get('services',[])))

@@ -94,7 +94,8 @@ def station(mux, service, programs, now=None, clock=None):
     on_air = is_on_air(service, now)
     if not on_air:
         status = "off_air"
-    elif programs and audio != "RUNNING":
+    elif programs and audio != "RUNNING" and not (service.get("encoder") or {}).get("external"):
+        # An external encoder runs outside ODCC: supervisor knows nothing about it.
         status = "encoder_stopped"
     elif playing["mode"] == "AUTO" and (playing["ok"] is False or not playing["updated"]
                                          or clock - playing["updated"] > STALE_SECONDS):

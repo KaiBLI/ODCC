@@ -116,7 +116,8 @@ def sync(reason):
         src=str((s.get("encoder") or {}).get("source_url") or s.get("source_url") or "").strip()
         aut=bool((s.get("encoder") or {}).get("autostart",True))
         an=f"odcc-audioenc-radio{i}"
-        if src and aut and st.get(an) not in ("RUNNING","STARTING"): supervisor("start",an)
+        ext=bool((s.get("encoder") or {}).get("external"))
+        if src and aut and not ext and st.get(an) not in ("RUNNING","STARTING"): supervisor("start",an)
     log(f"SYNC OK ({reason}): {n} services")
 
 def digest():

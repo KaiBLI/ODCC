@@ -5,6 +5,13 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Encoder** choice per service, which replaces the port fields: each service has a drop-down choosing
+  its encoder. **ODCC encoder** is the built-in one, which ODCC now always points at the service's
+  input. **External encoder** means an encoder outside ODCC: ODCC deploys no program for it, and the
+  service and Encoders pages show the address to send to (`tcp://<server>:<port>`). The ZMQ/TCP input
+  port and Output URL fields are gone. ODCC picks a free port for a new service and keeps existing ones.
+  An external encoder can't follow scheduled bitrate changes, so a service with bitrate slots can't
+  use one. ODCC's DLS and slideshow don't reach an external encoder.
 - **Listen** on the Now Playing page: a Listen button on each station plays it in the browser as it
   goes on air, with a player bar (volume, stop). The ensemble's EDI output is decoded by EDInbark's
   stream server and relayed by ODCC (`/api/listen/<ensemble>/<station>/stream.aac`). Install it with

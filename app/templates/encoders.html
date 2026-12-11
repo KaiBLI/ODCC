@@ -67,11 +67,11 @@
         <div class="encoder-logo">{{ s.shortlabel[:4] }}</div>
         <div>
           <h3>{{ s.name }}</h3>
-          <p>{{ enc.source_url if enc.source_url is defined else "" }}</p>
+          <p>{% if is_external(s) %}External encoder{% else %}{{ enc.source_url if enc.source_url is defined else "" }}{% endif %}</p>
         </div>
         {% set st = encoder_states[loop.index0] %}
         {% set ok = st.state in ("RUNNING", "STARTING") %}
-        <span class="encoder-state" style="color:{{ '#27ae60' if ok else ('#7f8c8d' if st.state in ('NO SOURCE', 'NOT DEPLOYED', 'STOPPED') else '#c0392b') }};"
+        <span class="encoder-state" style="color:{{ '#27ae60' if ok else ('#7f8c8d' if st.state in ('NO SOURCE', 'NOT DEPLOYED', 'STOPPED', 'EXTERNAL') else '#c0392b') }};"
               title="{{ st.program }}">● {{ st.state }}</span>
       </div>
 
@@ -81,7 +81,11 @@
         <div><span>Bitrate</span><b>{{ enc.bitrate if enc.bitrate is defined else s.bitrate }} kbps</b></div>
         <div><span>Channels</span><b>{% if enc.channels is defined and enc.channels == 1 %}Mono{% else %}Stereo{% endif %}</b></div>
         <div><span>Sample rate</span><b>{{ enc.sample_rate if enc.sample_rate is defined else 48000 }} Hz</b></div>
-        <div><span>Output</span><b>{{ enc.output_url if enc.output_url is defined else "tcp://127.0.0.1:" ~ s.zmq_port }}</b></div>
+        {% if is_external(s) %}
+        <div><span>Send to</span><b>tcp://{{ feed_host }}:{{ s.zmq_port }}</b></div>
+        {% else %}
+        <div><span>Input port</span><b>{{ s.zmq_port }}</b></div>
+        {% endif %}
       </div>
       {% if st.reason %}<p class="encoder-reason" style="margin:6px 0 0;font-size:.85em;opacity:.85;">{{ st.reason }}</p>{% endif %}
 

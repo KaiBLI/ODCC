@@ -20,7 +20,8 @@ from core.dls_rotation import DLS_MAX, normalize_central, normalize_station, sta
 from core.dabmux import generate_dabmux
 from core.audio_stats import read_audio_levels
 from core.audioenc_config import (
-    action_all, deploy_audioenc_supervisor, deploy_summary, encoder_states, supervisor_status_text,
+    action_all, deploy_audioenc_supervisor, deploy_summary, encoder_states, input_port, is_external,
+    supervisor_status_text,
 )
 from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
@@ -106,6 +107,7 @@ templates.env.globals["all_bitrate_options"] = all_bitrate_options
 templates.env.globals["all_sample_rate_options"] = all_sample_rate_options
 templates.env.globals["languages"] = LANGUAGES
 templates.env.globals["is_secondary"] = is_secondary
+templates.env.globals["is_external"] = is_external
 templates.env.globals["find_primary"] = find_primary
 templates.env.globals["secondaries_of"] = secondaries_of
 templates.env.globals["schedule_status"] = schedule_status
@@ -508,9 +510,32 @@ def service_edit_page(index: int, request: Request):
         "primaries": _primary_choices(mux, service),
         "has_secondaries": bool(secondaries_of(mux["services"], service)),
         "server_timezone": _server_timezone(),
+        "feed_host": _feed_host(request, project),
         "index": index,
         "page": "services",
     })
+
+
+def _feed_host(request, project):
+    """The address an external encoder sends to: the fixed server address, else the one in use."""
+    return txm.server_ip_setting(project) or request.url.hostname or "<this server>"
+
+
+def _apply_encoder_choice(s, form):
+    """Built-in or external encoder, from the service form's Encoder dropdown."""
+    enc = s.get("encoder") or {}
+    if form.get("encoder_kind") == "external":
+        enc["external"] = True
+    else:
+        enc.pop("external", None)
+    # Ports are ODCC's business now: the encoder always sends to the service's input.
+    enc.pop("output_url", None)
+    s.pop("output_url", None)
+    s["encoder"] = enc
+
+
+EXTERNAL_RECONFIG_ERROR = ("Bitrate schedule: an external encoder can't follow scheduled bitrate changes, "
+                           "so this service can't have bitrate slots. Remove them, or use the ODCC encoder.")
 
 
 def _server_timezone():
@@ -628,7 +653,8 @@ async def service_save(index: int, request: Request):
     error = _apply_role_and_schedule(s, form, mux)
     if error:
         return _redirect_with_error(f"/services/edit/{index}", error, mux)
-    s["zmq_port"] = int(form.get("zmq_port", s["zmq_port"]))
+    if "encoder_kind" in form:
+        _apply_encoder_choice(s, form)
     previous_mode = normalize_broadcast_mode(s)
     s["broadcast_mode"] = _form_mode(form.get("broadcast_mode"), normalize_broadcast_mode(s))
     s["protection_profile"] = normalize_profile(
@@ -663,6 +689,8 @@ async def service_save(index: int, request: Request):
             s["reconfig"] = rc
         else:
             s.pop("reconfig", None)
+    if is_external(s) and (s.get("reconfig") or {}).get("slots"):
+        return _redirect_with_error(f"/services/edit/{index}", EXTERNAL_RECONFIG_ERROR, mux)
 
     # Nothing is saved unless the service validates, so the changes above are discarded on error.
     error = service_config_error(s) or _host_error(project)
@@ -703,6 +731,7 @@ def service_new_page(request: Request):
         "server_timezone": _server_timezone(),
         "next_service_id": _next_service_id(mux["services"]),
         "next_zmq_port": _next_zmq_port(project),
+        "feed_host": _feed_host(request, project),
         "page": "services",
     })
 
@@ -737,7 +766,7 @@ async def service_new_save(request: Request):
         "protection": int(form.get("protection", 3)),
         "pty": int(form.get("pty", 10)),
         "language": int(form.get("language", 9)),
-        "zmq_port": int(form.get("zmq_port", next_port)),
+        "zmq_port": next_port,
         "broadcast_mode": broadcast_mode,
         "protection_profile": protection_profile,
         "encoder": {
@@ -748,7 +777,6 @@ async def service_new_save(request: Request):
             "channels": 2,
             "stereo_mode": default_stereo_mode(broadcast_mode, 2),
             "sample_rate": 48000,
-            "output_url": f"tcp://127.0.0.1:{form.get('zmq_port', next_port)}",
             "autostart": False,
             "restart_on_fault": True,
             "limiter_enabled": False,
@@ -757,6 +785,7 @@ async def service_new_save(request: Request):
     error = _apply_role_and_schedule(service, form, mux)
     if error:
         return _redirect_with_error(new_url, error, mux)
+    _apply_encoder_choice(service, form)
     primary = find_primary(mux["services"], service)
     if primary:
         # Listed under its primary on the Services page.
@@ -799,6 +828,7 @@ def encoders_page(request: Request):
         "mux": mux,
         "invalid_services": invalid_services(project),
         "encoder_states": encoder_states(project, status_text, k),
+        "feed_host": _feed_host(request, project),
         "supervisor": status_text,
         "page": "encoders",
     })
@@ -814,7 +844,6 @@ def _default_encoder(service):
         "channels": int(service.get("channels", 2)),
         "stereo_mode": service_stereo_mode(service),
         "sample_rate": int(service.get("sample_rate", 48000)),
-        "output_url": service.get("output_url", f"tcp://127.0.0.1:{service.get('zmq_port', 9001)}"),
         "autostart": service.get("autostart", True),
         "restart_on_fault": service.get("restart_on_fault", True),
         "limiter_enabled": bool((service.get("encoder") or {}).get("limiter_enabled", False)),
@@ -834,7 +863,7 @@ def _encoder_codec_args(codec):
     return []
 
 
-def _encoder_command(enc):
+def _encoder_command(enc, port):
     import shlex
 
     source = str(enc.get("source_url", "")).strip()
@@ -866,7 +895,7 @@ def _encoder_command(enc):
     cmd += ["-b", str(enc.get("bitrate", 96))]
     cmd += ["-c", str(enc.get("channels", 2))]
     cmd += ["-r", str(enc.get("sample_rate", 48000))]
-    cmd += ["-o", str(enc.get("output_url", ""))]
+    cmd += ["-o", f"tcp://127.0.0.1:{port}"]
 
     return shlex.join(cmd)
 
@@ -880,7 +909,7 @@ def encoder_edit_page(index: int, request: Request):
 
     service = mux["services"][index]
     enc = service.get("encoder", _default_encoder(service))
-    command = _encoder_command(enc)
+    command = _encoder_command(enc, input_port(service, service_number(service)))
 
     return templates.TemplateResponse(request, "encoder_edit.html", {
         "project": project,
@@ -888,6 +917,7 @@ def encoder_edit_page(index: int, request: Request):
         "service": service,
         "enc": enc,
         "command": command,
+        "feed_host": _feed_host(request, project),
         "index": index,
         "page": "encoders",
     })
@@ -913,17 +943,18 @@ async def encoder_save(index: int, request: Request):
         "channels": int(form.get("channels", 2)),
         "stereo_mode": form.get("stereo_mode", "stereo"),
         "sample_rate": int(form.get("sample_rate", 48000)),
-        "output_url": form.get("output_url", f"tcp://127.0.0.1:{service.get('zmq_port', 9001)}"),
         "autostart": form.get("autostart", "true") == "true",
         "restart_on_fault": form.get("restart_on_fault", "true") == "true",
         "limiter_enabled": bool((service.get("encoder") or {}).get("limiter_enabled", False)),
         "stream_key": form.get("stream_key", "false") == "true",
     }
 
+    if is_external(service):
+        enc["external"] = True      # set on the service's page, not here
     service["encoder"] = enc
     service["bitrate"] = enc["bitrate"]
     service["channels"] = enc["channels"]
-    service["output_url"] = enc["output_url"]
+    service.pop("output_url", None)
 
     codec = str(enc.get("codec", "aacplus")).strip().lower().replace("_", "-")
     service["broadcast_mode"] = DAB if codec in ("mp2", "mpeg", "dab", "mpeg-layer-2", "mpeg2") else DABPLUS
@@ -989,7 +1020,6 @@ async def config_files_import(request: Request):
         enc.setdefault("channels", 2)
         enc.setdefault("stereo_mode", default_stereo_mode(broadcast_mode, enc["channels"]))
         enc.setdefault("sample_rate", 48000)
-        enc.setdefault("output_url", f"tcp://127.0.0.1:{service.get('zmq_port', 9001)}")
         enc.setdefault("autostart", False)
         enc.setdefault("restart_on_fault", True)
         enc.setdefault("limiter_enabled", False)
