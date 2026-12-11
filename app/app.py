@@ -20,8 +20,8 @@ from core.dls_rotation import DLS_MAX, normalize_central, normalize_station, sta
 from core.dabmux import generate_dabmux
 from core.audio_stats import read_audio_levels
 from core.audioenc_config import (
-    action_all, deploy_audioenc_supervisor, deploy_summary, encoder_states, input_port, is_external,
-    supervisor_status_text,
+    DEFAULT_HARVEST_URL, StreamKeyError, action_all, deploy_audioenc_supervisor, deploy_summary,
+    encoder_states, fetch_skey, harvest_url, input_port, is_external, supervisor_status_text,
 )
 from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
@@ -108,6 +108,8 @@ templates.env.globals["all_sample_rate_options"] = all_sample_rate_options
 templates.env.globals["languages"] = LANGUAGES
 templates.env.globals["is_secondary"] = is_secondary
 templates.env.globals["is_external"] = is_external
+templates.env.globals["bauer_harvest_url"] = harvest_url
+templates.env.globals["bauer_default_harvest_url"] = DEFAULT_HARVEST_URL
 templates.env.globals["find_primary"] = find_primary
 templates.env.globals["secondaries_of"] = secondaries_of
 templates.env.globals["schedule_status"] = schedule_status
@@ -495,6 +497,34 @@ async def settings_theme(request: Request):
     return _redirect_with_notice("/config", f"Theme changed to {theme.PRESETS[choice][0]}.", mux)
 
 
+@app.post("/settings/bauer")
+async def settings_bauer(request: Request):
+    """Where Bauer stream keys are harvested from. Test fetches a key from the URL entered."""
+    form = await request.form()
+    project = load_project(PROJECT)
+    _, mux = _select(request, project)
+    url = str(form.get("harvest_url") or "").strip() or DEFAULT_HARVEST_URL
+    if not re.match(r"^https?://\S+$", url):
+        return _redirect_with_error("/config", "Bauer harvest URL not changed: it must be an http:// or "
+                                    "https:// address.", mux)
+    if form.get("action") == "test":
+        try:
+            key = await run_in_threadpool(fetch_skey, url)
+        except StreamKeyError as e:
+            return _redirect_with_error("/config", _short(f"Bauer harvest URL test failed: {e}."), mux)
+        return _redirect_with_notice("/config", f"Bauer harvest URL works: it gave the skey {key}.", mux)
+    if url == harvest_url(project):
+        return _redirect_with_notice("/config", "Bauer harvest URL unchanged.", mux)
+    bauer = project.setdefault("bauer", {})
+    if url == DEFAULT_HARVEST_URL:
+        bauer.pop("harvest_url", None)
+    else:
+        bauer["harvest_url"] = url
+    save_project(PROJECT, project)
+    return _redirect_with_notice("/config", "Bauer harvest URL saved. Encoders with the Bauer stream key on "
+                                 "restart once to take it up.", mux)
+
+
 @app.get("/services/edit/{index}", response_class=HTMLResponse)
 def service_edit_page(index: int, request: Request):
     project = load_project(PROJECT)
@@ -863,7 +893,7 @@ def _encoder_codec_args(codec):
     return []
 
 
-def _encoder_command(enc, port):
+def _encoder_command(enc, port, harvest=DEFAULT_HARVEST_URL):
     import shlex
 
     source = str(enc.get("source_url", "")).strip()
@@ -887,7 +917,7 @@ def _encoder_command(enc, port):
         cmd += ["-i", source, "-f", "raw"]
     else:
         if enc.get("stream_key"):
-            source = f"$(odcc_streamkey.sh -u {source})"  # keyed URL is built at each start
+            source = f"$(odcc_streamkey.sh -u {source} -H {harvest})"  # keyed URL is built at each start
         cmd += ["-v", source, "-C", str(enc.get("vlc_cache", 3000))]
 
     cmd += _encoder_codec_args(enc.get("codec"))
@@ -909,7 +939,7 @@ def encoder_edit_page(index: int, request: Request):
 
     service = mux["services"][index]
     enc = service.get("encoder", _default_encoder(service))
-    command = _encoder_command(enc, input_port(service, service_number(service)))
+    command = _encoder_command(enc, input_port(service, service_number(service)), harvest_url(project))
 
     return templates.TemplateResponse(request, "encoder_edit.html", {
         "project": project,

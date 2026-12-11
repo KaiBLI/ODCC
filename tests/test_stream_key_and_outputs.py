@@ -3,8 +3,10 @@ import re
 import shlex
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests import core_alias  # noqa: F401
 
@@ -38,6 +40,64 @@ class StreamKeyUrlTests(unittest.TestCase):
         self.assertRegex(out, r"^" + re.escape(BAUER) + r"\?aw_0_1st\.skey=\d{10}\n$")
 
 
+PLS = ("[playlist]\r\nNumberOfEntries=1\r\n"
+       "File1=http://live-kiss.sharp-stream.com/kissnational.mp3?aw_0_1st.skey=K3y99&aw_0_1st.playerid=x\r\n")
+
+
+class HarvestTests(unittest.TestCase):
+    def setUp(self):
+        audioenc_config._keys.clear()
+
+    def test_parse_skey(self):
+        self.assertEqual(audioenc_config.parse_skey(PLS), "K3y99")
+        self.assertIsNone(audioenc_config.parse_skey("File1=http://x/kissnational.mp3\n"))
+
+    def test_harvest_url_setting(self):
+        self.assertEqual(audioenc_config.harvest_url({}), audioenc_config.DEFAULT_HARVEST_URL)
+        self.assertEqual(audioenc_config.harvest_url({"bauer": {"harvest_url": " http://h/x.pls "}}), "http://h/x.pls")
+
+    def test_key_is_reused_then_kept_when_a_fetch_fails(self):
+        keys = iter(["A", audioenc_config.StreamKeyError("down"), "C"])
+
+        def fetch(url):
+            k = next(keys)
+            if isinstance(k, Exception):
+                raise k
+            return k
+        with mock.patch.object(audioenc_config, "fetch_skey", side_effect=fetch) as f:
+            self.assertEqual(audioenc_config.harvested_key("u", now=0), "A")
+            self.assertEqual(audioenc_config.harvested_key("u", now=100), "A")    # cached
+            self.assertEqual(f.call_count, 1)
+            self.assertEqual(audioenc_config.harvested_key("u", now=400), "A")    # fetch failed: last key
+            self.assertEqual(audioenc_config.harvested_key("u", now=800), "C")
+
+    def test_no_key_ever_is_an_error(self):
+        with mock.patch.object(audioenc_config, "fetch_skey", side_effect=audioenc_config.StreamKeyError("x")):
+            with self.assertRaises(audioenc_config.StreamKeyError):
+                audioenc_config.harvested_key("u2", now=0)
+
+    def test_config_uses_the_projects_harvest_url(self):
+        project = {"bauer": {"harvest_url": "http://h/b.pls?station=x"},
+                   "multiplexes": [{"id": "a", "services": [_service(1, BAUER, stream_key=True)]}]}
+        conf = audioenc_config.generate_supervisor_config(project)
+        line = next(l for l in conf.splitlines() if l.startswith("command="))
+        self.assertIn("-H 'http://h/b.pls?station=x')\"", shlex.split(line[len("command="):])[2])
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("curl"), "no bash/curl")
+    def test_script_harvests_the_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            pls = Path(d) / "b.pls"
+            pls.write_bytes(PLS.encode())
+            run = lambda url: subprocess.run(["bash", str(SCRIPT), "-u", BAUER + "?aw_0_1st.skey=", "-H", url],
+                                             capture_output=True, text=True)
+            out = run(pls.as_uri())
+            self.assertEqual(out.stdout, BAUER + "?aw_0_1st.skey=K3y99\n")
+            # The playlist gone: the last key fetched is used again.
+            again = run((Path(d) / "gone.pls").as_uri())
+            self.assertEqual((again.returncode, again.stdout), (0, BAUER + "?aw_0_1st.skey=K3y99\n"))
+            self.assertIn("WARNING", again.stderr)
+
+
 class EncoderCommandTests(unittest.TestCase):
     def test_stream_key_builds_the_url_at_each_start(self):
         cmd = audioenc_config.audioenc_command(_service(1, BAUER, stream_key=True), 1)
@@ -45,7 +105,8 @@ class EncoderCommandTests(unittest.TestCase):
         self.assertEqual(argv[:2], ["/bin/sh", "-c"])
         inner = argv[2]
         self.assertTrue(inner.startswith("exec /usr/bin/odr-audioenc -v "))
-        self.assertIn(f'"$(/bin/bash {audioenc_config.STREAM_KEY_SCRIPT} -u {BAUER})"', inner)
+        self.assertIn(f'"$(/bin/bash {audioenc_config.STREAM_KEY_SCRIPT} -u {BAUER} '
+                      f'-H \'{audioenc_config.DEFAULT_HARVEST_URL}\')"', inner)
         self.assertIn("-o tcp://127.0.0.1:11001", inner)
 
     def test_stream_key_wraps_the_limiter(self):

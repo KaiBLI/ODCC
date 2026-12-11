@@ -19,7 +19,9 @@ from pathlib import Path
 
 sys.path.insert(0, "/home/odr/opendab-control-center")
 from core.project import all_services, read_project, service_number  # noqa: E402
-from core.audioenc_config import stream_key_url  # noqa: E402
+from core.audioenc_config import (  # noqa: E402
+    DEFAULT_HARVEST_URL, harvest_url, harvested_key, stream_key_url,
+)
 from core.now_playing import record as record_history  # noqa: E402
 from core.dls_rotation import (  # noqa: E402
     Entry, RotationState, fetch_headlines, fetch_weather, headline_entries, normalize_central,
@@ -207,13 +209,15 @@ def fetch_icy(url):
 # --------------------------------------------------------------------------
 # Now playing: ICY title (AUTO) or the manual text (MANUAL)
 # --------------------------------------------------------------------------
-def icy_job(index, name, url, stream_key=False):
-    """Worker: fetch the ICY title and record it in auto_metadata.json. Never raises."""
+def icy_job(index, name, url, harvest=None):
+    """Worker: fetch the ICY title and record it in auto_metadata.json. Never raises.
+
+    harvest: for a Bauer stream, where its skey is harvested from (as its encoder does)."""
     if not url.startswith(("http://", "https://")):
         result = {"ok": False, "reason": "not an HTTP stream"}
     else:
         try:
-            result = fetch_icy(stream_key_url(url) if stream_key else url)
+            result = fetch_icy(stream_key_url(url, harvested_key(harvest)) if harvest else url)
         except Exception as e:
             result = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
     state = {"index": index, "name": name, "source_url": url, "mode": "AUTO",
@@ -283,6 +287,7 @@ class Engine:
         self.np_good = {}          # number -> (Entry, mono): last good ICY title
         self.icy = {}              # number -> last ICY result, for the state file
         self.on_air = {}           # number -> text on air
+        self.harvest = DEFAULT_HARVEST_URL     # where Bauer stream keys come from
         self.last_state = 0.0
 
     def reload(self):
@@ -300,6 +305,7 @@ class Engine:
             log(f"PROJECT ERROR: {e!r}")
             return
         self.items = [(service_number(s), s) for _, _, s in all_services(project)][:MAX_SERVICES]
+        self.harvest = harvest_url(project)
         try:
             self.central = normalize_central(project.get("dls"))
         except ValueError as e:
@@ -318,7 +324,8 @@ class Engine:
             self.np_good.pop(index, None)
             return manual_entry(index)
         name, url = service_name(service, index), source_url(service)
-        p = self.poller(f"radio{index} icy", icy_job, (index, name, url, uses_stream_key(service)),
+        p = self.poller(f"radio{index} icy", icy_job,
+                        (index, name, url, self.harvest if uses_stream_key(service) else None),
                         POLL_SECONDS, float("inf"), used)
         result, finished = p.poll(self.pool, mono)
         if finished and result:

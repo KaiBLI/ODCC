@@ -1,5 +1,9 @@
+import re
 import shlex
 import subprocess
+import threading
+import time
+import urllib.request
 from pathlib import Path
 
 from .codec_rules import dabmode_args, require_valid_services, service_stereo_mode
@@ -11,11 +15,71 @@ SUPERVISOR_CONF = Path("/etc/supervisor/conf.d/odcc-audioenc.conf")
 TMP_CONF = Path("/tmp/odcc-audioenc.conf")
 STREAM_KEY_SCRIPT = "/home/odr/opendab-control-center/tools/odcc_streamkey.sh"
 
-def stream_key_url(url, now=None):
-    """The URL with a fresh Bauer skey (UNIX timestamp), as tools/odcc_streamkey.sh builds it."""
-    import re
-    import time
-    key = str(int(time.time() if now is None else now))
+# Bauer (sharp-stream) streams want a valid skey. One is "harvested" from a playlist whose
+# stream URLs carry one (radiofeeds.net issues it; it looks like a recent UNIX time, but Bauer
+# accepts only the ones radiofeeds hands out); one key works for
+# every Bauer stream. Changed on the Settings page: project["bauer"]["harvest_url"].
+DEFAULT_HARVEST_URL = "http://www.radiofeeds.net/playlists/bauer.pls?station=kissnational-mp3"
+HARVEST_TTL = 300          # seconds the metadata engine reuses a harvested key
+# radiofeeds.net leaves the key out for some User-Agents (curl's); tools/odcc_streamkey.sh sends this too.
+HARVEST_USER_AGENT = "OpenDAB-Control-Center/0.5"
+
+
+class StreamKeyError(Exception):
+    pass
+
+
+def harvest_url(project):
+    value = str(((project or {}).get("bauer") or {}).get("harvest_url") or "").strip()
+    return value or DEFAULT_HARVEST_URL
+
+
+def parse_skey(text):
+    """The first skey value in a playlist, or None."""
+    m = re.search(r"skey=([^&\s\"']+)", text or "")
+    return m.group(1) if m else None
+
+
+def fetch_skey(url, timeout=10):
+    """Harvest a key now. Raises StreamKeyError."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": HARVEST_USER_AGENT})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            text = r.read(256 * 1024).decode("utf-8", errors="replace")
+    except Exception as e:
+        raise StreamKeyError(f"cannot fetch {url}: {e}")
+    key = parse_skey(text)
+    if not key:
+        raise StreamKeyError(f"{url} has no skey in it (radiofeeds.net may refuse this address or User-Agent)")
+    return key
+
+
+_keys = {}                 # harvest URL -> (key, monotonic time fetched)
+_keys_lock = threading.Lock()
+
+
+def harvested_key(url, now=None):
+    """A key from url, fetched at most every HARVEST_TTL seconds. If a fetch fails the last
+    good key is used again; with none, raises StreamKeyError."""
+    now = time.monotonic() if now is None else now
+    with _keys_lock:
+        hit = _keys.get(url)
+        if hit and now - hit[1] < HARVEST_TTL:
+            return hit[0]
+        try:
+            key = fetch_skey(url)
+        except StreamKeyError:
+            if hit:
+                _keys[url] = (hit[0], now)     # retry after another TTL
+                return hit[0]
+            raise
+        _keys[url] = (key, now)
+        return key
+
+
+def stream_key_url(url, key):
+    """The URL with this Bauer skey, as tools/odcc_streamkey.sh builds it."""
+    key = str(key)
     if "skey=" in url:
         return re.sub(r"(skey=)[^&]*", lambda m: m.group(1) + key, url)
     return url + ("&" if "?" in url else "?") + "aw_0_1st.skey=" + key
@@ -95,8 +159,10 @@ def _codec_args(codec):
     return []
 
 
-def audioenc_command(service, index, dynamic_bitrate=False):
+def audioenc_command(service, index, dynamic_bitrate=False, harvest=DEFAULT_HARVEST_URL):
     """The encoder's supervisor command.
+
+    harvest: where a Bauer stream key is fetched from at each start (stream_key on).
 
     dynamic_bitrate: take -b from reconfig.bitrate_file(index) at each start (the normal
     bitrate if the file is missing), for a service whose size odcc-scheduler changes."""
@@ -133,12 +199,12 @@ def audioenc_command(service, index, dynamic_bitrate=False):
         cmd = ["/usr/bin/python3", wrapper, "--radio", str(index), "--"] + cmd
 
     # Arguments the shell works out each time supervisor (re)starts the encoder:
-    # sh -c 'exec ... -v "$(odcc_streamkey.sh -u URL)" ... -b "$(cat FILE || echo 128)" ...'
+    # sh -c 'exec ... -v "$(odcc_streamkey.sh -u URL -H HARVEST)" ... -b "$(cat FILE || echo 128)" ...'
     dynamic = {}
     if e["stream_key"]:
-        # Every reconnect gets a fresh key with the current timestamp.
+        # Every reconnect gets a freshly harvested key.
         at = cmd.index("-v") + 1
-        dynamic[at] = '"$(' + shlex.join(["/bin/bash", STREAM_KEY_SCRIPT, "-u", cmd[at]]) + ')"'
+        dynamic[at] = '"$(' + shlex.join(["/bin/bash", STREAM_KEY_SCRIPT, "-u", cmd[at], "-H", harvest]) + ')"'
     if dynamic_bitrate:
         at = cmd.index("-b") + 1
         dynamic[at] = ('"$(cat ' + shlex.quote(bitrate_file(index).as_posix())
@@ -163,8 +229,9 @@ def generate_supervisor_config(project):
 
     services = numbered_services(project)   # gives every service its number first
     dynamic = service_numbers_with_dynamic_bitrate(project)
+    harvest = harvest_url(project)
     for i, service in services:
-        command = audioenc_command(service, i, dynamic_bitrate=i in dynamic)
+        command = audioenc_command(service, i, dynamic_bitrate=i in dynamic, harvest=harvest)
         name = program_name(i)
 
         if not command:

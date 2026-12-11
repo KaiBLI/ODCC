@@ -95,6 +95,14 @@ All notable ODCC release changes are documented here.
   4 CU. It is listed again on air. Greyed out on a primary service that has secondary components.
 
 ### Fixed
+- **Bauer stream key**: the key is now harvested from a playlist, as the old encoder scripts did,
+  instead of being the current UNIX time, which Bauer refuses. Each time an encoder with the option
+  on starts, `tools/odcc_streamkey.sh -H <harvest URL>` takes the skey from the playlist's stream URL.
+  If the playlist can't be fetched, it uses the last key it got. The metadata engine uses the same key
+  to read these stations' song titles. The harvest URL is set on the Settings page (**Bauer stream key**,
+  with a **Test** button) and defaults to
+  `http://www.radiofeeds.net/playlists/bauer.pls?station=kissnational-mp3`. radiofeeds.net leaves the
+  key out for `curl`'s own User-Agent, so ODCC sends its own.
 - **Peak on air** (Settings and the dashboard) now counts bitrate slots when runtime reconfiguration
   is on: a station in a slot counts at the slot's size, smaller or larger. Before, every station
   counted at its normal size. **On air now** does the same, and its "off air" figure is now what
