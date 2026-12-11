@@ -322,13 +322,40 @@ def _timeline(service, start, end):
     return out
 
 
-def peak_allocated(services, now=None):
-    """(highest CU the sub-channels take at once from now on, when, {service name: CU then})."""
-    now = (now or datetime.now()).replace(second=0, microsecond=0)
-    end = now + _horizon(services)
+def on_air_timeline(service, start, end, resizing=True):
+    """[(time, CU)] from start: what the service carries audio in, 0 while it is off air.
+
+    On air it has its normal size or, with resizing (runtime reconfiguration on), its bitrate
+    slot's. Without resizing the slots are never applied, so only the normal size counts."""
+    on = windows(service, start, end)
+    slots = _clean(service)["slots"] if resizing else []
+    slot_wins = [windows(_slot_service(slot), start, end) for slot in slots]
+    sizes = [_size_from(slot, service) for slot in slots]
+    edges = {start}
+    for wins in [on] + slot_wins:
+        for s, e in wins:
+            edges.update((s, e))
+    on_starts = [s for s, _ in on]
+    slot_starts = [[s for s, _ in w] for w in slot_wins]
+    out, last = [], None
+    for t in sorted(x for x in edges if start <= x < end):
+        if not _inside(on, on_starts, t):
+            cu = 0
+        else:
+            size = next((sz for w, st, sz in zip(slot_wins, slot_starts, sizes) if _inside(w, st, t)),
+                        base_size(service))
+            cu = size_cu(size)
+        if cu != last:
+            out.append((t, cu))
+            last = cu
+    return out
+
+
+def _peak(services, timelines):
+    """(highest total of the timelines, when it first happens, each service's CU then)."""
     events = []
-    for k, s in enumerate(services):
-        for t, cu in _timeline(s, now, end):
+    for k, timeline in enumerate(timelines):
+        for t, cu in timeline:
             events.append((t, k, cu))
     events.sort(key=lambda e: e[0])
     current = [0] * len(services)
@@ -342,8 +369,28 @@ def peak_allocated(services, now=None):
         total = sum(current)
         if total > best:
             best, best_at, best_sizes = total, t, list(current)
-    names = {(s.get("name") or "unnamed"): cu for s, cu in zip(services, best_sizes)}
-    return max(best, 0), best_at, names
+    return max(best, 0), best_at, best_sizes
+
+
+def peak_allocated(services, now=None):
+    """(highest CU the sub-channels take at once from now on, when, {service name: CU then})."""
+    now = (now or datetime.now()).replace(second=0, microsecond=0)
+    end = now + _horizon(services)
+    best, best_at, sizes = _peak(services, [_timeline(s, now, end) for s in services])
+    names = {(s.get("name") or "unnamed"): cu for s, cu in zip(services, sizes)}
+    return best, best_at, names
+
+
+def peak_on_air(services, now=None, resizing=True):
+    """(highest CU on air at once from now on, when it first happens, names on air then).
+
+    Off-air services count 0: their sub-channel is still in the mux, but carries no audio.
+    With resizing, a service in a bitrate slot counts at the slot's size."""
+    now = (now or datetime.now()).replace(second=0, microsecond=0)
+    end = now + _horizon(services)
+    best, best_at, sizes = _peak(services, [on_air_timeline(s, now, end, resizing) for s in services])
+    names = [s.get("name") or "unnamed" for s, cu in zip(services, sizes) if cu]
+    return best, (best_at if best else None), names
 
 
 def capacity(mux, now=None):

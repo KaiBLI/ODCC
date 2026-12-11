@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 from .protection import (
@@ -9,9 +9,11 @@ from .protection import (
     subchannel_cu,
 )
 
+from .reconfig import audio_size, size_cu
 from .reconfig import capacity as reconfig_capacity
+from .reconfig import peak_on_air as _peak_on_air
 from .reconfig import reconfig_enabled
-from .schedule import describe_time, is_on_air, is_scheduled, normalize_schedule, windows
+from .schedule import describe_time, is_on_air, is_scheduled
 
 PROJECT = Path("/home/odr/opendab-control-center/config/project.json")
 TOTAL_CU = 864
@@ -34,44 +36,20 @@ def service_cu(service):
     return subchannel_cu(service_profile(service), protection, bitrate) or 0
 
 
-def _peak_horizon(services):
-    """Long enough to see every schedule repeat at least once: a week times the longest repeat."""
-    longest = 1
-    for s in services:
-        try:
-            slots = normalize_schedule(s.get("schedule"))["slots"]
-        except ValueError:
-            continue
-        longest = max([longest] + [slot["every_weeks"] for slot in slots])
-    return timedelta(days=7 * longest + 1)
-
-
-def peak_on_air(services, now=None):
+def peak_on_air(services, now=None, resizing=False):
     """(highest CU on air at once from now on, when it first happens, names on air then).
 
-    24/7 services count all the time. Off-air services still hold their subchannel in the
-    mux, so this can never be more than the allocated total; it shows how much of that
-    allocation is carrying audio at the busiest time."""
-    now = (now or datetime.now()).replace(second=0, microsecond=0)
-    end = now + _peak_horizon(services)
-    events = []
-    for s in services:
-        cu = service_cu(s)
-        for on, off in windows(s, now, end):
-            events.append((on, 1, cu, s))
-            events.append((off, 0, -cu, s))
-    events.sort(key=lambda e: (e[0], e[1]))   # at the same moment, offs before ons
-    level, best, best_at, live, best_live = 0, 0, None, [], []
-    for at, _, delta, s in events:
-        level += delta
-        if delta > 0:
-            live.append(s)
-        elif s in live:
-            live.remove(s)
-        if level > best:
-            best, best_at, best_live = level, at, list(live)
-    names = [x.get("name") or "unnamed" for x in best_live]
-    return best, best_at, names
+    24/7 services count all the time, off-air services not at all: their sub-channel stays in
+    the mux but carries no audio. resizing: runtime reconfiguration is on, so a service in a
+    bitrate slot counts at the slot's size (see reconfig.peak_on_air)."""
+    return _peak_on_air(services, now, resizing)
+
+
+def _on_air_cu(service, now, resizing):
+    """What the service carries audio in now: its slot's size with resizing, else its own."""
+    if not is_on_air(service, now):
+        return 0
+    return size_cu(audio_size(service, now)) if resizing else service_cu(service)
 
 
 def get_capacity_summary(mux_index=0, project=None, now=None):
@@ -84,6 +62,7 @@ def get_capacity_summary(mux_index=0, project=None, now=None):
         mux, services = {}, []
 
     now = now or datetime.now()
+    resizing = reconfig_enabled(mux)
     detail = []
     errors = []
     used = 0
@@ -92,8 +71,7 @@ def get_capacity_summary(mux_index=0, project=None, now=None):
         cu = service_cu(service)
         used += cu
         on_air = is_on_air(service, now)
-        if on_air:
-            on_air_cu += cu
+        on_air_cu += _on_air_cu(service, now, resizing)
         name = service.get("name") or service.get("label") or f"Radio {i}"
         error = service_protection_error(service)
         if error:
@@ -113,18 +91,22 @@ def get_capacity_summary(mux_index=0, project=None, now=None):
 
     # With runtime reconfiguration the mux starts at each sub-channel's start size and
     # odcc-scheduler resizes from there, so what must fit is the start and the peak.
-    resize = reconfig_capacity(mux, now) if reconfig_enabled(mux) else None
+    resize = reconfig_capacity(mux, now) if resizing else None
+    # Allocated now: with resizing, the sub-channels' sizes at the moment (off-air ones shrunk).
+    allocated_now = used
     if resize:
         used = resize["start_cu"]
+        allocated_now = resize["now_cu"]
 
     free = max(0, TOTAL_CU - used)
     percent = round((used / TOTAL_CU) * 100, 1) if TOTAL_CU else 0
-    peak, peak_at, peak_names = peak_on_air(services, now)
+    peak, peak_at, peak_names = peak_on_air(services, now, resizing)
     return {
         # Allocated: every subchannel in the mux config, on air or not. This is what
         # ODR-DabMux reserves and refuses to start above, so over_capacity is based on it.
         "on_air_cu": on_air_cu,
-        "off_air_cu": used - on_air_cu,
+        # Allocated now but carrying no audio: off-air services' sub-channels.
+        "off_air_cu": max(0, allocated_now - on_air_cu),
         "on_air_services": sum(1 for d in detail if d["on_air"]),
         "scheduled_services": sum(1 for d in detail if d["scheduled"]),
         "peak_on_air_cu": peak,

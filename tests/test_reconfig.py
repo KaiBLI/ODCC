@@ -216,6 +216,31 @@ class CapacityTests(unittest.TestCase):
         self.assertFalse(summary["over_capacity"])
         self.assertIsNone(get_capacity_summary(0, {"multiplexes": [_mux(enabled=False)]})["reconfig"])
 
+    def test_on_air_figures_count_bitrate_slots(self):
+        # Radio 1 drops to 64 kbps (48 CU) at weekends while Radio 2 (140 CU) is on air.
+        weekend = night(days=(5, 6))
+        weekend.update(start="12:00", end="20:00")
+        services = [mp2(1, reconfig={"slots": [weekend]}),
+                    mp2(2, bitrate=192, schedule=weekend_only(), reconfig={"off_air": True})]
+        summary = get_capacity_summary(0, {"multiplexes": [_mux(services=services)]}, now=at(0, 12))
+        self.assertEqual(summary["peak_on_air_cu"], 48 + 140)    # not 96 + 140
+        self.assertEqual(summary["peak_on_air_at"], "Sat 14:00")
+        self.assertEqual(summary["peak_on_air_services"], ["Radio 1", "Radio 2"])
+        # During the slot, on air now is the slot's size; the off-air service's 4 CU are off air.
+        sat = get_capacity_summary(0, {"multiplexes": [_mux(services=services)]}, now=at(5, 13))
+        self.assertEqual((sat["on_air_cu"], sat["off_air_cu"]), (48, 4))
+
+    def test_a_slot_that_grows_raises_the_peak(self):
+        services = [mp2(1, reconfig={"slots": [night(bitrate=192)]})]     # 140 CU at night
+        summary = get_capacity_summary(0, {"multiplexes": [_mux(services=services)]}, now=at(0, 12))
+        self.assertEqual((summary["peak_on_air_cu"], summary["peak_on_air_at"]), (140, "today 22:00"))
+
+    def test_without_reconfiguration_slots_are_not_counted(self):
+        services = [mp2(1, reconfig={"slots": [night()]})]
+        summary = get_capacity_summary(0, {"multiplexes": [_mux(enabled=False, services=services)]},
+                                       now=at(0, 23))
+        self.assertEqual((summary["on_air_cu"], summary["peak_on_air_cu"]), (96, 96))
+
 
 class DabmuxConfTests(unittest.TestCase):
     def test_start_sizes_and_fig_0_7(self):

@@ -95,6 +95,10 @@ All notable ODCC release changes are documented here.
   4 CU. It is listed again on air. Greyed out on a primary service that has secondary components.
 
 ### Fixed
+- **Peak on air** (Settings and the dashboard) now counts bitrate slots when runtime reconfiguration
+  is on: a station in a slot counts at the slot's size, smaller or larger. Before, every station
+  counted at its normal size. **On air now** does the same, and its "off air" figure is now what
+  the sub-channels hold at the moment, such as a dropped station's 4 CU, not the start sizes.
 - Updating ODCC (`install.sh`) no longer deletes `config/scheduler-state.json`.
 - Stream URLs containing `%` (such as BBC `...audio%3d96000...`) broke the supervisor config;
   they are now escaped as `%%`.
