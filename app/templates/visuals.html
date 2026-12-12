@@ -27,8 +27,8 @@
       <div class="odv-area-wrap">
         <svg class="odv-area" data-area viewBox="0 0 900 330" height="330" role="group" aria-label="Sub-channel sizes over the next 24 hours, stacked by service"></svg>
       </div>
-      <p class="odv-caption">Stacked by service, in ensemble order. A service off air keeps its sub-channel: at its full size,
-        or at 4 CU with "Drop from the ensemble while off air" ticked (only its listing leaves the ensemble). Hover or use the
+      <p class="odv-caption">Stacked by service, in ensemble order. A service off air keeps its sub-channel at its full size,
+        unless "Drop from the ensemble while off air" is ticked: then its sub-channel leaves the ensemble and takes 0 CU. Hover or use the
         arrow keys for the values at any time.</p>
     </article>
   </div>
@@ -46,5 +46,5 @@
   <div class="odv-tip" data-tip role="status" hidden></div>
 </section>
 <script id="odv-data" type="application/json">{{ data|tojson }}</script>
-<script src="/static/js/visuals.js?v=1"></script>
+<script src="/static/js/visuals.js?v=drop-1"></script>
 {% endblock %}

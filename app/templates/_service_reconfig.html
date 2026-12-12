@@ -1,4 +1,4 @@
-{# Bitrate slots and off-air shrinking (runtime reconfiguration, ODR-DynamicDabMux). Used by the service edit form.
+{# Bitrate slots and dropping while off air (runtime reconfiguration, ODR-DynamicDabMux). Used by the service edit form.
    Needs: svc (the service), mux. #}
 {% set rc = svc.reconfig or {} %}
 {% set rslots = rc.slots or [] %}
@@ -7,7 +7,8 @@
   <legend><b>Bitrate schedule</b> <small style="opacity:.7;">(ODR-DynamicDabMux)</small></legend>
   <input type="hidden" name="reconfig_form" value="1">
   {% if enabled %}
-  <p style="margin:0 0 10px;opacity:.85;">Now: <b>{{ describe_size(size_at(svc)) }}</b> ({{ size_reason(svc) }}).</p>
+  {% set _now_size = size_at(mux, svc) %}
+  <p style="margin:0 0 10px;opacity:.85;">Now: <b>{{ describe_size(_now_size) if _now_size else "dropped, 0 CU" }}</b> ({{ size_reason(mux, svc) }}).</p>
   {% else %}
   <p style="margin:0 0 10px;" class="notice">Runtime reconfiguration is off for {{ mux.label }}, so these settings are saved but
     not used. Turn it on on the Multiplex page once this ensemble runs ODR-DynamicDabMux.</p>
@@ -68,7 +69,6 @@
   <button type="button" class="button small-button" data-add-slot>+ Add bitrate slot</button>
 
   <div style="margin-top:14px;padding-top:10px;border-top:1px solid rgba(127,127,127,.2);">
-    <label style="display:flex;gap:8px;align-items:center;">
     {% set droppable = can_drop(mux, svc) %}
     <label style="display:flex;gap:8px;align-items:center;{% if not droppable %}opacity:.5;{% endif %}">
       <input type="checkbox" name="offair_enabled" {% if rc.off_air and droppable %}checked{% endif %}
@@ -80,10 +80,11 @@
       off the radios' lists too. Its sub-channel stays at its size and it stays listed while off air. Each secondary
       component can be dropped on its own.
       {% else %}Only for a {% if is_secondary(svc) %}secondary component{% else %}service{% endif %} with on-air hours.
-      While it is off air it is removed from the ensemble's service list{% if is_secondary(svc) %} (from under its primary
-      service, which plays on){% endif %}, so radios stop listing it, and its sub-channel shrinks to 8 kbps EEP 4-A (4 CU),
-      the smallest there is, freeing capacity for other services' bitrate slots. When it goes on air it is listed again and
-      grows back to the bitrate and protection above, or its bitrate slot's. Ticking or unticking this restarts the mux once.
+      While it is off air it is dropped from the ensemble{% if is_secondary(svc) %} (from under its primary service, which
+      plays on){% endif %}: radios stop listing it, and its sub-channel leaves the multiplex, so its CU are free for other
+      services. When it goes on air it is restored at the bitrate and protection above, or its bitrate slot's, if that fits
+      in the 864 CU; then its encoder starts. ODCC checks that the services on air always fit. Needs ODR-DynamicDabMux
+      4779af2 or later. Ticking or unticking this restarts the mux once.
       {% endif %}</p>
   </div>
 </fieldset>

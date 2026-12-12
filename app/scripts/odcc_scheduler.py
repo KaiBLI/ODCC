@@ -15,10 +15,16 @@ daemon stopped its encoder, the encoder started again.
 In an ensemble with runtime reconfiguration on (ODR-DynamicDabMux, see core/reconfig.py), it
 also keeps every sub-channel at its scheduled size: bitrate slots and off-air sizes. All the
 changes due at once are staged and applied as one reconfiguration; once the mux has switched,
-encoders whose bitrate changed are restarted at the new one. And off air, a service with "drop
-from the ensemble while off air" ticked leaves the service list (set srv_radioN hidden 1) and
-is put back on air, so radios don't list it while it has nothing to play. ODR-DynamicDabMux starts every service listed, so after a mux
-restart the off-air ones are hidden again at the next check.
+encoders whose bitrate changed are restarted at the new one. And a service with "drop from
+the ensemble while off air" ticked is dropped from the ensemble while off air (set srv_radioN
+dropped 1, ODR-DynamicDabMux 4779af2 or later): out of the service list, its sub-channel out of
+the multiplex and its CU free. The order follows the mux's:
+  * off air: input disabled, encoder stopped, then dropped;
+  * on air: its sub-channel resized to its slot's if one runs (free while dropped), restored
+    (dropped 0, refused if it doesn't fit in 864 CU), and once the mux reports it restored, its
+    encoder started and its input enabled.
+These services start dropped (dabmux.conf), so after a mux restart the on-air ones are restored
+at the next check.
 """
 import json
 import os
@@ -44,14 +50,16 @@ from core.ensembles import mux_name, mux_ports  # noqa: E402
 from core.ensembles import program_name as mux_program  # noqa: E402
 from core.project import read_project, service_number  # noqa: E402
 from core.reconfig import (  # noqa: E402
-    Size, apply_argument, audio_size, bitrate_file, describe_size, dynamic_bitrate,
-    hidden_at, reconfig_enabled, size_at, size_reason, stage_value, start_size, switch_timeout,
+    Size, apply_argument, audio_size, bitrate_file, describe_size, drops, dynamic_bitrate,
+    reconfig_enabled, size_at, size_reason, stage_value, start_size, switch_timeout,
 )
 from core.schedule import is_on_air, is_scheduled, status  # noqa: E402
 
 RUNNING = {"RUNNING", "STARTING", "BACKOFF"}
 RECONFIG_RETRY = 60    # seconds before trying a reconfiguration again after a failure
 LOST_APPLY = 5         # seconds a requested reconfiguration may take to show up as pending
+RESTORE_WAIT = 1.0     # seconds to wait for a restore to apply (the mux: within 480 ms)
+RESTORE_POLL = 0.2
 
 
 def log(msg):
@@ -152,7 +160,7 @@ class Reconfigurator:
             return {}
         st = self.muxes.get(name)
         if not st or st["pid"] != pid:
-            st = {"pid": pid, "sizes": {subchannel_name(s): start_size(s) for _, s, _ in rows},
+            st = {"pid": pid, "sizes": {subchannel_name(s): start_size(mux, s) for _, s, _ in rows},
                   "pending": None}
             self.muxes[name] = st
             log(f"{name}: mux running as pid {pid}; sub-channels at their start sizes")
@@ -169,10 +177,18 @@ class Reconfigurator:
         report = {}
         for number, s, _ in rows:
             have = st["sizes"].get(subchannel_name(s))
+            want = size_at(mux, s, now)
             report[number] = {"size": describe_size(have) if have else None,
-                              "target": describe_size(size_at(s, now)),
-                              "reason": size_reason(s, now)}
+                              "target": describe_size(want) if want else "dropped",
+                              "reason": size_reason(mux, s, now)}
         return report
+
+    def settled(self, mux, service, now):
+        """True if the service's sub-channel has its on-air size now, with nothing pending: it
+        can be restored at the size it is to have."""
+        st = self.muxes.get(mux_name(mux))
+        return bool(st and not st["pending"]
+                    and st["sizes"].get(subchannel_name(service)) == audio_size(service, now))
 
     def update_bitrates(self, mux, rows, states, now):
         """Write each encoder's bitrate file; a running encoder is restarted after the switch."""
@@ -197,7 +213,10 @@ class Reconfigurator:
                     self.restart[number] = want
 
     def start(self, name, mux, rows, st, rc, mono, now):
-        want = {subchannel_name(s): size_at(s, now) for _, s, _ in rows}
+        # A dropped sub-channel (None) keeps its size until it goes on air: it is resized then,
+        # before it is restored, which costs no CU while it is out of the ensemble.
+        want = {subchannel_name(s): size for _, s, _ in rows
+                for size in [size_at(mux, s, now)] if size is not None}
         diff = {sub: size for sub, size in want.items() if st["sizes"].get(sub) != size}
         if not diff:
             self.errors.pop(name, None)
@@ -272,8 +291,8 @@ class Scheduler:
         self.last_on_air = {}      # number -> bool, to log switches once
         self.rc_errors = {}        # mux name -> last error, to log it once
         self.stopped = set()       # numbers whose encoder this daemon stopped
-        self.last_hidden = {}      # primary number -> hidden state last asked for, to log once
-        self.hide_errors = {}      # primary number -> last error, to log it once
+        self.last_dropped = {}     # number -> dropped state last logged, to log once
+        self.drop_errors = {}      # number -> last error, to log it once
         self.state = {}
         saved = {}
         try:
@@ -324,16 +343,24 @@ class Scheduler:
             self.rc_errors[name] = str(e)
         return found
 
-    def visibility(self, mux, now, hide):
-        """ODR-DynamicDabMux only. hide=True: drop the services and secondary components that
-        should be out of the service list; hide=False: put the others back. Returns {number:
-        hidden, or None if unknown} for the ones it looked at."""
+    def _drop_log(self, mux, number, service, dropped, note=""):
+        if self.last_dropped.get(number) != dropped:
+            log(f"{mux_name(mux)}: radio{number} {service.get('name')}: "
+                + ("dropped from the ensemble" if dropped else "restored to the ensemble")
+                + f" ({hide_module_name(service)}){note}")
+        self.last_dropped[number] = dropped
+        self.drop_errors.pop(number, None)
+
+    def _drop_error(self, mux, number, what, e):
+        if self.drop_errors.get(number) != str(e):
+            log(f"{mux_name(mux)}: radio{number}: cannot {what}: {e}")
+        self.drop_errors[number] = str(e)
+
+    def restore(self, mux, rows, now):
+        """ODR-DynamicDabMux only: restore the on-air services that drop while off air. Returns
+        {number: still dropped (True/False), or None if unknown}."""
         found = {}
-        if not reconfig_enabled(mux):
-            return found
-        name = mux_name(mux)
-        todo = [(service_number(s), s) for s in mux.get("services") or []]
-        todo = [(n, s) for n, s in todo if n and hidden_at(mux, s, now) == hide]
+        todo = [(n, s) for n, s, on_air in rows if on_air and drops(mux, s)]
         if not todo:
             return found
         try:
@@ -341,23 +368,49 @@ class Scheduler:
                 for number, service in todo:
                     module = hide_module_name(service)
                     try:
-                        if rc.service_hidden(module) != hide:
-                            # Repeated until the mux has applied it (get returns the applied state).
-                            rc.set_service_hidden(module, hide)
-                        if self.last_hidden.get(number) != hide:
-                            log(f"{name}: radio{number} {service.get('name')}: "
-                                + ("dropped from the service list" if hide else "back in the service list")
-                                + f" ({module})")
-                        self.last_hidden[number] = hide
-                        self.hide_errors.pop(number, None)
-                        found[number] = hide
+                        if not rc.service_dropped(module):
+                            found[number] = False
+                            self._drop_log(mux, number, service, False)
+                            continue
+                        found[number] = True
+                        if not self.reconfig.settled(mux, service, now):
+                            continue          # resized first: the next check restores it
+                        rc.set_service_dropped(module, False)
+                        deadline = time.monotonic() + RESTORE_WAIT
+                        while rc.service_dropped(module) and time.monotonic() < deadline:
+                            time.sleep(RESTORE_POLL)
+                        found[number] = rc.service_dropped(module)
+                        if not found[number]:
+                            self._drop_log(mux, number, service, False)
                     except Exception as e:
                         found[number] = None
-                        if self.hide_errors.get(number) != str(e):
-                            log(f"{name}: radio{number}: cannot {'hide' if hide else 'show'} {module}: {e}")
-                        self.hide_errors[number] = str(e)
+                        self._drop_error(mux, number, f"restore {module}", e)
         except Exception:
             pass       # unreachable: inputs() logs it
+        return found
+
+    def drop(self, mux, rows):
+        """ODR-DynamicDabMux only: drop the off-air services that drop while off air. Repeated
+        every check (the mux replies ok to a repeat), so a refusal while an announced
+        reconfiguration is pending is retried. Returns {number: dropped, or None if unknown}."""
+        found = {}
+        todo = [(n, s) for n, s, on_air in rows if not on_air and drops(mux, s)]
+        if not todo:
+            return found
+        try:
+            with RemoteControl(mux_ports(mux)["telnet"]) as rc:
+                for number, service in todo:
+                    module = hide_module_name(service)
+                    try:
+                        if not rc.service_dropped(module):
+                            rc.set_service_dropped(module, True)    # applied within 480 ms
+                        found[number] = True
+                        self._drop_log(mux, number, service, True)
+                    except Exception as e:
+                        found[number] = None
+                        self._drop_error(mux, number, f"drop {module}", e)
+        except Exception:
+            pass
         return found
 
     def encoder(self, number, service, on_air, states, mono):
@@ -404,22 +457,25 @@ class Scheduler:
                 if self.last_on_air.get(number) != on_air:
                     log(f"radio{number} {service.get('name')}: {status(service, now)['text']}")
                     self.last_on_air[number] = on_air
-            # On air: encoder first, so audio is coming when the input opens, and the service
-            # is listed again last. Off air: out of the service list first, then the input,
-            # then the encoder.
-            for number, service, on_air in rows:
+            # On air: a dropped service is restored first, and its encoder and input wait until
+            # the mux has restored it; then the encoder, so audio is coming when the input opens.
+            # Off air: the input, then the encoder, then dropped.
+            dropped = self.restore(mux, rows, now)
+            waiting = {n for n, _, on_air in rows if on_air and dropped.get(n, False) is not False}
+            ready = [r for r in rows if r[0] not in waiting]
+            for number, service, on_air in ready:
                 if on_air:
                     self.encoder(number, service, on_air, states, mono)
-            hidden = self.visibility(mux, now, hide=True)
-            enabled = self.inputs(mux, rows)
-            hidden.update(self.visibility(mux, now, hide=False))
-            for number, service, on_air in rows:
+            enabled = self.inputs(mux, ready)
+            for number, service, on_air in ready:
                 if not on_air:
                     self.encoder(number, service, on_air, states, mono)
+            dropped.update(self.drop(mux, rows))
+            for number, service, on_air in rows:
                 report[str(number)] = {
                     "on_air": on_air,
                     "input_enabled": enabled.get(number),
-                    **({"hidden": hidden[number]} if number in hidden else {}),
+                    **({"dropped": dropped[number]} if number in dropped else {}),
                     "encoder": states.get(program_name(number), "NOT DEPLOYED"),
                     "status": status(service, now)["text"],
                     **({"subchannel": sizes[number]} if number in sizes else {}),

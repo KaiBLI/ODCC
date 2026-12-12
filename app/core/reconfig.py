@@ -7,8 +7,15 @@ sub-channel's bitrate and protection while it runs, over the remote control:
     set mux reconfig_apply announce:220             (or splice)
     get mux reconfig_state                          -> "idle staged=0; last: switched at ..."
 
-It can't add or remove sub-channels. Stock ODR-DabMux has none of this, so it is switched on
-per ensemble ("reconfig": {"enabled": true, ...}) only where the fork runs.
+It can also drop a service, or a secondary component, from the ensemble at runtime, which takes
+its sub-channel out and frees its CU (4779af2 or later):
+
+    set srv_radio5 dropped 1    (a service; comp_radioN for a secondary component)
+    set srv_radio5 dropped 0    (restore: refused if it doesn't fit in 864 CU)
+    get srv_radio5 dropped      -> "1" / "0", the applied state
+
+Stock ODR-DabMux has none of this, so it is switched on per ensemble ("reconfig": {"enabled":
+true, ...}) only where the fork runs.
 
 Two things change a service's size over time:
 
@@ -16,25 +23,19 @@ Two things change a service's size over time:
   schedule.py) that each carry a bitrate, protection profile and protection level. Outside
   every slot the service uses its normal settings. Where slots overlap, the first one wins.
 * drop while off air: service["reconfig"]["off_air"] = True. While a scheduled service is off
-  air (its input disabled and its encoder stopped), it leaves the service list (see below) and
-  its sub-channel shrinks to OFF_AIR_SIZE so its capacity is free for others. The size takes
-  precedence over the slots. On air it is listed again and returns to its normal size, or its
-  bitrate slot's.
+  air it is dropped from the ensemble: out of the service list, and its sub-channel out of the
+  multiplex, taking no CU. On air it is restored at its normal size, or its bitrate slot's.
 
-The off-air size is fixed: 8 kbps EEP 4-A, 4 CU, the smallest sub-channel there is. It is used
-for MP2 services too. The sub-channel stays MPEG audio (ODR-DynamicDabMux can't change a
-sub-channel's type, and FIG 0/2 would have to change with it); 8 kbps is a valid Layer II
-bitrate (24 kHz), and with the input disabled no audio goes through it anyway.
+A primary service that has secondary components can't be dropped (can_drop()): the mux drops
+a service only once all its secondary components are, and the service form greys the box out.
+A secondary component is dropped on its own (comp_radioN), from under its primary.
 
-Dropping a service from the ensemble's service list (FIG 0/2 and the rest of its service
-information) is `set srv_radioN hidden 1`, and `hidden 0` puts it back. A secondary component
-is dropped from its primary's entry on its own with `set comp_radioN hidden 1` (ODR-DynamicDabMux
-8e811f2 or later). A primary service that has secondary components can't be dropped (can_drop()):
-that would take its components with it, and the service form greys the box out.
-
-The mux starts with each sub-channel at its start size (the off-air size if it has one,
-otherwise the normal size) and odcc-scheduler resizes it from there. The ensemble must fit in
-864 CU at start and at every moment of the schedule; reconfig_errors() checks both.
+Every service with the box ticked starts dropped (`dropped true` in dabmux.conf), whatever the
+time, so the mux always starts: the sub-channels that start in it must fit in 864 CU, not all of
+them. odcc-scheduler restores the ones on air within seconds. Its sub-channel keeps its normal
+size in dabmux.conf; before restoring it, odcc-scheduler resizes it to its slot's if one is
+running (a dropped sub-channel takes no CU, so that always fits). The services on air must fit
+in 864 CU at every moment of the schedule; reconfig_errors() checks this and the start.
 
 The encoder of a service with bitrate slots reads its bitrate from a file at each start
 (bitrate_file()), which odcc-scheduler writes before restarting it at a new bitrate.
@@ -47,7 +48,6 @@ from pathlib import Path
 from .components import is_secondary, secondaries_of
 from .project import service_number
 from .protection import (
-    EEP_A,
     normalize_broadcast_mode,
     normalize_profile,
     protection_error,
@@ -83,11 +83,11 @@ class ReconfigError(ValueError):
 
 Size = namedtuple("Size", "bitrate profile protection")
 
-# The sub-channel size of every service while off air: 4 CU.
-OFF_AIR_SIZE = Size(8, EEP_A, 4)
-
 
 def size_cu(size):
+    """CU of a sub-channel this size; 0 for None, a dropped sub-channel."""
+    if size is None:
+        return 0
     return subchannel_cu(size.profile, size.protection, size.bitrate) or 0
 
 
@@ -219,12 +219,17 @@ def has_slots(service):
     return bool(_clean(service)["slots"])
 
 
-def off_air_size(service):
-    """OFF_AIR_SIZE if the service shrinks off air and is scheduled (a 24/7 service is never
-    off air), else None."""
-    if not _clean(service).get("off_air") or not is_scheduled(service):
-        return None
-    return OFF_AIR_SIZE
+def drops(mux, service):
+    """True if the service (or secondary component) is dropped from the ensemble while off air:
+    runtime reconfiguration on, the box ticked, on-air hours (a 24/7 service is never off air),
+    and can_drop()."""
+    return (reconfig_enabled(mux) and bool(_clean(service).get("off_air"))
+            and is_scheduled(service) and can_drop(mux, service))
+
+
+def dropped_at(mux, service, now=None):
+    """True if the service or secondary component should be out of the ensemble now."""
+    return drops(mux, service) and not is_on_air(service, now)
 
 
 def _slot_service(slot):
@@ -246,23 +251,28 @@ def audio_size(service, now=None):
     return _size_from(slot, service) if slot else base_size(service)
 
 
-def size_at(service, now=None):
-    """The sub-channel size the service should have now."""
-    off = off_air_size(service)
-    if off and not is_on_air(service, now):
-        return off
+def size_at(mux, service, now=None):
+    """The sub-channel size the service should have now; None while it is dropped."""
+    if dropped_at(mux, service, now):
+        return None
     return audio_size(service, now)
 
 
-def start_size(service):
-    """The size written to dabmux.conf: odcc-scheduler resizes from there."""
-    return off_air_size(service) or base_size(service)
+def start_size(mux, service):
+    """The size written to dabmux.conf: odcc-scheduler resizes from there. A service that
+    drops starts dropped (starts_dropped()) but keeps its normal size, for when it is restored."""
+    return base_size(service)
 
 
-def size_reason(service, now=None):
-    """Why the service has its size now: 'normal', 'off air' or the slot's description."""
-    if off_air_size(service) and not is_on_air(service, now):
-        return "off air"
+def starts_dropped(mux, service):
+    """True if the service starts dropped (`dropped true` in dabmux.conf)."""
+    return drops(mux, service)
+
+
+def size_reason(mux, service, now=None):
+    """Why the service has its size now: 'normal', 'dropped while off air' or the slot."""
+    if dropped_at(mux, service, now):
+        return "dropped while off air"
     slot = active_slot(service, now)
     return describe_slot(slot) if slot else "normal"
 
@@ -296,9 +306,10 @@ def _inside(wins, starts, t):
     return i >= 0 and wins[i][0] <= t < wins[i][1]
 
 
-def _timeline(service, start, end):
-    """[(time, CU)] from start: the service's size at start, then at each change."""
-    on = windows(service, start, end) if off_air_size(service) else None
+def _timeline(mux, service, start, end):
+    """[(time, CU)] from start: the service's size at start, then at each change. 0 while it
+    is dropped."""
+    on = windows(service, start, end) if drops(mux, service) else None
     slot_wins = [windows(_slot_service(slot), start, end) for slot in _clean(service)["slots"]]
     sizes = [_size_from(slot, service) for slot in _clean(service)["slots"]]
     edges = {start}
@@ -307,11 +318,10 @@ def _timeline(service, start, end):
             edges.update((s, e))
     on_starts = [s for s, _ in on] if on is not None else None
     slot_starts = [[s for s, _ in w] for w in slot_wins]
-    off = off_air_size(service)
     out, last = [], None
     for t in sorted(x for x in edges if start <= x < end):
         if on is not None and not _inside(on, on_starts, t):
-            size = off
+            size = None
         else:
             size = next((sz for w, st, sz in zip(slot_wins, slot_starts, sizes) if _inside(w, st, t)),
                         base_size(service))
@@ -372,11 +382,13 @@ def _peak(services, timelines):
     return max(best, 0), best_at, best_sizes
 
 
-def peak_allocated(services, now=None):
-    """(highest CU the sub-channels take at once from now on, when, {service name: CU then})."""
+def peak_allocated(mux, now=None):
+    """(highest CU the sub-channels take at once from now on, when, {service name: CU then}).
+    Dropped services take none."""
+    services = mux.get("services") or []
     now = (now or datetime.now()).replace(second=0, microsecond=0)
     end = now + _horizon(services)
-    best, best_at, sizes = _peak(services, [_timeline(s, now, end) for s in services])
+    best, best_at, sizes = _peak(services, [_timeline(mux, s, now, end) for s in services])
     names = {(s.get("name") or "unnamed"): cu for s, cu in zip(services, sizes)}
     return best, best_at, names
 
@@ -397,10 +409,10 @@ def capacity(mux, now=None):
     """{"start_cu", "now_cu", "peak_cu", "peak_at"} for an ensemble with reconfiguration on."""
     services = mux.get("services") or []
     now = now or datetime.now()
-    peak, at, _ = peak_allocated(services, now)
+    peak, at, _ = peak_allocated(mux, now)
     return {
-        "start_cu": sum(size_cu(start_size(s)) for s in services),
-        "now_cu": sum(size_cu(size_at(s, now)) for s in services),
+        "start_cu": sum(size_cu(start_size(mux, s)) for s in services if not starts_dropped(mux, s)),
+        "now_cu": sum(size_cu(size_at(mux, s, now)) for s in services),
         "peak_cu": peak,
         "peak_at": ("now" if at and at <= now.replace(second=0, microsecond=0)
                     else describe_time(at, now) if at else None),
@@ -429,32 +441,23 @@ def reconfig_errors(mux, now=None):
         return errors
     cap = capacity(mux, now)
     if cap["start_cu"] > TOTAL_CU:
-        errors.append(f"the sub-channels' start sizes take {cap['start_cu']} CU, more than {TOTAL_CU}; "
-                      "the mux would not start.")
+        errors.append(f"the sub-channels that start in the ensemble (all but those dropped while off air) "
+                      f"take {cap['start_cu']} CU, more than {TOTAL_CU}; the mux would not start.")
     if cap["peak_cu"] > TOTAL_CU:
-        errors.append(f"the bitrate slots need {cap['peak_cu']} CU at once ({cap['peak_at']}), "
+        errors.append(f"the services on air need {cap['peak_cu']} CU at once ({cap['peak_at']}), "
                       f"more than {TOTAL_CU}.")
     return errors
 
 
-# --- hidden services ---------------------------------------------------------------------
+# --- dropped services --------------------------------------------------------------------
 
 def can_drop(mux, service):
     """Whether "drop from the ensemble while off air" is allowed for this service: anything but
-    a primary service with secondary components."""
+    a primary service with secondary components (the mux drops a service only once all its
+    secondary components are dropped)."""
     return is_secondary(service) or not secondaries_of(mux.get("services") or [], service)
 
 
-def drops(mux, service):
-    """True if the service (or secondary component) leaves the service list while off air:
-    runtime reconfiguration on, the box ticked, on-air hours, and can_drop()."""
-    return (reconfig_enabled(mux) and bool(_clean(service).get("off_air"))
-            and is_scheduled(service) and can_drop(mux, service))
-
-
-def hidden_at(mux, service, now=None):
-    """True if the service or secondary component should be out of the service list now."""
-    return drops(mux, service) and not is_on_air(service, now)
 
 
 def service_numbers_with_dynamic_bitrate(project):

@@ -6,11 +6,11 @@ uses it to switch a subchannel's ZMQ input on and off without restarting the mux
     set sub_radio3 enable 0     -> "ok"
     get sub_radio3 enable       -> "true" / "false"
 
-ODR-DynamicDabMux also takes a service's place in the service list:
+ODR-DynamicDabMux (4779af2 or later) also drops a service from the ensemble, freeing its
+sub-channel's CU, and restores it:
 
-    set srv_radio3 hidden 1     -> "ok"     (a service)
-    set comp_radio4 hidden 1    -> "ok"     (a secondary component, on its own)
-    get srv_radio3 hidden       -> "1" / "0"
+    set srv_radio3 dropped 1    -> "ok"     (comp_radio4 for a secondary component)
+    get srv_radio3 dropped      -> "1" / "0"
 
 The module name is the subchannel's block name in dabmux.conf. The server listens on
 localhost only, sends a banner ending in the "> " prompt, and answers each command with the
@@ -85,16 +85,18 @@ class RemoteControl:
     def set_input_enabled(self, subchannel, enabled):
         self.set(subchannel, "enable", 1 if enabled else 0)
 
-    def service_hidden(self, service):
-        """ODR-DynamicDabMux only: whether the service (srv_radioN) or secondary component
-        (comp_radioN) is out of the service list. The applied state, which follows a set within 480 ms (later while an announced
-        reconfiguration is pending)."""
-        reply = self.get(service, "hidden")
+    def service_dropped(self, module):
+        """ODR-DynamicDabMux 4779af2 or later: whether the service (srv_radioN) or secondary
+        component (comp_radioN) is dropped from the ensemble, its sub-channel out and its CU
+        free. The applied state, which follows a set within 480 ms."""
+        reply = self.get(module, "dropped")
         if reply in ("1", "true"):
             return True
         if reply in ("0", "false"):
             return False
-        raise RemoteControlError(f"get {service} hidden: {reply}")
+        raise RemoteControlError(f"get {module} dropped: {reply}")
 
-    def set_service_hidden(self, service, hidden):
-        self.set(service, "hidden", 1 if hidden else 0)
+    def set_service_dropped(self, module, dropped):
+        """Raises RemoteControlError with the mux's reason if it refuses: a restore that doesn't
+        fit in 864 CU, or any drop while an announced reconfiguration is pending."""
+        self.set(module, "dropped", 1 if dropped else 0)

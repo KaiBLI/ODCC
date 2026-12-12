@@ -84,15 +84,19 @@ All notable ODCC release changes are documented here.
 - **Scheduled runtime reconfiguration** (experimental, needs ODR-DynamicDabMux): tick
   "Runtime reconfiguration" on the multiplex page, then give services **bitrate slots** (time
   slots with their own bitrate and protection) and, for services with on-air hours,
-  **shrink while off air** (to 8 kbps EEP 4-A, 4 CU, for MP2 and DAB+ alike). `odcc-scheduler` resizes the sub-channels over the mux's remote control
+  **drop from the ensemble while off air** (below). `odcc-scheduler` resizes the sub-channels over the mux's remote control
   (`reconfig_stage` / `reconfig_apply`, announce or splice) without restarting the mux, and
   restarts each changed encoder at its new bitrate once the mux has switched. ODCC refuses a
   schedule that needs more than 864 CU at any moment. See `docs/scheduled-reconfiguration.md`.
 - **Drop from the ensemble while off air** (service page, Bitrate schedule; replaces "Shrink the
   sub-channel while off air"): while a service or secondary component with on-air hours is off air, it
-  leaves the service list (`set srv_radioN hidden 1`, or `set comp_radioN hidden 1` for a component on its
-  own; ODR-DynamicDabMux `8e811f2` or later), so radios stop listing it, and its sub-channel shrinks to
-  4 CU. It is listed again on air. Greyed out on a primary service that has secondary components.
+  is taken out of the ensemble, service and sub-channel, so radios stop listing it and its CU are free
+  (`set srv_radioN dropped 1`, or `set comp_radioN dropped 1` for a component on its own;
+  ODR-DynamicDabMux `4779af2` or later). Such services start dropped (`dropped true` in dabmux.conf).
+  Going on air, the sub-channel is resized to its slot first, the service is restored, and then its
+  encoder and input start; going off air, the input and encoder stop first. The start check counts only
+  the services that start in the ensemble, and the peak only those on air, so the dropped services may
+  add up to more than 864 CU. Greyed out on a primary service that has secondary components.
 
 ### Fixed
 - **Bauer stream key**: the key is now harvested from a playlist, as the old encoder scripts did,
@@ -106,7 +110,8 @@ All notable ODCC release changes are documented here.
 - **Peak on air** (Settings and the dashboard) now counts bitrate slots when runtime reconfiguration
   is on: a station in a slot counts at the slot's size, smaller or larger. Before, every station
   counted at its normal size. **On air now** does the same, and its "off air" figure is now what
-  the sub-channels hold at the moment, such as a dropped station's 4 CU, not the start sizes.
+  the sub-channels hold at the moment, not the start sizes. A dropped station counts 0 CU on the
+  Visuals page and in these figures.
 - Updating ODCC (`install.sh`) no longer deletes `config/scheduler-state.json`.
 - Stream URLs containing `%` (such as BBC `...audio%3d96000...`) broke the supervisor config;
   they are now escaped as `%%`.

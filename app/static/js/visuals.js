@@ -169,7 +169,7 @@ function cuAt(s, t) {
 }
 function statusAt(s, t) {
   if (s._on.some(([a, b]) => a <= t && t < b)) return "on air";
-  return s.drops ? "off air, dropped" : "off air, listed";
+  return s.drops ? "off air, dropped (0 CU)" : "off air, in the ensemble";
 }
 
 function renderArea() {

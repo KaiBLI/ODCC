@@ -5,10 +5,10 @@
   them, so they come from odcc-scheduler's tracking in scheduler-state.json, as long as it is
   fresh; otherwise from the schedule. Without it, every sub-channel has its configured size.
 * Next 24 hours (the stacked area chart): each sub-channel's size over time, from the same
-  rules the capacity check uses (reconfig._timeline): bitrate slots, and the 4 CU off-air size
-  of a service with "drop from the ensemble while off air" ticked. A service that is off air
-  without it keeps its full size: its sub-channel stays in the mux, input disabled. A dropped
-  service also keeps its 4 CU sub-channel; only its service information leaves the ensemble.
+  rules the capacity check uses (reconfig._timeline): bitrate slots, and 0 CU while a service
+  with "drop from the ensemble while off air" ticked is off air (ODR-DynamicDabMux takes its
+  sub-channel out). A service that is off air without it keeps its full size: its sub-channel
+  stays in the mux, input disabled.
 
 Colours: each primary service takes the next slot of a fixed categorical palette, in ensemble
 order, and its secondary components a lighter tone of the same hue. The palette is the dark
@@ -31,7 +31,7 @@ from .dabmux import subchannel_name
 from .ensembles import mux_name
 from .project import service_number
 from .reconfig import (
-    Size, _timeline, describe_size, drops, hidden_at, reconfig_enabled, size_at, size_cu,
+    Size, _timeline, audio_size, describe_size, dropped_at, drops, reconfig_enabled, size_at, size_cu,
 )
 from .protection import service_profile
 from .schedule import is_on_air, is_scheduled, windows
@@ -110,24 +110,30 @@ def visuals(mux, now=None, state=None):
         number = service_number(service)
         on_air = is_on_air(service, now)
 
+        live_dropped = False
         if dynamic:
-            size = (_tracked_size(state, mux, service) if tracked else None) or size_at(service, now)
-            timeline = _timeline(service, now, end)
+            reported = (state.get("services") or {}).get(str(number), {}) if tracked else {}
+            live_dropped = (bool(reported["dropped"]) if reported.get("dropped") is not None
+                            else dropped_at(mux, service, now))
+            if live_dropped:
+                size = None                 # out of the ensemble: no CU
+            else:
+                size = ((_tracked_size(state, mux, service) if tracked else None)
+                        or size_at(mux, service, now) or audio_size(service, now))
+            timeline = _timeline(mux, service, now, end)
         else:
             size = _configured_size(service)
             timeline = [(now, service_cu(service))]
         cu = size_cu(size) if dynamic else service_cu(service)
 
-        live_hidden = None
-        if dynamic:
-            reported = (state.get("services") or {}).get(str(number), {})
-            live_hidden = reported["hidden"] if "hidden" in reported else hidden_at(mux, service, now)
-        if on_air:
+        if on_air and live_dropped:
+            status = "on air, being restored to the ensemble"
+        elif on_air:
             status = "on air"
-        elif live_hidden:
-            status = "off air, dropped from the service list"
+        elif live_dropped:
+            status = "off air, dropped from the ensemble"
         else:
-            status = "off air, still listed (silent)"
+            status = "off air, still in the ensemble (silent)"
 
         rows.append({
             "number": number,
@@ -135,8 +141,8 @@ def visuals(mux, now=None, state=None):
             "secondary": primary is not None,
             "primary": primary.get("name") if primary is not None else None,
             **cols[id(service)],
-            "now": {"cu": cu, "size": describe_size(size), "status": status, "on_air": on_air,
-                    "hidden": bool(live_hidden)},
+            "now": {"cu": cu, "size": describe_size(size) if size else "dropped", "status": status,
+                    "on_air": on_air, "dropped": bool(live_dropped)},
             "timeline": [[_iso(t), c] for t, c in timeline],
             "on_air": [[_iso(s), _iso(e)] for s, e in windows(service, now, end)],
             "scheduled": is_scheduled(service),

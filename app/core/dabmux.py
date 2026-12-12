@@ -2,7 +2,7 @@ from .components import component_order, is_secondary
 from .ensembles import edi_output_enabled, edi_settings, eti_tcp_port, mux_ports, zmq_output_enabled
 from .project import service_number
 from .protection import mux_type, normalize_broadcast_mode, service_profile  # noqa: F401 (re-exported)
-from .reconfig import base_size, reconfig_enabled, start_size
+from .reconfig import base_size, reconfig_enabled, start_size, starts_dropped
 
 
 def _clean_key(index: int, svc=None) -> str:
@@ -26,7 +26,8 @@ def component_module_name(service):
 
 
 def hide_module_name(service):
-    """What `hidden` is set on: a secondary component's comp_ block, a primary's srv_ block."""
+    """What `hidden` and `dropped` are set on: a secondary component's comp_ block, a primary's
+    srv_ block."""
     return component_module_name(service) if is_secondary(service) else service_module_name(service)
 
 
@@ -126,8 +127,11 @@ def generate_dabmux(mux):
             f"        id {sid}",
             f"        pty {pty}",
             f"        language {language}",
-            "    }",
         ]
+        if starts_dropped(mux, svc):
+            # ODR-DynamicDabMux: starts out of the ensemble; odcc-scheduler restores it on air.
+            lines.append("        dropped true")
+        lines.append("    }")
 
     lines += [
         "}",
@@ -137,9 +141,9 @@ def generate_dabmux(mux):
 
     for idx, (svc, _) in enumerate(ordered, start=1):
         key = _clean_key(idx, svc)
-        # With runtime reconfiguration, a service with an off-air size starts at it and
-        # odcc-scheduler resizes it from there.
-        size = start_size(svc) if reconfig_enabled(mux) else base_size(svc)
+        # With runtime reconfiguration odcc-scheduler resizes it from here. A service dropped
+        # while off air keeps its normal size here, for when it is restored.
+        size = start_size(mux, svc) if reconfig_enabled(mux) else base_size(svc)
         bitrate = size.bitrate or 96
         protection = size.protection
         port = int(svc.get("zmq_port", 9000 + idx))
@@ -187,8 +191,10 @@ def generate_dabmux(mux):
             f'        label "{name}"',
             f'        shortlabel "{short}"',
             "        figtype 0x2",
-            "    }",
         ]
+        if starts_dropped(mux, svc):
+            lines.append("        dropped true")
+        lines.append("    }")
 
     lines += ["}", "", "outputs {"]
     if zmq_output_enabled(mux):

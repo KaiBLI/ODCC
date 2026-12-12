@@ -47,7 +47,7 @@ class StockMuxTests(unittest.TestCase):
         s = by_name(data)
         self.assertEqual(s["Radio 1"]["now"]["cu"], 96)
         self.assertEqual(s["Radio 2"]["now"]["cu"], 140)          # off air but still allocated
-        self.assertEqual(s["Radio 2"]["now"]["status"], "off air, still listed (silent)")
+        self.assertEqual(s["Radio 2"]["now"]["status"], "off air, still in the ensemble (silent)")
         self.assertEqual(s["Radio 2"]["timeline"], [["2027-01-04T12:00", 140]])
         self.assertEqual(data["used"], 236)
         self.assertEqual(data["free"], 864 - 236)
@@ -60,13 +60,15 @@ class DynamicMuxTests(unittest.TestCase):
             mp2(2, bitrate=192, schedule=weekend_only(), reconfig={"off_air": True}),
         ])
 
-    def test_timeline_follows_slots_and_the_off_air_size(self):
+    def test_timeline_follows_slots_and_drops(self):
         data = vis.visuals(self._mux(), now=at(4, 12), state={})     # Friday noon
         s = by_name(data)
         self.assertEqual(s["Radio 1"]["timeline"],
                          [["2027-01-08T12:00", 96], ["2027-01-08T22:00", 48], ["2027-01-09T06:00", 96]])
-        self.assertEqual(s["Radio 2"]["timeline"], [["2027-01-08T12:00", 4]])
-        self.assertEqual(s["Radio 2"]["now"]["status"], "off air, dropped from the service list")
+        self.assertEqual(s["Radio 2"]["timeline"], [["2027-01-08T12:00", 0]])
+        self.assertEqual(s["Radio 2"]["now"]["status"], "off air, dropped from the ensemble")
+        self.assertEqual((s["Radio 2"]["now"]["cu"], s["Radio 2"]["now"]["size"]), (0, "dropped"))
+        self.assertEqual(data["used"], 96)
         self.assertTrue(s["Radio 2"]["drops"])
         self.assertEqual(data["source"], "schedule")
 
@@ -75,19 +77,29 @@ class DynamicMuxTests(unittest.TestCase):
         s = by_name(data)
         self.assertEqual(s["Radio 2"]["on_air"], [["2027-01-09T14:00", "2027-01-09T18:00"]])
         self.assertEqual(s["Radio 2"]["timeline"],
-                         [["2027-01-09T12:00", 4], ["2027-01-09T14:00", 140], ["2027-01-09T18:00", 4]])
+                         [["2027-01-09T12:00", 0], ["2027-01-09T14:00", 140], ["2027-01-09T18:00", 0]])
 
     def test_live_sizes_from_the_scheduler(self):
         state = {"updated": int(time.time()),
                  "reconfig": {"odr-dabmux-test": {"pid": 1, "sizes": {"sub_radio1": [128, "UEP", 3],
                                                                        "sub_radio2": [192, "UEP", 3]}}},
-                 "services": {"2": {"hidden": False}}}
+                 "services": {"2": {"dropped": False}}}
         with mock.patch.object(vis, "mux_name", lambda m: "odr-dabmux-test"):
             data = vis.visuals(self._mux(), now=at(4, 12), state=state)
         s = by_name(data)
         self.assertEqual(data["source"], "scheduler")
-        self.assertEqual(s["Radio 2"]["now"]["cu"], 140)          # the mux hasn't shrunk it yet
-        self.assertEqual(s["Radio 2"]["now"]["status"], "off air, still listed (silent)")
+        self.assertEqual(s["Radio 2"]["now"]["cu"], 140)          # the mux hasn't dropped it yet
+        self.assertEqual(s["Radio 2"]["now"]["status"], "off air, still in the ensemble (silent)")
+
+    def test_on_air_but_not_yet_restored(self):
+        state = {"updated": int(time.time()),
+                 "reconfig": {"odr-dabmux-test": {"pid": 1, "sizes": {"sub_radio1": [128, "UEP", 3],
+                                                                       "sub_radio2": [192, "UEP", 3]}}},
+                 "services": {"2": {"dropped": True}}}
+        with mock.patch.object(vis, "mux_name", lambda m: "odr-dabmux-test"):
+            data = vis.visuals(self._mux(), now=at(5, 14, 1), state=state)
+        s = by_name(data)["Radio 2"]["now"]
+        self.assertEqual((s["cu"], s["status"]), (0, "on air, being restored to the ensemble"))
 
     def test_stale_scheduler_state_is_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:
