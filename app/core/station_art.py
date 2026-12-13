@@ -44,6 +44,14 @@ def url_version(number):
         return None
 
 
+def url(number):
+    """The station art's URL (/api/station-art/N?v=<mtime>), or None if it has none."""
+    if number is None:
+        return None
+    version = url_version(number)
+    return f"/api/station-art/{number}?v={version}" if version is not None else None
+
+
 def save(number, raw):
     """Store new station art and refresh its slide. Raises images.ImageError."""
     master = images.convert(raw, MASTER_SIZE, MASTER_SIZE, "png")

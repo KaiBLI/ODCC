@@ -59,8 +59,7 @@ def record(number, artist, title, now=None, root=None):
 
 
 def _logo_url(number):
-    version = station_art.url_version(number)
-    return f"/api/station-art/{number}?v={version}" if version is not None else None
+    return station_art.url(number)
 
 
 def _next_on_air(service, now):

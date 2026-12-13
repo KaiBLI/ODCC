@@ -5,6 +5,10 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Station art in the dashboard's service list**: each service's tile shows its station art in
+  place of its number. The tile keeps its look: the theme's gradient as a thin frame and a bevel
+  over the picture. Logos of any shape are centred on a dark backing. A service without station art,
+  or whose picture fails to load, keeps its numbered tile.
 - **Now playing prefix** in each station's DLS rotation (PAD / SLS page): text such as
   `Now playing:` shown before the artist and song, followed by a space, up to 40 characters. The
   DL Plus artist and title tags still mark only the artist and the title. It applies to the stream's

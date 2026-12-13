@@ -199,6 +199,13 @@ class StationArtTests(Base):
         self.assertEqual(station_art.current(1), station_art.slide_path(1))
         self.assertIsNotNone(station_art.url_version(1))
 
+    def test_url_for_the_service_tiles(self):
+        self.assertIsNone(station_art.url(1))          # no art: the numbered tile
+        self.assertIsNone(station_art.url(None))       # a service without a number yet
+        station_art.save(1, b"PIC")
+        self.assertEqual(station_art.url(1),
+                         f"/api/station-art/1?v={station_art.url_version(1)}")
+
 
 class EngineTests(Base):
     def test_engine_looks_up_the_manual_song_with_the_chosen_provider(self):

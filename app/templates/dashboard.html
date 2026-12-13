@@ -79,7 +79,7 @@
         {% for s in mux.services %}
         <div class="od33-service-row pro-service-row" data-service-index="{{ loop.index }}">
           <div class="od33-num">{{ "%02d"|format(loop.index) }}</div>
-          <div class="od33-service-name"><div class="od33-service-logo">{{ loop.index }}</div><div><b>{{ s.name }}</b><span>{{ s.shortlabel }}</span><em>● READY</em></div></div>
+          <div class="od33-service-name">{% set art = station_art_url(s) %}<div class="od33-service-logo{% if art %} has-art{% endif %}">{% if art %}<img src="{{ art }}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('has-art');this.remove()">{% endif %}<span>{{ loop.index }}</span></div><div><b>{{ s.name }}</b><span>{{ s.shortlabel }}</span><em>● READY</em></div></div>
           <div class="od33-cell"><b>{{ s.service_id }}</b></div>
           <div class="od33-cell"><b>{{ s.bitrate }} kbps</b></div>
           <div class="od33-cell"><b>{{ s.protection }}</b></div>

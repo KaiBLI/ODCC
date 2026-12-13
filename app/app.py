@@ -78,6 +78,7 @@ templates.env.globals["brand_custom"] = branding.is_custom
 templates.env.globals["theme_css"] = theme.theme_css
 templates.env.globals["theme_current"] = theme.current
 templates.env.globals["theme_presets"] = theme.presets
+templates.env.globals["station_art_url"] = lambda s: station_art.url(service_number(s))
 CSS_DIR = (BASE / "static" / "css").resolve()
 
 
