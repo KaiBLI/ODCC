@@ -104,3 +104,33 @@ Everything is logged in `logs/odcc-scheduler.log`. The current and target size o
   when the scheduler has noticed the restart and the announce has run.
 - Some receivers may not handle a reconfiguration well. That is what the ODR-DynamicDabMux tests are for:
   see `doc/dynamic-reconfig-experiment.md` in that repo.
+
+## Troubleshooting
+
+**`cannot drop srv_radioN` / `comp_radioN: … Parameter 'dropped' is not exported`** in
+`logs/odcc-scheduler.log`: the mux is older than ODR-DynamicDabMux `4779af2`. It ignores `dropped true` in
+dabmux.conf, so an off-air service stays in the ensemble at its full size, silent and still listed. Its
+encoder and input still follow the on-air hours. To fix, build and install `4779af2` or later on the mux host:
+
+```
+cd /path/to/ODR-DynamicDabMux
+git checkout dynamic-reconfig-experiment && git pull
+make -j"$(nproc)" && sudo make install          # /usr/local/bin/odr-dabmux
+sudo ./swap-dabmux.sh experimental /usr/local/bin/odr-dabmux   # in the ODCC checkout; restarts the muxes
+```
+
+To find which build is running:
+
+- `./swap-dabmux.sh status` shows whether `/usr/bin/odr-dabmux` is the packaged build or the experimental one.
+- `sudo readlink -f /proc/$(pgrep -f 'odr-dabmux .*<ensemble>')/exe` shows the binary the running mux started
+  from. If it ends in `(deleted)`, the binary was replaced and the mux hasn't been restarted since.
+
+**`ODR-DabMux closed the remote control`** in the scheduler log: the mux stopped, and supervisor restarted it.
+If it keeps happening, check whether the uptime in `sudo supervisorctl status` keeps going back to seconds, and
+read `logs/dabmux-<ensemble>.err`.
+
+**Radios lose lock after a service is dropped or restored, but still show the station list:** first check
+whether the mux is restarting (see above). A drop or restore changes the number of sub-channels in the ETI
+frame, which a resize never does. A modulator that doesn't handle that change could lose sync, so test the
+modulators with a single drop and restore before relying on it. To stop dropping, untick **Drop from the
+ensemble while off air** on the service; this restarts the mux once.
