@@ -70,18 +70,16 @@ function decorateHeaders(){
   const h=document.querySelector(".od34a-table-head");
   if(!h) return;
 
-  const cells=[...h.children];
-  if(cells[5]) cells[5].textContent="PTY / Genre";
-  if(cells[6]) cells[6].textContent="Language";
+  const pty=h.querySelector(".od34a-pty-head"), lang=h.querySelector(".od34a-lang-head");
+  if(pty) pty.textContent="PTY / Genre";
+  if(lang) lang.textContent="Language";
 }
 
 function upgradeCells(card){
-  const chips=[...card.querySelectorAll(".od34a-chip-cell")];
-  if(chips.length < 4) return;
-
-  // Order in v0.34a is Bitrate, EEP, PTY, Lang.
-  const ptyChip=chips[2].querySelector(".od34a-chip");
-  const langChip=chips[3].querySelector(".od34a-chip");
+  // Names from the server (data-pty-name / data-lang-name) when the card has them.
+  const ptyChip=card.querySelector(".od34a-col-pty .od34a-chip");
+  const langChip=card.querySelector(".od34a-col-lang .od34a-chip");
+  const ds=card.dataset;
 
   if(ptyChip){
     const raw=(ptyChip.dataset.raw || t(ptyChip)).match(/\d+/);
@@ -91,7 +89,7 @@ function upgradeCells(card){
       ptyChip.classList.add("od34c-pty");
       ptyChip.innerHTML=
         '<span class="od34c-icon">♪</span>'+
-        '<span class="od34c-text"><b>'+n+'</b><small>'+(PTY[n] || "Unknown")+'</small></span>';
+        '<span class="od34c-text"><b>'+n+'</b><small>'+(ds.ptyName || PTY[n] || "Unknown")+'</small></span>';
     }
   }
 
@@ -103,7 +101,7 @@ function upgradeCells(card){
       langChip.classList.add("od34c-lang");
       langChip.innerHTML=
         '<span class="od34c-icon">◎</span>'+
-        '<span class="od34c-text"><b>'+n+'</b><small>'+(LANG[n] || "Unknown")+'</small></span>';
+        '<span class="od34c-text"><b>'+n+'</b><small>'+(ds.langName || LANG[n] || "Unknown")+'</small></span>';
     }
   }
 }

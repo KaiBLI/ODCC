@@ -21,7 +21,8 @@ function name(row,n){
 function bind(){
   if(location.pathname!=="/services")return;
   rows().forEach((row,i)=>{
-    const zero=i, human=i+1;
+    // data-pos0: the service's place in the ensemble; rows are in display order.
+    const zero=row.dataset.pos0!==undefined?Number(row.dataset.pos0):i, human=row.dataset.label||String(i+1);
     [...row.querySelectorAll("a,button")].filter(e=>/^Delete$/i.test(text(e))).forEach(btn=>{
       const clone=btn.cloneNode(true);
       if(clone.tagName==="A")clone.href="#";

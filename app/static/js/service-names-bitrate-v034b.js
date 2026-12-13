@@ -135,9 +135,9 @@ function updateRows(){
     if(nameEl && card.dataset.od34bName) nameEl.textContent=card.dataset.od34bName;
     if(shortEl) shortEl.textContent=card.dataset.od34bShort || "";
 
-    const cells=[...card.querySelectorAll(".od34a-chip-cell")];
-    if(cells[0]){
-      const chip=cells[0].querySelector(".od34a-chip");
+    const cell=card.querySelector(".od34a-col-bitrate") || card.querySelector(".od34a-chip-cell");
+    if(cell){
+      const chip=cell.querySelector(".od34a-chip");
       if(chip) chip.textContent=card.dataset.od34bBitrate || findBitrate(card);
     }
   });

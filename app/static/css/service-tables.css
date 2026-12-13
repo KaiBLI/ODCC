@@ -1,0 +1,33 @@
+/* Service tables (dashboard and Service Manager): a Type column (DAB / DAB+), EEP/UEP,
+   PTY and language with their names, CU, and secondary components under their primary,
+   numbered 8.1, 8.2 (core/service_list.py). */
+
+/* Dashboard: # | Service | Service ID | Bitrate | Type | EEP/UEP | PTY | Language | CU | Encoder | Actions
+   The header and the rows share one grid, spacing and padding, so the headings stay over their
+   columns (an older rule gave the rows 14px gaps and padding, !important). The encoder column
+   fits the fixed 224px meter box. */
+@media (min-width:1001px){
+  .od33-service-table .od33-service-head,
+  .od33-service-table .od33-service-row.pro-service-row{
+    grid-template-columns:46px minmax(130px,1.9fr) .75fr .65fr .5fr .6fr .85fr .75fr .35fr 224px 64px!important;
+    gap:8px!important;padding-left:10px!important;padding-right:10px!important}
+  .od33-service-table .od33-service-head{border-left:1px solid transparent;border-right:1px solid transparent}
+}
+.od33-cell small{display:block;margin-top:2px;font-size:9px;color:#9cadba;line-height:1.15;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od33-cell{min-width:0}
+.od-dim{color:#6f808c}
+.od-mode{display:inline-block;padding:2px 6px;border-radius:3px;font-size:9px!important;font-weight:800;
+  letter-spacing:.03em;border:1px solid #34414a;background:#0d1419;color:#d8e0e6}
+.od-mode-dabplus{color:#8fd3ff;border-color:#2b4a5e}
+.od-mode-dab{color:#ffd27a;border-color:#5a4a26}
+.od33-service-name>div:last-child{min-width:0}
+.od33-service-name>div:last-child>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od33-service-row.od-secondary .od33-service-name>div:last-child>span{color:#8fa3b1}
+
+/* Service Manager: # | Service | Audio | Bitrate | Type | EEP/UEP | PTY / Genre | Language | Status | Actions */
+body.od34a-services.od34c-services .od34a-table-head,
+body.od34a-services.od34c-services .service-card,
+body.od34a-services.od34c-services .service-row{
+  grid-template-columns:50px minmax(150px,1.4fr) minmax(262px,1.3fr) 82px 58px 74px 132px 118px 88px 112px!important}
+body.od34a-services .od34a-col-mode .od34a-chip.od-mode{padding:3px 7px}

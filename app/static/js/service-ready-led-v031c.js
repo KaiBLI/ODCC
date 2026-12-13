@@ -79,7 +79,7 @@ function install(){
 
     if(!ready.classList.contains("odcc-ready-live")){
       ready.classList.add("odcc-ready-live","is-checking");
-      ready.dataset.serviceIndex=String(zero+1);
+      ready.dataset.serviceIndex=String(Number(row.dataset.pos)||zero+1);   // data-pos: place in the ensemble
       ready.textContent="CHECKING";
     }
   });

@@ -109,7 +109,7 @@ function install(){
       ".dashboard-audio-meter,.odcc31-vu,[class*='audio-meter']"
     ).forEach(x=>x.remove());
 
-    slot.appendChild(makeMeter(zero+1));
+    slot.appendChild(makeMeter(Number(row.dataset.pos)||zero+1));   // data-pos: place in the ensemble
   });
 }
 

@@ -34,6 +34,7 @@ from core import now_playing as now_playing_module
 from core.now_playing import now_playing
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
 from core.capacity import get_capacity_summary
+from core.service_list import service_rows
 from core.visuals import visuals as ensemble_visuals
 from core import transmitters as txm
 from starlette.concurrency import run_in_threadpool
@@ -78,6 +79,7 @@ templates.env.globals["brand_custom"] = branding.is_custom
 templates.env.globals["theme_css"] = theme.theme_css
 templates.env.globals["theme_current"] = theme.current
 templates.env.globals["theme_presets"] = theme.presets
+templates.env.globals["service_rows"] = service_rows
 templates.env.globals["station_art_url"] = lambda s: station_art.url(service_number(s))
 CSS_DIR = (BASE / "static" / "css").resolve()
 

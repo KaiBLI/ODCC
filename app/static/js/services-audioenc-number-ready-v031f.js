@@ -134,14 +134,17 @@ function install(){
   const cards=directCardsByStructure();
 
   cards.forEach((card,zero)=>{
-    const index=zero+1;
+    // data-pos: the service's place in the ensemble (rows are in display order, secondaries
+    // under their primary); data-label: its number as shown (8.1, 8.2).
+    const index=Number(card.dataset.pos)||zero+1;
+    const label=card.dataset.label||String(index);
     card.dataset.odccServiceIndex=String(index);
 
     const badge=findOrangeBadge(card);
     if(badge){
       badge.classList.add("odcc31f-number-badge");
-      badge.textContent=String(index);
-      badge.title="Service "+index;
+      badge.textContent=label;
+      badge.title="Service "+label;
     }
 
     const ready=findReady(card);

@@ -75,20 +75,21 @@
     <article class="od33-panel od33-services-panel">
       <div class="od33-panel-head"><div class="od33-panel-title">♧ <b>Services ({{ mux.services|length }})</b></div><a href="/services/new" class="od33-outline-btn small">＋ Add Service</a></div>
       <div class="od33-service-table">
-        <div class="od33-service-head"><span>#</span><span>Service</span><span>Service ID</span><span>Bitrate</span><span>EEP</span><span>PTY</span><span>Language</span><span>CU</span><span>Encoder</span><span>Actions</span></div>
-        {% for s in mux.services %}
-        <div class="od33-service-row pro-service-row" data-service-index="{{ loop.index }}">
-          <div class="od33-num">{{ "%02d"|format(loop.index) }}</div>
-          <div class="od33-service-name">{% set art = station_art_url(s) %}<div class="od33-service-logo{% if art %} has-art{% endif %}">{% if art %}<img src="{{ art }}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('has-art');this.remove()">{% endif %}<span>{{ loop.index }}</span></div><div><b>{{ s.name }}</b><span>{{ s.shortlabel }}</span><em>● READY</em></div></div>
-          <div class="od33-cell"><b>{{ s.service_id }}</b></div>
+        <div class="od33-service-head"><span>#</span><span>Service</span><span>Service ID</span><span>Bitrate</span><span>Type</span><span>EEP/UEP</span><span>PTY</span><span>Language</span><span>CU</span><span>Encoder</span><span>Actions</span></div>
+        {% for r in service_rows(mux) %}{% set s = r.service %}
+        <div class="od33-service-row pro-service-row{% if r.secondary %} od-secondary{% endif %}" data-service-index="{{ r.pos }}" data-pos="{{ r.pos }}" data-label="{{ r.label }}">
+          <div class="od33-num">{{ r.label }}</div>
+          {% set art = station_art_url(s) %}<div class="od33-service-name"><div class="od33-service-logo{% if art %} has-art{% endif %}">{% if art %}<img src="{{ art }}" alt="" loading="lazy" onerror="this.parentNode.classList.remove('has-art');this.remove()">{% endif %}<span>{{ r.label }}</span></div><div><b>{{ s.name }}</b><span>{% if r.secondary %}↳ of {{ r.primary.name if r.primary else "a missing service" }}{% else %}{{ s.shortlabel }}{% endif %}</span><em>● READY</em></div></div>
+          <div class="od33-cell"><b>{{ s.service_id if not r.secondary else "—" }}</b></div>
           <div class="od33-cell"><b>{{ s.bitrate }} kbps</b></div>
-          <div class="od33-cell"><b>{{ s.protection }}</b></div>
-          <div class="od33-cell"><b>{{ s.pty }}</b></div>
-          <div class="od33-cell"><b>{{ s.language }}</b></div>
-          <div class="od33-cell"><b>—</b></div>
-          <div class="od33-encoder-cell"><span>Encoder {{ loop.index }}</span><div class="pro-audio-slot"></div></div>
-          <div class="od33-actions"><a href="/services/edit/{{ loop.index }}" title="Edit">✎</a><a href="/encoders/edit/{{ loop.index }}" title="Encoder">↻</a></div>
-          <div class="pro-meta-slot dashboard-pad-direct" data-pad-id="{{ s.number or loop.index }}"></div>
+          <div class="od33-cell"><b class="od-mode od-mode-{{ 'dab' if r.mode == 'DAB' else 'dabplus' }}">{{ r.mode }}</b></div>
+          <div class="od33-cell"><b>{{ r.protection }}</b></div>
+          <div class="od33-cell">{% if r.pty is not none %}<b>{{ r.pty }}</b><small>{{ r.pty_name }}</small>{% else %}<b class="od-dim">—</b>{% endif %}</div>
+          <div class="od33-cell">{% if r.language is not none %}<b>{{ r.language }}</b><small>{{ r.language_name }}</small>{% else %}<b class="od-dim">—</b>{% endif %}</div>
+          <div class="od33-cell"><b>{{ r.cu if r.cu else "—" }}</b></div>
+          <div class="od33-encoder-cell"><span>Encoder {{ r.label }}</span><div class="pro-audio-slot"></div></div>
+          <div class="od33-actions"><a href="/services/edit/{{ r.pos0 }}" title="Edit">✎</a><a href="/encoders/edit/{{ r.pos0 }}" title="Encoder">↻</a></div>
+          <div class="pro-meta-slot dashboard-pad-direct" data-pad-id="{{ s.number or r.pos }}"></div>
         </div>
         {% endfor %}
       </div>

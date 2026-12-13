@@ -13,13 +13,21 @@
   {% include "_banners.html" %}
 
   <div class="service-cards service-cards-wide">
-    {% for s in mux.services %}
-    {% set secondary = is_secondary(s) %}
-    {% set primary = find_primary(mux.services, s) if secondary else none %}
-    <article class="service-card service-card-pro{% if secondary %} od-secondary{% endif %}">
-      <div class="service-card-logo">{{ loop.index }}</div>
+    {# Rows in display order: each secondary under its primary, numbered 8.1, 8.2 (core/service_list.py).
+       data-pos is the service's place in the ensemble's list (from 1), which the scripts key the
+       meters, READY light and delete button by; the data-* values feed the table columns. #}
+    {% for r in service_rows(mux) %}
+    {% set s = r.service %}
+    {% set secondary = r.secondary %}
+    {% set primary = r.primary %}
+    <article class="service-card service-card-pro{% if secondary %} od-secondary{% endif %}"
+      data-pos="{{ r.pos }}" data-pos0="{{ r.pos0 }}" data-label="{{ r.label }}" data-mode="{{ r.mode }}"
+      data-protection="{{ r.protection }}" data-cu="{{ r.cu }}"
+      data-pty="{{ r.pty if r.pty is not none else '' }}" data-pty-name="{{ r.pty_name }}"
+      data-lang="{{ r.language if r.language is not none else '' }}" data-lang-name="{{ r.language_name }}">
+      <div class="service-card-logo">{{ r.label }}</div>
 
-      <div class="service-audio-meter" data-encoder-index="{{ loop.index }}">
+      <div class="service-audio-meter" data-encoder-index="{{ r.pos }}">
   <div class="meter-line">
     <span class="meter-label">L</span>
     <div class="led-segments" data-ch="left"></div>
@@ -61,8 +69,8 @@
 
       <div class="service-card-status">
         <div class="ready-dot">● READY</div>
-        <a class="button orange small-button" href="/services/edit/{{ loop.index0 }}">Edit</a>
-        <form method="post" action="/services/delete/{{ loop.index0 }}" onsubmit="return confirm('Delete service?')"><input type="hidden" name="mux" value="{{ mux.id }}">
+        <a class="button orange small-button" href="/services/edit/{{ r.pos0 }}">Edit</a>
+        <form method="post" action="/services/delete/{{ r.pos0 }}" onsubmit="return confirm('Delete service?')"><input type="hidden" name="mux" value="{{ mux.id }}">
           <button class="button red small-button">Delete</button>
         </form>
       </div>

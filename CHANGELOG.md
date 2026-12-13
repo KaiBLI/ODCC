@@ -5,6 +5,16 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Service tables** (dashboard and Service Manager): secondary components are listed under their
+  primary service and numbered from it. The 8th primary service is **8**, or **8.1** once it has a
+  secondary component, which is **8.2** (then 8.3 and so on). Primary services are numbered without
+  their secondaries. A secondary whose primary is missing is listed last as **?**. The numbering
+  is for display only: the edit, encoder, delete and audio meter links still follow each service's
+  place in the ensemble.
+- Both tables have a **Type** column (DAB or DAB+). The protection column is headed **EEP/UEP**
+  and shows the configured protection (`UEP 3`, `EEP 3-A`); the Service Manager used to show
+  nothing for UEP. The dashboard now shows each service's **CU**, and its **PTY** and **language**
+  with their names, as the Service Manager does.
 - **Station art in the dashboard's service list**: each service's tile shows its station art in
   place of its number. The tile keeps its look: the theme's gradient as a thin frame and a bevel
   over the picture. Logos of any shape are centred on a dark backing. A service without station art,
@@ -119,6 +129,9 @@ All notable ODCC release changes are documented here.
   add up to more than 864 CU. Greyed out on a primary service that has secondary components.
 
 ### Fixed
+- The dashboard's **Edit** (✎) and **Encoder** (↻) buttons opened the service below the one
+  clicked.
+- The dashboard's column headings drifted to the right of their columns.
 - **Bauer stream key**: the key is now harvested from a playlist, as the old encoder scripts did,
   instead of being the current UNIX time, which Bauer refuses. Each time an encoder with the option
   on starts, `tools/odcc_streamkey.sh -H <harvest URL>` takes the skey from the playlist's stream URL.

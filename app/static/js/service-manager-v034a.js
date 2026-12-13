@@ -81,7 +81,8 @@ function rebuildCard(card,index){
   const all=[...card.children];
   all.forEach(e=>e.classList.add("od34a-hidden"));
 
-  const num=cell("od34a-num"); num.textContent=String(index).padStart(2,"0");
+  // The server's number (8, 8.1, 8.2 for a secondary): see core/service_list.py.
+  const num=cell("od34a-num"); num.textContent=card.dataset.label || String(index).padStart(2,"0");
 
   const svc=cell("od34a-service-cell");
   if(d.logo){d.logo.classList.remove("od34a-hidden");svc.appendChild(d.logo);}
@@ -97,18 +98,23 @@ function rebuildCard(card,index){
   if(d.meter){d.meter.classList.remove("od34a-hidden");vu.appendChild(d.meter);}
   else vu.textContent="—";
 
-  function chip(el,fallback){
-    const c=cell("od34a-chip-cell");
+  function chip(el,fallback,col,value){
+    const c=cell("od34a-chip-cell od34a-col-"+col);
     const b=document.createElement("span");
     b.className="od34a-chip";
-    b.textContent=el ? txt(el).replace(/^.*?\s+(?=\d|[A-Za-z])/,"") : fallback;
+    b.textContent=value!==undefined && value!=="" ? value
+      : (el ? txt(el).replace(/^.*?\s+(?=\d|[A-Za-z])/,"") : fallback);
     c.appendChild(b);return c;
   }
 
-  const bitrate=chip(d.bitrate,"—");
-  const eep=chip(d.eep,"—");
-  const pty=chip(d.pty,"—");
-  const lang=chip(d.lang,"—"); lang.classList.add("od34a-lang-cell");
+  // Values the server put on the card (data-*) come first; the scraped text is the fallback.
+  const ds=card.dataset;
+  const bitrate=chip(d.bitrate,"—","bitrate");
+  const mode=chip(null,"—","mode",ds.mode);
+  if(ds.mode) mode.firstChild.classList.add("od-mode","od-mode-"+(ds.mode==="DAB"?"dab":"dabplus"));
+  const eep=chip(d.eep,"—","protection",ds.protection);
+  const pty=chip(ds.pos ? null : d.pty,"—","pty",ds.pty);
+  const lang=chip(ds.pos ? null : d.lang,"—","lang",ds.lang); lang.classList.add("od34a-lang-cell");
 
   const state=cell("od34a-state");
   if(d.ready){d.ready.classList.remove("od34a-hidden");state.appendChild(d.ready);}
@@ -119,7 +125,7 @@ function rebuildCard(card,index){
     if(el){el.classList.remove("od34a-hidden");actions.appendChild(el);}
   });
 
-  card.append(num,svc,vu,bitrate,eep,pty,lang,state,actions);
+  card.append(num,svc,vu,bitrate,mode,eep,pty,lang,state,actions);
   card.dataset.od34aDone="1";
 }
 
@@ -127,7 +133,7 @@ function makeHeader(list){
   if(document.querySelector(".od34a-table-head")) return;
   const h=document.createElement("div");
   h.className="od34a-table-head";
-  h.innerHTML="<span>#</span><span>Service</span><span>Audio</span><span>Bitrate</span><span>EEP</span><span>PTY</span><span class='od34a-lang-head'>Lang</span><span>Status</span><span>Actions</span>";
+  h.innerHTML="<span>#</span><span>Service</span><span>Audio</span><span>Bitrate</span><span>Type</span><span>EEP/UEP</span><span class='od34a-pty-head'>PTY</span><span class='od34a-lang-head'>Lang</span><span>Status</span><span>Actions</span>";
   list.parentNode.insertBefore(h,list);
 }
 
