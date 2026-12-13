@@ -561,6 +561,17 @@ class SchedulerTests(unittest.TestCase):
         self.assertEqual(self.log().count("cannot drop srv_radio2"), 1)
         self.assertFalse(self.dabmux.inputs["sub_radio2"])           # the rest still works
 
+    def test_old_mux_build_still_starts_the_encoder_on_air(self):
+        # A build without `dropped` never drops a service: it is in the ensemble, so on air its
+        # encoder and input start as usual.
+        self.dabmux.dropped.pop("srv_radio2")
+        self.dabmux.inputs["sub_radio2"] = False
+        self.tick(at(5, 14, 1))
+        self.tick(at(5, 14, 2))
+        self.assertEqual(self.programs["odcc-audioenc-radio2"], "RUNNING")
+        self.assertTrue(self.dabmux.inputs["sub_radio2"])
+        self.assertEqual(self.log().count("cannot restore srv_radio2"), 1)
+
     def test_secondary_component_is_dropped_with_its_comp_block(self):
         services = self.project["multiplexes"][0]["services"]
         services[1]["primary"] = 1                       # Radio 2 becomes a component of Radio 1

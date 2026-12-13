@@ -358,7 +358,9 @@ class Scheduler:
 
     def restore(self, mux, rows, now):
         """ODR-DynamicDabMux only: restore the on-air services that drop while off air. Returns
-        {number: still dropped (True/False), or None if unknown}."""
+        {number: still dropped (True/False), or None if unknown}. Only True holds the encoder and
+        input back: None means the mux couldn't say (a build without `dropped`, which never drops
+        a service), and then the service is in the ensemble."""
         found = {}
         todo = [(n, s) for n, s, on_air in rows if on_air and drops(mux, s)]
         if not todo:
@@ -368,23 +370,28 @@ class Scheduler:
                 for number, service in todo:
                     module = hide_module_name(service)
                     try:
-                        if not rc.service_dropped(module):
-                            found[number] = False
-                            self._drop_log(mux, number, service, False)
-                            continue
-                        found[number] = True
-                        if not self.reconfig.settled(mux, service, now):
-                            continue          # resized first: the next check restores it
+                        dropped = rc.service_dropped(module)
+                    except Exception as e:
+                        found[number] = None
+                        self._drop_error(mux, number, f"restore {module}", e)
+                        continue
+                    found[number] = dropped
+                    if not dropped:
+                        self._drop_log(mux, number, service, False)
+                        continue
+                    if not self.reconfig.settled(mux, service, now):
+                        continue          # resized first: the next check restores it
+                    try:
                         rc.set_service_dropped(module, False)
                         deadline = time.monotonic() + RESTORE_WAIT
                         while rc.service_dropped(module) and time.monotonic() < deadline:
                             time.sleep(RESTORE_POLL)
                         found[number] = rc.service_dropped(module)
-                        if not found[number]:
-                            self._drop_log(mux, number, service, False)
-                    except Exception as e:
-                        found[number] = None
+                    except Exception as e:      # refused: doesn't fit, or an announce pending
                         self._drop_error(mux, number, f"restore {module}", e)
+                        continue
+                    if not found[number]:
+                        self._drop_log(mux, number, service, False)
         except Exception:
             pass       # unreachable: inputs() logs it
         return found
@@ -461,7 +468,7 @@ class Scheduler:
             # the mux has restored it; then the encoder, so audio is coming when the input opens.
             # Off air: the input, then the encoder, then dropped.
             dropped = self.restore(mux, rows, now)
-            waiting = {n for n, _, on_air in rows if on_air and dropped.get(n, False) is not False}
+            waiting = {n for n, _, on_air in rows if on_air and dropped.get(n) is True}
             ready = [r for r in rows if r[0] not in waiting]
             for number, service, on_air in ready:
                 if on_air:
