@@ -241,14 +241,15 @@ def manual_track(index):
         return "", ""
     return str(meta.get("artist") or ""), str(meta.get("title") or "")
 
-def manual_entry(index):
+def manual_entry(index, prefix=""):
+    """The manual now-playing line. Free radiotext is the operator's whole line: no prefix."""
     try:
         meta = json.loads((PADROOT / f"radio{index}" / "metadata.json").read_text(errors="ignore"))
     except Exception:
         return None
     if str(meta.get("radiotext") or "").strip():
         return now_playing_entry(text=meta["radiotext"])
-    return now_playing_entry(meta.get("artist", ""), meta.get("title", ""))
+    return now_playing_entry(meta.get("artist", ""), meta.get("title", ""), prefix=prefix)
 
 # --------------------------------------------------------------------------
 # Background sources
@@ -334,10 +335,10 @@ class Engine:
             p = self.pollers[key] = Poller(key, fn, args, interval, stale_after)
         return p
 
-    def now_playing(self, index, service, mode, mono, used):
+    def now_playing(self, index, service, mode, mono, used, prefix=""):
         if mode == "MANUAL":
             self.np_good.pop(index, None)
-            return manual_entry(index)
+            return manual_entry(index, prefix)
         name, url = service_name(service, index), source_url(service)
         p = self.poller(f"radio{index} icy", icy_job,
                         (index, name, url, self.harvest if uses_stream_key(service) else None),
@@ -347,7 +348,7 @@ class Engine:
             self.icy[index] = result
             if result.get("ok"):
                 entry = now_playing_entry(result.get("artist", ""), result.get("title", ""),
-                                          result.get("display", ""))
+                                          result.get("display", ""), prefix)
                 old = self.np_good.get(index, (None, 0))[0]
                 if entry and entry != old:
                     log(f"radio{index} {name}: {entry.text}")
@@ -400,7 +401,7 @@ class Engine:
             d = PADROOT / f"radio{index}"
             cfg = station_settings(service, self.central)
             mode = mode_for(index)
-            np_entry = self.now_playing(index, service, mode, mono, used)
+            np_entry = self.now_playing(index, service, mode, mono, used, cfg["now_playing_prefix"])
             self.update_album_art(index, service, mode, np_entry)
             slots = [Entry(t) for t in cfg["lines"]] + self.shared_slots(cfg, mono, used)
             st = self.rotation.setdefault(index, RotationState(last_switch=mono))

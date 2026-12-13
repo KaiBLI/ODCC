@@ -2,7 +2,8 @@
 
 Each station rotates through a set of lines:
   * now playing: the stream's ICY title in AUTO mode, the manual text in MANUAL mode
-    (with DL+ artist/title tags when both are known),
+    (with DL+ artist/title tags when both are known), after an optional prefix such as
+    "Now playing:",
   * its own custom lines,
   * a date/time + weather line from a central weather location,
   * the top N headlines of each central RSS/Atom feed assigned to it.
@@ -35,12 +36,14 @@ DEFAULT_WC_TEMPLATE = "{date} {time} {tz} | {temp}{unit} {conditions}"
 DEFAULT_WC_FALLBACK = "{date} {time} {tz}"
 DEFAULT_FEED_PREFIX = "News: "
 NOW_PLAYING_MODES = ("rotate", "priority", "off")
+NOW_PLAYING_PREFIX_MAX = 40
 STATION_DEFAULTS = {
     "rotate_interval": 30,
     "lines": [],
     "top_of_hour_text": "",
     "top_of_hour_duration": 120,
     "now_playing": "rotate",
+    "now_playing_prefix": "",
     "weather": "",
     "feeds": [],
 }
@@ -88,18 +91,23 @@ def fit_dls(text: str, limit: int = DLS_MAX) -> str:
     return cut.rstrip(" ,;:-") + "..."
 
 
-def now_playing_entry(artist: str = "", title: str = "", text: str = "") -> Entry | None:
-    """'Artist - Title' with DL+ artist/title tags, or free text without tags."""
+def now_playing_entry(artist: str = "", title: str = "", text: str = "",
+                      prefix: str = "") -> Entry | None:
+    """'Artist - Title' with DL+ artist/title tags, or free text without tags. A prefix
+    ("Now playing:") goes in front, followed by one space; the DL+ tags still mark just the
+    artist and the title."""
     artist, title = " ".join((artist or "").split()), " ".join((title or "").split())
+    lead = " ".join((prefix or "").split())
+    lead = lead + " " if lead else ""
     if artist and title:
-        full = f"{artist} - {title}"
+        full = f"{lead}{artist} - {title}"
         if len(full) <= DLS_MAX:
-            start = len(artist) + 3
-            return Entry(full, (f"{DLP_ITEM_ARTIST} 0 {len(artist) - 1}",
+            start = len(lead) + len(artist) + 3
+            return Entry(full, (f"{DLP_ITEM_ARTIST} {len(lead)} {len(artist) - 1}",
                                 f"{DLP_ITEM_TITLE} {start} {len(title) - 1}"))
         return Entry(fit_dls(full))
-    text = fit_dls(text or title or artist)
-    return Entry(text) if text else None
+    body = " ".join((text or title or artist or "").split())
+    return Entry(fit_dls(lead + body)) if body else None
 
 
 # --------------------------------------------------------------------------
@@ -225,6 +233,10 @@ def normalize_station(raw, central: dict, strict: bool = True) -> dict:
     if np not in NOW_PLAYING_MODES:
         raise ValueError("now playing must be rotate, priority or off")
     out["now_playing"] = np
+    prefix = " ".join(str(raw.get("now_playing_prefix") or "").split())
+    if len(prefix) > NOW_PLAYING_PREFIX_MAX:
+        raise ValueError(f"now playing prefix is {len(prefix)} characters, at most {NOW_PLAYING_PREFIX_MAX}")
+    out["now_playing_prefix"] = prefix
 
     weather_ids = {w["id"] for w in central.get("weather", [])}
     wid = str(raw.get("weather") or "")

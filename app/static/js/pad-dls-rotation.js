@@ -104,6 +104,7 @@ window.padDlsEdit=async function(id){
       <option value="rotate"${st.now_playing==="rotate"?" selected":""}>One slot in the rotation</option>
       <option value="priority"${st.now_playing==="priority"?" selected":""}>Always on while available</option>
       <option value="off"${st.now_playing==="off"?" selected":""}>Off</option></select></label>
+    <label>Now playing prefix<input name="now_playing_prefix" maxlength="40" placeholder="e.g. Now playing:" title="Shown before the artist and song, followed by a space. Empty = none." value="${esc(st.now_playing_prefix||"")}"></label>
   </div>
   <label>Custom lines (one per line)<textarea name="lines" rows="5">${esc(st.lines.join("\n"))}</textarea><span class="dlsr-count"></span></label>
   <label>Weather / clock<select name="weather"><option value="">None</option>${cfg.central.weather.map(w=>
@@ -126,6 +127,7 @@ window.padDlsEdit=async function(id){
     const body={
       rotate_interval:Number(f.elements.rotate_interval.value),
       now_playing:f.elements.now_playing.value,
+      now_playing_prefix:f.elements.now_playing_prefix.value.trim(),
       lines:ta.value.split("\n").map(x=>x.trim()).filter(Boolean),
       weather:f.elements.weather.value,
       feeds:[...d.querySelectorAll(".dlsr-feedpick")].filter(r=>r.querySelector("input[type=checkbox]").checked)

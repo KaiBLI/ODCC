@@ -41,6 +41,16 @@ class EntryTests(unittest.TestCase):
         self.assertEqual((e.text, e.tags, e.render()), ("The Breakfast Show", (), "The Breakfast Show\n"))
         self.assertIsNone(dr.now_playing_entry())
 
+    def test_prefix_goes_first_and_shifts_the_tags(self):
+        e = dr.now_playing_entry("Michael Jackson", "Thriller", prefix="  Now  playing: ")
+        self.assertEqual(e.text, "Now playing: Michael Jackson - Thriller")
+        self.assertEqual(e.tags, ("4 13 14", "1 31 7"))
+        self.assertEqual(e.text[13:13 + 15], "Michael Jackson")
+        self.assertEqual(e.text[31:31 + 8], "Thriller")
+        e = dr.now_playing_entry(text="Breakfast Show", prefix="On air:")
+        self.assertEqual((e.text, e.tags), ("On air: Breakfast Show", ()))
+        self.assertIsNone(dr.now_playing_entry(prefix="On air:"))      # nothing playing: no line
+
     def test_too_long_is_trimmed_without_tags(self):
         e = dr.now_playing_entry("A" * 70, "B" * 70)
         self.assertLessEqual(len(e.text), dr.DLS_MAX)
@@ -82,6 +92,14 @@ class SettingsTests(unittest.TestCase):
         # The engine (non-strict) drops references to removed sources instead.
         s = dr.normalize_station({"weather": "gone", "feeds": [{"id": "gone"}]}, c, strict=False)
         self.assertEqual((s["weather"], s["feeds"]), ("", []))
+
+    def test_now_playing_prefix_setting(self):
+        c = {"feeds": [], "weather": []}
+        self.assertEqual(dr.normalize_station({}, c)["now_playing_prefix"], "")
+        self.assertEqual(dr.normalize_station({"now_playing_prefix": " Now   playing: "}, c)
+                         ["now_playing_prefix"], "Now playing:")
+        with self.assertRaises(ValueError):
+            dr.normalize_station({"now_playing_prefix": "x" * 41}, c)
 
     def test_service_without_settings_gets_defaults(self):
         self.assertEqual(dr.station_settings({}, {"feeds": [], "weather": []}), dr.STATION_DEFAULTS)
@@ -195,6 +213,20 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(self.dls(), "Line A\n")
         state = json.loads((self.project.parent / "state.json").read_text())
         self.assertEqual(state["services"][0]["on_air"], "Line A")
+
+    def test_prefix_on_manual_artist_title_but_not_free_radiotext(self):
+        data = json.loads(self.project.read_text())
+        data["multiplexes"][0]["services"][0]["dls"]["now_playing_prefix"] = "Now playing:"
+        self.project.write_text(json.dumps(data))
+        self.engine.tick()
+        self.assertIn("DL_PLUS_TAG=4 13 4", self.dls())
+        self.assertTrue(self.dls().endswith("Now playing: Queen - Bicycle\n"))
+        (self.pad / "radio1" / "metadata.json").write_text(json.dumps({"radiotext": "Live from the studio"}))
+        self.clock[0] += 31
+        self.engine.tick()       # the custom line
+        self.clock[0] += 31
+        self.engine.tick()       # now playing again
+        self.assertEqual(self.dls(), "Live from the studio\n")
 
     def test_auto_station_does_not_fetch_in_manual_mode(self):
         self.engine.tick()

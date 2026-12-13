@@ -5,6 +5,11 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Now playing prefix** in each station's DLS rotation (PAD / SLS page): text such as
+  `Now playing:` shown before the artist and song, followed by a space, up to 40 characters. The
+  DL Plus artist and title tags still mark only the artist and the title. It applies to the stream's
+  title and to a manual artist and title, but not to manual free text, which is shown as typed.
+  The song history and album art lookup are unaffected.
 - **Album art** on the PAD / SLS page. Each station has two switches: **Look up album art** and
   **Add to slideshow**. odcc-metadata-engine looks up the cover of each song as its artist and title
   change (only those two are sent), from the source chosen on the page: iTunes Search (default), Deezer,
