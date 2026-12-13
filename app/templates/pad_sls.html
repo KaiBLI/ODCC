@@ -4,6 +4,7 @@
 {% block header %}PAD / DLS / SLS Manager{% endblock %}
 {% block subtitle %}{{ mux.label }} · Dynamic Label · DL+ · station logo · MOT Slideshow{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="/static/css/pad-album-art.css?v=1">
 <section class="pad-dashboard-wrap">
   <div class="panel pad-summary">
     <div class="panel-head"><h2>PAD Overview · {{ mux.label }}</h2><span class="tag orange">LIVE</span></div>
@@ -14,11 +15,21 @@
       <div><span>PAD running</span><b id="pad-running">0</b></div>
     </div>
   </div>
+  <div class="panel pad-art-source">
+    <div class="panel-head"><h2>Album art</h2></div>
+    <label class="pad-art-source-row">Look album art up on
+      <select id="pad-art-provider" disabled><option>Loading…</option></select>
+      <span id="pad-art-saved" class="pad-art-status"></span>
+    </label>
+    <p class="pad-help">Switched on per station below. ODCC looks up the cover of each song as its artist and title
+      change; only the artist and title are sent. The old song's cover goes off air at once, and a song with no
+      cover found shows none. Station art is separate and stays in the slideshow.</p>
+  </div>
   <div id="pad-services" class="pad-service-grid"></div>
   <div id="dls-sources" class="panel dlsr-panel"></div>
 </section>
 <link rel="stylesheet" href="/static/css/pad-dls-rotation.css?v=1">
 <script src="/static/js/pad-dls-rotation.js?v=2"></script>
 <script>window.PAD_MUX = {{ mux.id|tojson }};</script>
-<script src="/static/js/pad-sls-dashboard.js?v=021-mux"></script>
+<script src="/static/js/pad-sls-dashboard.js?v=022-art"></script>
 {% endblock %}
