@@ -100,6 +100,20 @@ function display(s){
   return {artist:"",title:"Waiting for metadata..."};
 }
 
+// The song's album art when the station found it (odcc-metadata-engine removes the cover as
+// soon as the song changes, so a "found" cover is the one on air); otherwise the station logo.
+// Over a cover, the station logo stays as a small badge in the corner.
+function artwork(s){
+  const art=s.album_art||{};
+  const logo=s.logo_data ? `<img src="${s.logo_data}" alt="">` : "";
+  if(art.url && art.status==="found"){
+    return `<div class="od39b-logo od39b-has-cover"><img class="od39b-cover" src="${esc(art.url)}" alt="Album art"`+
+      ` onerror="this.parentNode.classList.remove('od39b-has-cover');this.remove()">`+
+      (logo ? `<span class="od39b-badge">${logo}</span>` : "")+`</div>`;
+  }
+  return `<div class="od39b-logo">${logo || "<span>♪</span>"}</div>`;
+}
+
 function render(){
   const mount=ensureMount();
   if(!mount || !services.length) return;
@@ -115,9 +129,7 @@ function render(){
       <span class="od39b-count">${pos+1} / ${services.length}</span>
     </div>
     <div class="od39b-body">
-      <div class="od39b-logo">
-        ${s.logo_data ? `<img src="${s.logo_data}" alt="">` : `<span>♪</span>`}
-      </div>
+      ${artwork(s)}
       <div class="od39b-info">
         <div class="od39b-service">${esc(s.name || ("Radio "+index))}</div>
         <div class="od39b-title">${esc(np.title)}</div>

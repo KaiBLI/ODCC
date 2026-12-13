@@ -15,3 +15,12 @@
 .od39b-dot{width:7px;height:7px;border-radius:50%}.od39b-dot.ok{background:#4ee36b}.od39b-dot.bad{background:#ff5252}
 .od39b-meta{margin-left:auto}.oktxt{color:#4ee36b}.badtxt{color:#ff5f5f}
 .od39b-nowplaying-mount *{box-sizing:border-box}
+
+/* Album art (with the station logo as a corner badge); see artwork() in the script. */
+.od39b-logo{position:relative;flex:0 0 auto}
+.od39b-logo.od39b-has-cover img.od39b-cover{object-fit:cover}
+.od39b-badge{position:absolute;right:3px;bottom:3px;width:22px;height:22px;border-radius:4px;overflow:hidden;
+  background:#0c1216;border:1px solid rgba(255,255,255,.35);box-shadow:0 1px 3px rgba(0,0,0,.6);display:flex!important}
+.od39b-logo .od39b-badge img{width:100%;height:100%;object-fit:contain}
+/* The cover failed to load: the logo takes the whole box again. */
+.od39b-logo:not(.od39b-has-cover) .od39b-badge{position:static;width:100%;height:100%;border:0;box-shadow:none;background:none}

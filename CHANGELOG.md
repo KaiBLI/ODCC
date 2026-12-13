@@ -5,6 +5,9 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- The dashboard's **Now Playing** card shows the song's **album art** when the station found it
+  (album art lookup on, on the PAD / SLS page), with the station logo as a small badge in the
+  corner. Otherwise, or if the cover can't be loaded, it shows the station logo as before.
 - **Service tables** (dashboard and Service Manager): secondary components are listed under their
   primary service and numbered from it. The 8th primary service is **8**, or **8.1** once it has a
   secondary component, which is **8.2** (then 8.3 and so on). Primary services are numbered without
