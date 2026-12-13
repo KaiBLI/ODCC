@@ -129,6 +129,9 @@ All notable ODCC release changes are documented here.
   add up to more than 864 CU. Greyed out on a primary service that has secondary components.
 
 ### Fixed
+- Updating ODCC (`install.sh`, and so a redeploy) no longer deletes what ODCC saves in its `config/`
+  folder: the uploaded **logo** and **theme** (`config/branding/`) and the **audio gains**
+  (`config/audio-gain.json`) were lost on every update. The whole folder is now kept.
 - The dashboard's **Edit** (✎) and **Encoder** (↻) buttons opened the service below the one
   clicked.
 - The dashboard's column headings drifted to the right of their columns.
