@@ -58,7 +58,7 @@
 <link rel="stylesheet" href="/static/css/avt-vu-meters-v042a.css?v=042a">
 <link rel="stylesheet" href="/static/css/audio-limiter-toggle-v042c.css?v=042c">
 <link rel="stylesheet" href="/static/css/service-station-art.css?v=1">
-<link rel="stylesheet" href="/static/css/service-tables.css?v=1">
+<link rel="stylesheet" href="/static/css/service-tables.css?v=2">
 {% set _theme_css = theme_css() %}{% if _theme_css %}<style id="odcc-theme">{{ _theme_css|safe }}</style>{% endif %}
 </head>
 <body>
@@ -126,7 +126,7 @@
   <script src="/static/js/services-audioenc-number-ready-v031f.js?v=031f-en-rows"></script>
   <script src="/static/js/pro-interface-v033.js?v=033-theme"></script>
   <script src="/static/js/stereo-vu-v033a.js?v=033a"></script>
-  <script src="/static/js/service-manager-v034a.js?v=034a-sc-rows"></script>
+  <script src="/static/js/service-manager-v034a.js?v=034a-sc-rows-sid"></script>
   <script src="/static/js/service-names-bitrate-v034b.js?v=034b-rows"></script>
   <script>window.ODCC_LANGUAGES = {{ languages|tojson }};</script>
   <script>window.ODCC_MUX = {{ (mux.id if mux is defined and mux else "")|tojson }};</script>

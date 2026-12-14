@@ -5,6 +5,10 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- The **Service Manager** table has a **Service ID** column, next to the service name, as on the
+  dashboard (a dash for a secondary component, which shares its primary's ID). The line under
+  the name shows the short label. To make room, the audio meter and the PTY / language chips
+  fit their columns; below 1500px wide the Language column is left out.
 - **Swap artist and title**: a per-station checkbox in the DLS rotation settings (PAD / SLS page)
   for streams whose song info reads `Title - Artist`. The engine swaps the two as it reads the
   stream, so the DLS text, DL+ tags, album art lookups and Now Playing history all get them the

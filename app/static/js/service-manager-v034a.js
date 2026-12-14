@@ -90,7 +90,8 @@ function rebuildCard(card,index){
   const nb=document.createElement("b");
   nb.textContent=d.name ? txt(d.name) : "Service "+index;
   const ns=document.createElement("span");
-  ns.textContent=d.role ? txt(d.role) : (d.sid ? txt(d.sid) : "");
+  // The service ID has its own column; the plain line under the name is the short label.
+  ns.textContent=d.role ? txt(d.role) : ("sid" in card.dataset ? card.dataset.shortlabel || "" : (d.sid ? txt(d.sid) : ""));
   serviceText.append(nb,ns);
   svc.appendChild(serviceText);
 
@@ -109,6 +110,8 @@ function rebuildCard(card,index){
 
   // Values the server put on the card (data-*) come first; the scraped text is the fallback.
   const ds=card.dataset;
+  // A secondary component shares its primary's service ID: a dash, as on the dashboard.
+  const sid=chip(null,"—","sid",ds.sid);
   const bitrate=chip(d.bitrate,"—","bitrate");
   const mode=chip(null,"—","mode",ds.mode);
   if(ds.mode) mode.firstChild.classList.add("od-mode","od-mode-"+(ds.mode==="DAB"?"dab":"dabplus"));
@@ -125,7 +128,7 @@ function rebuildCard(card,index){
     if(el){el.classList.remove("od34a-hidden");actions.appendChild(el);}
   });
 
-  card.append(num,svc,vu,bitrate,mode,eep,pty,lang,state,actions);
+  card.append(num,svc,sid,vu,bitrate,mode,eep,pty,lang,state,actions);
   card.dataset.od34aDone="1";
 }
 
@@ -133,7 +136,7 @@ function makeHeader(list){
   if(document.querySelector(".od34a-table-head")) return;
   const h=document.createElement("div");
   h.className="od34a-table-head";
-  h.innerHTML="<span>#</span><span>Service</span><span>Audio</span><span>Bitrate</span><span>Type</span><span>EEP/UEP</span><span class='od34a-pty-head'>PTY</span><span class='od34a-lang-head'>Lang</span><span>Status</span><span>Actions</span>";
+  h.innerHTML="<span>#</span><span>Service</span><span class='od34a-sid-head'>Service ID</span><span>Audio</span><span>Bitrate</span><span>Type</span><span>EEP/UEP</span><span class='od34a-pty-head'>PTY</span><span class='od34a-lang-head'>Lang</span><span>Status</span><span>Actions</span>";
   list.parentNode.insertBefore(h,list);
 }
 

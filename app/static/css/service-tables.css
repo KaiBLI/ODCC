@@ -25,9 +25,26 @@
 .od33-service-name>div:last-child>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .od33-service-row.od-secondary .od33-service-name>div:last-child>span{color:#8fa3b1}
 
-/* Service Manager: # | Service | Audio | Bitrate | Type | EEP/UEP | PTY / Genre | Language | Status | Actions */
+/* Service Manager: # | Service | Service ID | Audio | Bitrate | Type | EEP/UEP | PTY / Genre | Language | Status | Actions */
 body.od34a-services.od34c-services .od34a-table-head,
 body.od34a-services.od34c-services .service-card,
 body.od34a-services.od34c-services .service-row{
-  grid-template-columns:50px minmax(150px,1.4fr) minmax(262px,1.3fr) 82px 58px 74px 132px 118px 88px 112px!important}
+  grid-template-columns:50px minmax(130px,1.2fr) 74px minmax(220px,1.2fr) 70px 52px 72px 128px 110px 84px 112px!important}
+/* The Service ID column took its room from the meter and the PTY / language chips: they fit their
+   columns now, instead of the older fixed minimums (260px meter, 135px / 120px chips). */
+body.od34a-services .od34a-vu-cell .service-audio-meter{
+  width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box}
+body.od34c-services .od34a-chip.od34c-pty,
+body.od34c-services .od34a-chip.od34c-lang{min-width:0!important;width:100%;box-sizing:border-box;overflow:hidden}
+body.od34a-services .od34a-col-sid .od34a-chip{font-family:ui-monospace,Consolas,monospace;letter-spacing:.02em}
 body.od34a-services .od34a-col-mode .od34a-chip.od-mode{padding:3px 7px}
+body.od34a-services .od34a-vu-cell .led-segments i{min-width:2px}
+@media (max-width:1500px){
+  /* Narrower screens: no Language column (its name is on the edit page), a narrower meter. */
+  body.od34a-services.od34c-services .od34a-table-head,
+  body.od34a-services.od34c-services .service-card,
+  body.od34a-services.od34c-services .service-row{
+    grid-template-columns:46px minmax(100px,1.2fr) 74px minmax(196px,1.2fr) 66px 52px 72px 108px 84px 112px!important}
+  body.od34a-services .od34a-lang-head,
+  body.od34a-services .od34a-lang-cell{display:none!important}
+}

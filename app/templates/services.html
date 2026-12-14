@@ -23,6 +23,7 @@
     <article class="service-card service-card-pro{% if secondary %} od-secondary{% endif %}"
       data-pos="{{ r.pos }}" data-pos0="{{ r.pos0 }}" data-label="{{ r.label }}" data-mode="{{ r.mode }}"
       data-protection="{{ r.protection }}" data-cu="{{ r.cu }}"
+      data-sid="{{ '' if secondary else s.service_id }}" data-shortlabel="{{ s.shortlabel or '' }}"
       data-pty="{{ r.pty if r.pty is not none else '' }}" data-pty-name="{{ r.pty_name }}"
       data-lang="{{ r.language if r.language is not none else '' }}" data-lang-name="{{ r.language_name }}">
       <div class="service-card-logo">{{ r.label }}</div>
