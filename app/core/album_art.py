@@ -223,6 +223,7 @@ class _Station:
         self.artist = self.title = ""
         self.future = None
         self.slide = None       # the slide's bytes, while there is a cover
+        self.status = ""        # the album.json status of this song's lookup
 
 
 class Tracker:
@@ -306,7 +307,15 @@ class Tracker:
         elif path.exists():
             images.remove(path)
 
+    def has_art(self, number):
+        """True when a cover was found for the song the station is playing now."""
+        st = self.stations.get(number)
+        return st is not None and st.key not in (None, "start") and st.status == "found"
+
     def _state(self, number, status, artist, title, provider_name, error=""):
+        st = self.stations.get(number)
+        if st is not None:
+            st.status = status
         state = {"status": status, "artist": artist or "", "title": title or "",
                  "provider": provider_name, "at": int(time.time())}
         if error:

@@ -45,6 +45,7 @@ STATION_DEFAULTS = {
     "now_playing": "rotate",
     "now_playing_prefix": "",
     "swap_artist_title": False,
+    "now_playing_needs_art": False,
     "weather": "",
     "feeds": [],
 }
@@ -240,6 +241,9 @@ def normalize_station(raw, central: dict, strict: bool = True) -> dict:
     out["now_playing_prefix"] = prefix
     # For streams whose ICY title reads "Title - Artist" instead of "Artist - Title".
     out["swap_artist_title"] = bool(raw.get("swap_artist_title", False))
+    # Show the stream's song only once album art was found for it: a found cover means
+    # the title is a real song, not a programme name or an advert.
+    out["now_playing_needs_art"] = bool(raw.get("now_playing_needs_art", False))
 
     weather_ids = {w["id"] for w in central.get("weather", [])}
     wid = str(raw.get("weather") or "")

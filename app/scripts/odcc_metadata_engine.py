@@ -416,6 +416,8 @@ class Engine:
             np_entry = self.now_playing(index, service, mode, mono, used, cfg["now_playing_prefix"],
                                         cfg["swap_artist_title"])
             self.update_album_art(index, service, mode, np_entry)
+            if cfg["now_playing_needs_art"] and mode != "MANUAL" and not self.album_art.has_art(index):
+                np_entry = None     # no cover (yet) for this song: keep it off the DLS
             slots = [Entry(t) for t in cfg["lines"]] + self.shared_slots(cfg, mono, used)
             st = self.rotation.setdefault(index, RotationState(last_switch=mono))
             entry = pick_entry(cfg, st, now, mono, np_entry, slots)

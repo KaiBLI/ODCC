@@ -106,6 +106,11 @@ class SettingsTests(unittest.TestCase):
         self.assertIs(dr.normalize_station({}, c)["swap_artist_title"], False)
         self.assertIs(dr.normalize_station({"swap_artist_title": True}, c)["swap_artist_title"], True)
 
+    def test_now_playing_needs_art_setting(self):
+        c = {"feeds": [], "weather": []}
+        self.assertIs(dr.normalize_station({}, c)["now_playing_needs_art"], False)
+        self.assertIs(dr.normalize_station({"now_playing_needs_art": 1}, c)["now_playing_needs_art"], True)
+
     def test_service_without_settings_gets_defaults(self):
         self.assertEqual(dr.station_settings({}, {"feeds": [], "weather": []}), dr.STATION_DEFAULTS)
 

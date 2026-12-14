@@ -120,6 +120,20 @@ class TrackerTests(Base):
         self.assertIn("network down", self.state()["error"])
         self.assertFalse(album_art.slide_path(1).exists())
 
+    def test_has_art_only_for_the_song_playing_now(self):
+        t = self.tracker()
+        self.assertFalse(t.has_art(1))
+        t.update(1, ON, "itunes", "Queen", "Bicycle")
+        self.assertTrue(t.has_art(1))
+        t.update(1, ON, "itunes", "Nobody", "Unknown Song")
+        self.assertFalse(t.has_art(1))
+        t.update(1, ON, "itunes", "", "The Breakfast Show")
+        self.assertFalse(t.has_art(1))
+        t.update(1, ON, "itunes", "Queen", "Bicycle")       # from the cache
+        self.assertTrue(t.has_art(1))
+        t.update(1, {"lookup": False, "slideshow": False}, "itunes", "Queen", "Bicycle")
+        self.assertFalse(t.has_art(1))
+
     def test_first_update_clears_a_leftover_slide(self):
         album_art.slide_path(1).write_bytes(b"OLD")
         self.tracker().update(1, ON, "itunes", "", "")
@@ -230,6 +244,39 @@ class EngineTests(Base):
         engine.tick()
         self.assertEqual(self.calls, [("deezer", "Queen", "Bicycle")])
         self.assertEqual(album_art.slide_path(1).read_bytes(), b"jpeg:320x240:box:COVER")
+
+    def test_now_playing_waits_for_album_art_when_asked(self):
+        project = self.root / "project.json"
+        project.write_text(json.dumps({"multiplexes": [{"id": "a", "services": [
+            {"name": "One", "number": 1, "encoder": {"source_url": "http://stream"},
+             "sls": {"album_art": True},
+             "dls": {"now_playing": "priority", "now_playing_needs_art": True, "lines": ["Line A"]}}]}]}))
+        (self.root / "radio1" / "metadata_mode.txt").write_text("AUTO\n")
+        for p in (mock.patch.object(engine_mod, "PADROOT", self.root),
+                  mock.patch.object(engine_mod, "PROJECT", project),
+                  mock.patch.object(engine_mod, "STATE", self.root / "state.json"),
+                  mock.patch.object(engine_mod, "LOG", self.root / "engine.log"),
+                  mock.patch.object(engine_mod, "record_history")):
+            p.start()
+            self.addCleanup(p.stop)
+        engine = engine_mod.Engine()
+        engine.pool.shutdown()
+        engine.pool = Sync()
+        engine.album_art = album_art.Tracker(engine.pool, lookup=self.lookup)
+        dls = self.root / "radio1" / "dls.txt"
+
+        def play(streamtitle):
+            icy = engine_mod.classify_streamtitle(streamtitle)
+            with mock.patch.object(engine_mod, "fetch_icy", return_value=icy):
+                for p in engine.pollers.values():
+                    p.next_due = 0          # fetch again now
+                engine.tick()               # fetches the title
+                engine.tick()               # takes it up
+            return dls.read_text()
+
+        self.assertTrue(play("Queen - Bicycle").endswith("Queen - Bicycle\n"))
+        self.assertEqual(play("Nobody - Unknown Song"), "Line A\n")
+        self.assertEqual(play("The Breakfast Show"), "Line A\n")
 
 
 if __name__ == "__main__":

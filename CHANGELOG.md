@@ -10,6 +10,11 @@ All notable ODCC release changes are documented here.
   stream, so the DLS text, DL+ tags, album art lookups and Now Playing history all get them the
   right way round. Free text with no ` - ` in it is left alone, and stations in MANUAL mode are
   not affected.
+- **Only show now playing when album art was found**: a per-station checkbox in the DLS rotation
+  settings. The stream's song goes on the DLS only once album art was found for it, so programme
+  names, adverts and other non-music titles stay off. Until then (and while the lookup runs) the
+  station's other DLS lines rotate as usual. Needs album art lookup on for the station; MANUAL
+  mode is not affected.
 - The dashboard's **Now Playing** card shows the song's **album art** when the station found it
   (album art lookup on, on the PAD / SLS page), with the station logo as a small badge in the
   corner. Otherwise, or if the cover can't be loaded, it shows the station logo as before.
