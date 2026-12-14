@@ -106,6 +106,7 @@ window.padDlsEdit=async function(id){
       <option value="off"${st.now_playing==="off"?" selected":""}>Off</option></select></label>
     <label>Now playing prefix<input name="now_playing_prefix" maxlength="40" placeholder="e.g. Now playing:" title="Shown before the artist and song, followed by a space. Empty = none." value="${esc(st.now_playing_prefix||"")}"></label>
   </div>
+  <label class="dlsr-chk" title="For streams whose song info reads Title - Artist. Fixes the DLS text, DL+ tags, album art lookups and history."><input type="checkbox" name="swap_artist_title"${st.swap_artist_title?" checked":""}> Swap artist and title (this stream sends Title - Artist)</label>
   <label>Custom lines (one per line)<textarea name="lines" rows="5">${esc(st.lines.join("\n"))}</textarea><span class="dlsr-count"></span></label>
   <label>Weather / clock<select name="weather"><option value="">None</option>${cfg.central.weather.map(w=>
     `<option value="${esc(w.id)}"${w.id===st.weather?" selected":""}>${esc(w.name)}</option>`).join("")}</select></label>
@@ -128,6 +129,7 @@ window.padDlsEdit=async function(id){
       rotate_interval:Number(f.elements.rotate_interval.value),
       now_playing:f.elements.now_playing.value,
       now_playing_prefix:f.elements.now_playing_prefix.value.trim(),
+      swap_artist_title:f.elements.swap_artist_title.checked,
       lines:ta.value.split("\n").map(x=>x.trim()).filter(Boolean),
       weather:f.elements.weather.value,
       feeds:[...d.querySelectorAll(".dlsr-feedpick")].filter(r=>r.querySelector("input[type=checkbox]").checked)

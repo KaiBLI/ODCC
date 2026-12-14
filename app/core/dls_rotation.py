@@ -44,6 +44,7 @@ STATION_DEFAULTS = {
     "top_of_hour_duration": 120,
     "now_playing": "rotate",
     "now_playing_prefix": "",
+    "swap_artist_title": False,
     "weather": "",
     "feeds": [],
 }
@@ -237,6 +238,8 @@ def normalize_station(raw, central: dict, strict: bool = True) -> dict:
     if len(prefix) > NOW_PLAYING_PREFIX_MAX:
         raise ValueError(f"now playing prefix is {len(prefix)} characters, at most {NOW_PLAYING_PREFIX_MAX}")
     out["now_playing_prefix"] = prefix
+    # For streams whose ICY title reads "Title - Artist" instead of "Artist - Title".
+    out["swap_artist_title"] = bool(raw.get("swap_artist_title", False))
 
     weather_ids = {w["id"] for w in central.get("weather", [])}
     wid = str(raw.get("weather") or "")

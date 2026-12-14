@@ -5,6 +5,11 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Swap artist and title**: a per-station checkbox in the DLS rotation settings (PAD / SLS page)
+  for streams whose song info reads `Title - Artist`. The engine swaps the two as it reads the
+  stream, so the DLS text, DL+ tags, album art lookups and Now Playing history all get them the
+  right way round. Free text with no ` - ` in it is left alone, and stations in MANUAL mode are
+  not affected.
 - The dashboard's **Now Playing** card shows the song's **album art** when the station found it
   (album art lookup on, on the PAD / SLS page), with the station logo as a small badge in the
   corner. Otherwise, or if the cover can't be loaded, it shows the station logo as before.

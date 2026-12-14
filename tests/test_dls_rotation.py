@@ -101,6 +101,11 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dr.normalize_station({"now_playing_prefix": "x" * 41}, c)
 
+    def test_swap_artist_title_setting(self):
+        c = {"feeds": [], "weather": []}
+        self.assertIs(dr.normalize_station({}, c)["swap_artist_title"], False)
+        self.assertIs(dr.normalize_station({"swap_artist_title": True}, c)["swap_artist_title"], True)
+
     def test_service_without_settings_gets_defaults(self):
         self.assertEqual(dr.station_settings({}, {"feeds": [], "weather": []}), dr.STATION_DEFAULTS)
 
@@ -227,6 +232,31 @@ class EngineTests(unittest.TestCase):
         self.clock[0] += 31
         self.engine.tick()       # now playing again
         self.assertEqual(self.dls(), "Live from the studio\n")
+
+    def test_swap_artist_title_on_an_auto_station(self):
+        """A stream that sends "Title - Artist": the swap fixes the record, DLS and DL+ tags."""
+        data = json.loads(self.project.read_text())
+        data["multiplexes"][0]["services"][0]["dls"].update(
+            {"swap_artist_title": True, "now_playing": "priority"})
+        self.project.write_text(json.dumps(data))
+        (self.pad / "radio1" / "metadata_mode.txt").write_text("AUTO\n")
+        icy = engine_mod.classify_streamtitle("Bohemian Rhapsody - Queen")
+        with mock.patch.object(engine_mod, "fetch_icy", return_value=icy), \
+             mock.patch.object(engine_mod, "record_history") as history:
+            self.engine.tick()                 # starts the fetch
+            self.engine.pollers["radio1 icy"].future.result(timeout=5)
+            self.engine.tick()                 # picks up the result
+        history.assert_called_once_with(1, "Queen", "Bohemian Rhapsody")
+        self.assertIn("DL_PLUS_TAG=4 0 4", self.dls())
+        self.assertTrue(self.dls().endswith("Queen - Bohemian Rhapsody\n"))
+        auto = json.loads((self.pad / "radio1" / "auto_metadata.json").read_text())
+        self.assertEqual((auto["artist"], auto["title"], auto["swapped"]), ("Queen", "Bohemian Rhapsody", True))
+        self.assertEqual(self.engine.np_track[1], ("Queen", "Bohemian Rhapsody"))
+
+    def test_swap_leaves_free_text_alone(self):
+        text = engine_mod.classify_streamtitle("Live from the studio")
+        self.assertEqual(engine_mod.swap_artist_title(text), text)
+        self.assertEqual(engine_mod.swap_artist_title({"ok": False}), {"ok": False})
 
     def test_auto_station_does_not_fetch_in_manual_mode(self):
         self.engine.tick()

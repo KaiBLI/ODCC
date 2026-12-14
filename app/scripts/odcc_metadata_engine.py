@@ -135,6 +135,14 @@ def classify_streamtitle(value):
         "display": value,
     }
 
+def swap_artist_title(result):
+    """For a stream that sends "Title - Artist": the same result with the two swapped."""
+    if not result.get("ok") or result.get("kind") != "artist_title":
+        return result
+    artist, title = result["title"], result["artist"]
+    return {**result, "artist": artist, "title": title, "display": f"{artist} - {title}",
+            "swapped": True}
+
 def parse_icy_block(raw):
     if not raw:
         return ""
@@ -210,10 +218,11 @@ def fetch_icy(url):
 # --------------------------------------------------------------------------
 # Now playing: ICY title (AUTO) or the manual text (MANUAL)
 # --------------------------------------------------------------------------
-def icy_job(index, name, url, harvest=None):
+def icy_job(index, name, url, harvest=None, swap=False):
     """Worker: fetch the ICY title and record it in auto_metadata.json. Never raises.
 
-    harvest: for a Bauer stream, where its skey is harvested from (as its encoder does)."""
+    harvest: for a Bauer stream, where its skey is harvested from (as its encoder does).
+    swap: the stream sends "Title - Artist"; swap them before anything uses them."""
     if not url.startswith(("http://", "https://")):
         result = {"ok": False, "reason": "not an HTTP stream"}
     else:
@@ -221,6 +230,8 @@ def icy_job(index, name, url, harvest=None):
             result = fetch_icy(stream_key_url(url, harvested_key(harvest)) if harvest else url)
         except Exception as e:
             result = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
+    if swap:
+        result = swap_artist_title(result)
     state = {"index": index, "name": name, "source_url": url, "mode": "AUTO",
              "updated": int(time.time()), **result}
     try:
@@ -335,13 +346,14 @@ class Engine:
             p = self.pollers[key] = Poller(key, fn, args, interval, stale_after)
         return p
 
-    def now_playing(self, index, service, mode, mono, used, prefix=""):
+    def now_playing(self, index, service, mode, mono, used, prefix="", swap=False):
         if mode == "MANUAL":
             self.np_good.pop(index, None)
             return manual_entry(index, prefix)
         name, url = service_name(service, index), source_url(service)
         p = self.poller(f"radio{index} icy", icy_job,
-                        (index, name, url, self.harvest if uses_stream_key(service) else None),
+                        (index, name, url, self.harvest if uses_stream_key(service) else None,
+                         bool(swap)),
                         POLL_SECONDS, float("inf"), used)
         result, finished = p.poll(self.pool, mono)
         if finished and result:
@@ -401,7 +413,8 @@ class Engine:
             d = PADROOT / f"radio{index}"
             cfg = station_settings(service, self.central)
             mode = mode_for(index)
-            np_entry = self.now_playing(index, service, mode, mono, used, cfg["now_playing_prefix"])
+            np_entry = self.now_playing(index, service, mode, mono, used, cfg["now_playing_prefix"],
+                                        cfg["swap_artist_title"])
             self.update_album_art(index, service, mode, np_entry)
             slots = [Entry(t) for t in cfg["lines"]] + self.shared_slots(cfg, mono, used)
             st = self.rotation.setdefault(index, RotationState(last_switch=mono))
