@@ -5,11 +5,12 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
-- **BBC metadata workaround**: a per-station checkbox on the PAD / SLS page. BBC streams carry no
-  song titles. With the box ticked, the station takes its titles from the BBC's own now-playing
-  service, the one bbc.co.uk and BBC Sounds use.
-  - The BBC station name (such as `bbc_radio_two`) is read from the stream URL, and the card shows
-    it.
+- **BBC metadata workaround**: a per-station checkbox in the DLS rotation settings (PAD / SLS
+  page), under the now playing options. BBC streams carry no song titles. With the box ticked, the
+  station takes its titles from the BBC's own now-playing service, the one bbc.co.uk and BBC
+  Sounds use.
+  - The BBC station name (such as `bbc_radio_two`) is read from the stream URL and shown beside
+    the checkbox, with the last title found.
   - Each title is held back 30 seconds, so it changes with the stream's audio.
   - DLS, DL+, album art, history and the artist/title swap all work as for other stations.
   - With timeshift on, the recorder saves the BBC titles with the audio they belong to.

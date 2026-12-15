@@ -133,7 +133,7 @@ def _album_art(i,service):
             "artist":state.get("artist",""),"title":state.get("title",""),"provider":state.get("provider",""),
             "error":state.get("error",""),"url":url if settings["lookup"] else None}
 
-def _bbc(i,service):
+def bbc_status(i,service):
     """The BBC metadata workaround's checkbox, the BBC name found in the stream URL, and the
     last result the metadata engine recorded (auto_metadata.json)."""
     s=bbc_metadata.station_settings(service)
@@ -171,7 +171,6 @@ def list_pad_services():
             "audio_running":programs.get(f"odcc-audioenc-radio{i}",{}).get("state")=="RUNNING",
             "logo_data":_logo_data(station_art.current(i)),
             "album_art":_album_art(i,services.get(i) or {}),
-            "bbc":_bbc(i,services.get(i) or {}),
         })
     return out
 

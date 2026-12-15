@@ -4,7 +4,7 @@
 {% block header %}PAD / DLS / SLS Manager{% endblock %}
 {% block subtitle %}{{ mux.label }} · Dynamic Label · DL+ · station logo · MOT Slideshow{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/css/pad-album-art.css?v=2">
+<link rel="stylesheet" href="/static/css/pad-album-art.css?v=3">
 <section class="pad-dashboard-wrap">
   <div class="panel pad-summary">
     <div class="panel-head"><h2>PAD Overview · {{ mux.label }}</h2><span class="tag orange">LIVE</span></div>
@@ -28,8 +28,8 @@
   <div id="pad-services" class="pad-service-grid"></div>
   <div id="dls-sources" class="panel dlsr-panel"></div>
 </section>
-<link rel="stylesheet" href="/static/css/pad-dls-rotation.css?v=1">
-<script src="/static/js/pad-dls-rotation.js?v=5"></script>
+<link rel="stylesheet" href="/static/css/pad-dls-rotation.css?v=2">
+<script src="/static/js/pad-dls-rotation.js?v=6"></script>
 <script>window.PAD_MUX = {{ mux.id|tojson }};</script>
-<script src="/static/js/pad-sls-dashboard.js?v=022-art-bbc"></script>
+<script src="/static/js/pad-sls-dashboard.js?v=023"></script>
 {% endblock %}

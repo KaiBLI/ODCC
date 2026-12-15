@@ -41,7 +41,7 @@ or a restart of the timeshift process, doesn't count as a break.
 
 **Song titles.** The recorder saves each song title with the time it came in. The DLS text, DL+
 tags, album art and Now Playing history all follow the delayed audio. BBC HLS streams carry no
-song titles. For BBC stations, tick **BBC metadata workaround** on the PAD / SLS page: the recorder
+song titles. For BBC stations, tick **BBC metadata workaround** in the station's DLS rotation settings (PAD / SLS page): the recorder
 then saves the BBC's own now-playing titles with the audio they belong to.
 
 ## Status

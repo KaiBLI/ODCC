@@ -35,7 +35,8 @@ from core import timeshift
 from core import bbc_metadata
 from core import now_playing as now_playing_module
 from core.now_playing import now_playing
-from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
+from core.pad_dashboard import (bbc_status, list_pad_services, set_manual_metadata, set_auto_mode,
+                                 restart_pad, save_logo)
 from core.capacity import get_capacity_summary
 from core.service_list import service_rows
 from core.visuals import visuals as ensemble_visuals
@@ -1342,19 +1343,6 @@ async def api_album_art_station(number: int, request: Request):
     return {"ok": True, **album_art.station_settings(service)}
 
 
-@app.post("/api/pad/bbc/{number}")
-async def api_pad_bbc(number: int, request: Request):
-    """A station's BBC metadata workaround checkbox (core/bbc_metadata.py)."""
-    data = await request.json()
-    project = load_project(PROJECT)
-    service = _service_by_number(project, number)
-    if service is None:
-        return JSONResponse({"ok": False, "error": "no such station"}, status_code=404)
-    bbc_metadata.set_station(service, data.get("enabled"))
-    save_project(PROJECT, project)
-    return {"ok": True, **bbc_metadata.station_settings(service)}
-
-
 @app.get("/api/pad/services")
 def api_pad_services(request: Request):
     """Every station's PAD state; with ?mux=<ensemble id>, only that ensemble's stations."""
@@ -1410,6 +1398,7 @@ def api_dls_config():
         "id": service_number(s),
         "name": s.get("name") or s.get("label") or f"Radio {service_number(s)}",
         "settings": station_settings(s, central),
+        "bbc": bbc_status(service_number(s), s),
     } for _, _, s in all_services(project)]
     return {"central": central, "stations": stations, "dls_max": DLS_MAX}
 
@@ -1443,8 +1432,11 @@ async def api_dls_station(number: int, request: Request):
     except ValueError as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     service["dls"] = settings
+    if "bbc_metadata" in data:
+        # Stored with the station's PAD settings (sls), where the metadata engine reads it.
+        bbc_metadata.set_station(service, bool(data["bbc_metadata"]))
     save_project(PROJECT, project)
-    return {"ok": True, "settings": settings}
+    return {"ok": True, "settings": settings, "bbc": bbc_status(number, service)}
 
 
 @app.get("/visuals", response_class=HTMLResponse)

@@ -9,8 +9,3 @@
 .pad-art-source-row select{background:#0c121a;border:1px solid #304052;border-radius:8px;color:#fff;padding:8px 10px}
 @media(max-width:1000px){.pad-fields{grid-template-columns:1fr}}
 /* BBC metadata workaround checkbox, under the station's fields */
-.pad-bbc{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:8px 0 0}
-.pad-bbc label.pad-check{display:flex;align-items:center;gap:6px;margin:0;color:#dce6f0;font-size:11px;cursor:pointer;font-weight:700}
-.pad-bbc label.pad-check input{width:auto;margin:0;padding:0}
-.pad-bbc .pad-art-status{margin:0}
-.pad-bbc-warn{color:#ffb35c}

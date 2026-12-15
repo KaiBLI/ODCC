@@ -79,6 +79,14 @@ async function saveCentral(){
 }
 
 // ---------- per-station editor ----------
+// BBC streams carry no song titles: this takes them from the BBC's own now-playing service.
+function bbcBox(b){
+  let note;
+  if(!b.service_id)note=b.enabled?'<span class="dlsr-warn">No BBC station name (such as bbc_radio_two) in the stream URL</span>'
+    :'<span class="dlsr-dim">for BBC streams, which carry no song titles</span>';
+  else note=`<span class="dlsr-dim">${esc(b.service_id)}${b.enabled&&b.last?" · "+esc(b.last):""}</span>`;
+  return `<label class="dlsr-chk dlsr-wrap" title="Song titles from the BBC's own now-playing service (as on bbc.co.uk), held back 30 s to match the stream. Unofficial: the BBC may change it."><input type="checkbox" name="bbc_metadata"${b.enabled?" checked":""}> BBC metadata workaround ${note}</label>`;
+}
 function dialog(){
   let d=document.getElementById("dlsr-dialog");
   if(!d){d=document.createElement("dialog");d.id="dlsr-dialog";d.className="dlsr-dialog";document.body.appendChild(d)}
@@ -108,6 +116,7 @@ window.padDlsEdit=async function(id){
   </div>
   <label class="dlsr-chk" title="For streams whose song info reads Title - Artist. Fixes the DLS text, DL+ tags, album art lookups and history."><input type="checkbox" name="swap_artist_title"${st.swap_artist_title?" checked":""}> Swap artist and title (this stream sends Title - Artist)</label>
   <label class="dlsr-chk" title="Shows the stream's song only after album art was found for it, so programme names and adverts stay off the DLS. Needs album art lookup on for this station. MANUAL mode is not affected."><input type="checkbox" name="now_playing_needs_art"${st.now_playing_needs_art?" checked":""}> Only show now playing when album art was found (needs album art lookup on)</label>
+  ${bbcBox(s.bbc||{})}
   <label>Custom lines (one per line)<textarea name="lines" rows="5">${esc(st.lines.join("\n"))}</textarea><span class="dlsr-count"></span></label>
   <label>Weather / clock<select name="weather"><option value="">None</option>${cfg.central.weather.map(w=>
     `<option value="${esc(w.id)}"${w.id===st.weather?" selected":""}>${esc(w.name)}</option>`).join("")}</select></label>
@@ -132,6 +141,7 @@ window.padDlsEdit=async function(id){
       now_playing_prefix:f.elements.now_playing_prefix.value.trim(),
       swap_artist_title:f.elements.swap_artist_title.checked,
       now_playing_needs_art:f.elements.now_playing_needs_art.checked,
+      bbc_metadata:f.elements.bbc_metadata.checked,
       lines:ta.value.split("\n").map(x=>x.trim()).filter(Boolean),
       weather:f.elements.weather.value,
       feeds:[...d.querySelectorAll(".dlsr-feedpick")].filter(r=>r.querySelector("input[type=checkbox]").checked)
@@ -140,7 +150,7 @@ window.padDlsEdit=async function(id){
       top_of_hour_duration:Number(f.elements.top_of_hour_duration.value),
     };
     const msg=d.querySelector("#dlsr-msg");
-    try{const r=await api("/api/dls/station/"+id,body);s.settings=r.settings;d.close()}
+    try{const r=await api("/api/dls/station/"+id,body);s.settings=r.settings;s.bbc=r.bbc;d.close()}
     catch(e){msg.className="dlsr-msg bad";msg.textContent=e.message}
   };
   d.showModal();

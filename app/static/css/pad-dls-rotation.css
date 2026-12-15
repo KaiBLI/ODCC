@@ -1,5 +1,7 @@
 .dlsr-summary{margin-top:6px;font-size:12px}
 .dlsr-dim{color:#7f93aa;font-weight:400;font-size:11px}
+.dlsr-chk.dlsr-wrap{white-space:normal;flex-wrap:wrap}
+.dlsr-warn{color:#ffb35c;font-weight:400;font-size:11px}
 .dlsr-h{margin:16px 0 6px;font-size:13px;color:#dce6f0}
 .dlsr-row,.dlsr-head{display:grid;gap:8px;align-items:center;margin-bottom:6px}
 .dlsr-head{color:#8fa1b5;font-size:10px;margin-bottom:4px}
