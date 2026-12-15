@@ -45,7 +45,7 @@ id odr >/dev/null 2>&1 || useradd --create-home --shell /bin/bash odr
 mkdir -p "$BACKROOT"
 if [ -d "$APP" ]; then B="$BACKROOT/portable-install-$STAMP"; mkdir -p "$B"; cp -a "$APP" "$B/opendab-control-center"; mkdir -p "$B/config"; cp -a /home/odr/config/dabmux*.conf "$B/config/" 2>/dev/null || true; cp -a /etc/supervisor/conf.d "$B/supervisor-conf.d"; echo "Backup: $B"; fi
 OLD_PROJECT=""; if [ -f "$APP/config/project.json" ]; then OLD_PROJECT=$(mktemp); cp "$APP/config/project.json" "$OLD_PROJECT"; fi
-mkdir -p "$APP" /home/odr/config /home/odr/logs /home/odr/pad "$APP/logs"
+mkdir -p "$APP" /home/odr/config /home/odr/logs /home/odr/pad /home/odr/timeshift "$APP/logs"
 # run/ (live audio levels, encoder bitrates), logs/ and everything ODCC saves in config/ are created on
 # the server, not shipped: --delete must not remove them. config/ holds the project, the scheduler state,
 # the uploaded logo and theme (config/branding/), the audio gains, and whatever ODCC saves there later,
@@ -69,6 +69,7 @@ install -m 0440 "$HERE/supervisor/odcc-sudoers" /etc/sudoers.d/odcc; visudo -cf 
 # and the old single odr-dabmux program is replaced (a short mux restart).
 "$APP/venv/bin/python" "$APP/scripts/odcc_mux_sync_once.py" || echo "WARN: mux config niet (volledig) bijgewerkt, zie hierboven"
 chown -R odr:odr /home/odr/opendab-control-center /home/odr/config /home/odr/logs /home/odr/pad /home/odr/backups
+chown odr:odr /home/odr/timeshift   # timeshift recordings (core/timeshift.py); the recorders run as odr
 chmod +x "$APP"/scripts/*.py "$APP"/tools/*.py 2>/dev/null || true
 supervisorctl reread; supervisorctl update; supervisorctl restart opendab-control-center || supervisorctl start opendab-control-center
 # The odcc-* helper daemons run code from $APP, and `update` only restarts programs whose supervisor

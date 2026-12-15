@@ -1,0 +1,34 @@
+/* Timeshift settings and status on the encoder page (static/js/timeshift.js). */
+.ts-fieldset{grid-column:1/-1;border:1px solid #2b3942;border-radius:8px;padding:12px 14px 14px;margin:6px 0 0}
+.ts-fieldset legend{padding:0 6px;font-weight:800;color:#ff8a0b}
+.ts-help{margin:0 0 10px;color:#9cadba;font-size:12px;line-height:1.4}
+.ts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.ts-grid small{display:block;margin-top:4px;color:#8394a1;font-size:11px;line-height:1.35;font-weight:400}
+.ts-delay{display:flex;align-items:center;gap:6px}
+.ts-delay input{width:72px}
+
+.ts-timeline{position:relative;height:34px;margin:6px 0 0;border-radius:6px;background:#0b1118;
+  border:1px solid #23303a;overflow:visible}
+.ts-run{position:absolute;top:6px;bottom:6px;border-radius:3px;background:#ff8a0b;opacity:.75}
+.ts-target{position:absolute;top:-3px;bottom:-3px;width:0;border-left:2px dashed #8fd3ff}
+.ts-play{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;border-radius:2px;background:#fff;
+  box-shadow:0 0 6px rgba(255,255,255,.6)}
+.ts-play b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:2px;
+  white-space:nowrap;font-size:10px;color:#fff;background:#14202a;border:1px solid #2b3942;border-radius:4px;padding:1px 5px}
+.ts-play:only-child b,.ts-play b{pointer-events:none}
+.ts-axis{position:relative;height:16px;margin:2px 0 6px;font-size:10px;color:#8394a1}
+.ts-axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ts-axis .ts-now{transform:translateX(-100%);color:#d8e0e6;font-weight:700}
+.ts-legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#9cadba;margin-bottom:10px}
+.ts-key{display:inline-block;width:14px;height:8px;border-radius:2px;margin-left:8px}
+.ts-key:first-child{margin-left:0}
+.ts-key-rec{background:#ff8a0b;opacity:.75}
+.ts-key-play{background:#fff;width:3px;height:12px}
+.ts-key-target{width:0;height:12px;border-left:2px dashed #8fd3ff}
+.ts-facts{display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;margin:0;font-size:13px}
+.ts-facts dt{color:#8394a1}
+.ts-facts dd{margin:0;color:#d8e0e6;min-width:0;overflow-wrap:anywhere}
+.ts-warn{color:#ffb35c}
+.ts-actions{margin-top:12px;display:flex;align-items:center;gap:10px;font-size:12px;color:#9cadba}
+.ts-panel{margin-top:16px}
+.ts-actions[hidden]{display:none}

@@ -6,6 +6,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+from . import timeshift
 from .codec_rules import dabmode_args, require_valid_services, service_stereo_mode
 from .project import all_services, migrate_project, service_number
 from .reconfig import bitrate_file, service_numbers_with_dynamic_bitrate
@@ -169,6 +170,10 @@ def audioenc_command(service, index, dynamic_bitrate=False, harvest=DEFAULT_HARV
     e = encoder_defaults(service, index)
     if not e["source_url"] or is_external(service):
         return None
+    if timeshift.active(service):
+        # The timeshift process records the source (with the stream key) and plays it to the
+        # encoder, live or delayed, from a local address.
+        e.update(source_url=timeshift.player_url(index), input_type="stream", stream_key=False)
 
     cmd = ["/usr/bin/odr-audioenc"]
 
@@ -261,8 +266,33 @@ def generate_supervisor_config(project):
             f"stderr_logfile=/home/odr/opendab-control-center/logs/{name}.err",
             ""
         ]
+        if timeshift.active(service):
+            lines += timeshift_program(i)
 
     return "\n".join(lines) + "\n"
+
+
+def timeshift_program(index):
+    """The station's timeshift recorder and player. It runs whatever the encoder does (on-air
+    hours, Stop All), so the recording keeps growing."""
+    name = timeshift.program_name(index)
+    return [
+        f"[program:{name}]",
+        f"command=/usr/bin/python3 /home/odr/opendab-control-center/scripts/odcc_timeshift.py {index}",
+        "directory=/home/odr/opendab-control-center",
+        "user=odr",
+        "autostart=true",
+        "autorestart=true",
+        "startsecs=3",
+        "startretries=999",
+        "stopasgroup=true",
+        "killasgroup=true",
+        f"stdout_logfile=/home/odr/opendab-control-center/logs/{name}.log",
+        f"stderr_logfile=/home/odr/opendab-control-center/logs/{name}.err",
+        "stdout_logfile_maxbytes=5MB",
+        "stdout_logfile_backups=2",
+        "",
+    ]
 
 def deploy_audioenc_supervisor(project):
     # Raises InvalidServicesError, leaving the running config alone, if any service is invalid.

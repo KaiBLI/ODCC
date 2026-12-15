@@ -4,6 +4,7 @@ import ipaddress
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, StreamingResponse
@@ -30,6 +31,8 @@ from core import theme
 from core import listen
 from core import album_art
 from core import station_art
+from core import timeshift
+from core import bbc_metadata
 from core import now_playing as now_playing_module
 from core.now_playing import now_playing
 from core.pad_dashboard import list_pad_services, set_manual_metadata, set_auto_mode, restart_pad, save_logo
@@ -944,7 +947,12 @@ def encoder_edit_page(index: int, request: Request):
 
     service = mux["services"][index]
     enc = service.get("encoder", _default_encoder(service))
-    command = _encoder_command(enc, input_port(service, service_number(service)), harvest_url(project))
+    number = service_number(service)
+    shown = enc
+    if timeshift.active(service):
+        # The encoder reads the timeshift player; the recorder uses the source and stream key.
+        shown = {**enc, "source_url": timeshift.player_url(number), "stream_key": False}
+    command = _encoder_command(shown, input_port(service, number), harvest_url(project))
 
     return templates.TemplateResponse(request, "encoder_edit.html", {
         "project": project,
@@ -954,6 +962,10 @@ def encoder_edit_page(index: int, request: Request):
         "command": command,
         "feed_host": _feed_host(request, project),
         "index": index,
+        "number": number,
+        "timeshift": timeshift.settings(service),
+        "timeshift_default_dir": timeshift.DEFAULT_ROOT.as_posix(),
+        "timeshift_program": timeshift.program_name(number),
         "page": "encoders",
     })
 
@@ -986,6 +998,13 @@ async def encoder_save(index: int, request: Request):
 
     if is_external(service):
         enc["external"] = True      # set on the service's page, not here
+    try:
+        service["timeshift"] = timeshift.normalize(
+            form.get("timeshift_enabled") == "true", form.get("timeshift_hours"),
+            form.get("timeshift_minutes"), form.get("timeshift_switch", "top_of_hour"),
+            form.get("timeshift_dir", ""))
+    except ValueError as exc:
+        return _redirect_with_error(f"/encoders/edit/{index}", str(exc), mux)
     service["encoder"] = enc
     service["bitrate"] = enc["bitrate"]
     service["channels"] = enc["channels"]
@@ -1247,6 +1266,31 @@ async def api_listen(mux_id: str, number: int):
                              headers={"Cache-Control": "no-cache, no-store", "X-Accel-Buffering": "no"})
 
 
+def _service_by_number(project, number):
+    return next((s for _, _, s in all_services(project) if service_number(s) == number), None)
+
+
+@app.get("/api/timeshift/{number}")
+def api_timeshift(number: int):
+    """The station's timeshift: settings, recording, playback position and disk use."""
+    service = _service_by_number(load_project(PROJECT), number)
+    if service is None:
+        return JSONResponse({"ok": False, "error": f"no service radio{number}"}, status_code=404)
+    return {"ok": True, "now": time.time(), **timeshift.read_status(service, number)}
+
+
+@app.post("/api/timeshift/{number}/clear")
+def api_timeshift_clear(number: int):
+    """Delete a station's recording. Only while its timeshift is off (the recorder isn't using it)."""
+    service = _service_by_number(load_project(PROJECT), number)
+    if service is None:
+        return JSONResponse({"ok": False, "error": f"no service radio{number}"}, status_code=404)
+    if timeshift.settings(service)["enabled"]:
+        return JSONResponse({"ok": False, "error": "Turn the timeshift off (and save) before deleting its recording."},
+                            status_code=409)
+    return {"ok": True, "freed": timeshift.clear_buffer(service, number)}
+
+
 @app.get("/api/station-art/{number}")
 @app.get("/api/now-playing/logo/{number}")      # its older name
 def api_station_art(number: int):
@@ -1296,6 +1340,19 @@ async def api_album_art_station(number: int, request: Request):
     album_art.set_station(service, data.get("lookup"), data.get("slideshow"))
     save_project(PROJECT, project)
     return {"ok": True, **album_art.station_settings(service)}
+
+
+@app.post("/api/pad/bbc/{number}")
+async def api_pad_bbc(number: int, request: Request):
+    """A station's BBC metadata workaround checkbox (core/bbc_metadata.py)."""
+    data = await request.json()
+    project = load_project(PROJECT)
+    service = _service_by_number(project, number)
+    if service is None:
+        return JSONResponse({"ok": False, "error": "no such station"}, status_code=404)
+    bbc_metadata.set_station(service, data.get("enabled"))
+    save_project(PROJECT, project)
+    return {"ok": True, **bbc_metadata.station_settings(service)}
 
 
 @app.get("/api/pad/services")

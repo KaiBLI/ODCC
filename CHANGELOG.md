@@ -5,6 +5,31 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **BBC metadata workaround**: a per-station checkbox on the PAD / SLS page. BBC streams carry no
+  song titles. With the box ticked, the station takes its titles from the BBC's own now-playing
+  service, the one bbc.co.uk and BBC Sounds use.
+  - The BBC station name (such as `bbc_radio_two`) is read from the stream URL, and the card shows
+    it.
+  - Each title is held back 30 seconds, so it changes with the stream's audio.
+  - DLS, DL+, album art, history and the artist/title swap all work as for other stations.
+  - With timeshift on, the recorder saves the BBC titles with the audio they belong to.
+  - Speech programmes, and repeats with no track list, have no song title.
+  - The BBC service is unofficial, so the BBC may change it.
+- **Timeshift** (Audio Encoders → Edit). Records a station's stream and broadcasts it after a
+  delay, for example UK stations 8 hours later on Pacific time.
+  - Settings: on/off, the delay in hours and minutes, switching at the top of the hour or
+    immediately, and the buffer folder (default `/home/odr/timeshift`).
+  - The station plays live while the recording builds up, then cuts over to the recording from
+    *delay* ago. The encoder keeps running, so there is no break on air.
+  - A shorter delay jumps forward. A longer one keeps playing until enough is recorded, then
+    jumps back.
+  - After a reboot or a long break in the recording, the station plays live until the delay has
+    built up again.
+  - Works with Icecast/SHOUTcast and HLS (BBC) streams, and with the Bauer stream key.
+  - Song titles are delayed with the audio, so DLS, DL+ and album art match what is on air.
+  - The encoder page shows a timeline of the recording and where playback is, how far the delay
+    has built up, the next switch, the recorder's state and disk use.
+  - Each station runs an `odcc-timeshift-radioN` supervisor program. See `docs/timeshift.md`.
 - The **Service Manager** table has a **Service ID** column, next to the service name, as on the
   dashboard (a dash for a secondary component, which shares its primary's ID). The line under
   the name shows the short label. To make room, the audio meter and the PTY / language chips

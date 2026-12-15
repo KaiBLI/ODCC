@@ -2,7 +2,7 @@ import base64, json, re, urllib.request
 from pathlib import Path
 
 from .project import all_services, read_project, service_number
-from . import album_art, station_art
+from . import album_art, bbc_metadata, station_art
 
 PADROOT=Path("/home/odr/pad")
 PROJECT=Path("/home/odr/opendab-control-center/config/project.json")
@@ -133,6 +133,19 @@ def _album_art(i,service):
             "artist":state.get("artist",""),"title":state.get("title",""),"provider":state.get("provider",""),
             "error":state.get("error",""),"url":url if settings["lookup"] else None}
 
+def _bbc(i,service):
+    """The BBC metadata workaround's checkbox, the BBC name found in the stream URL, and the
+    last result the metadata engine recorded (auto_metadata.json)."""
+    s=bbc_metadata.station_settings(service)
+    last=""
+    if s["enabled"]:
+        try:
+            auto=json.loads((PADROOT/f"radio{i}"/"auto_metadata.json").read_text(errors="ignore"))
+            if str(auto.get("source_url","")).startswith("bbc:"):
+                last=auto.get("display","") if auto.get("ok") else auto.get("reason","")
+        except Exception: pass
+    return {**s,"last":last}
+
 def list_pad_services():
     names=_names()
     services=_services_by_number()
@@ -158,6 +171,7 @@ def list_pad_services():
             "audio_running":programs.get(f"odcc-audioenc-radio{i}",{}).get("state")=="RUNNING",
             "logo_data":_logo_data(station_art.current(i)),
             "album_art":_album_art(i,services.get(i) or {}),
+            "bbc":_bbc(i,services.get(i) or {}),
         })
     return out
 

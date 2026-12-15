@@ -24,6 +24,8 @@ from core.audioenc_config import (  # noqa: E402
 )
 from core.now_playing import record as record_history  # noqa: E402
 from core import album_art  # noqa: E402
+from core import timeshift  # noqa: E402
+from core import bbc_metadata  # noqa: E402
 from core.dls_rotation import (  # noqa: E402
     Entry, RotationState, fetch_headlines, fetch_weather, headline_entries, normalize_central,
     now_playing_entry, pick_entry, station_settings, weather_clock_entry,
@@ -37,6 +39,7 @@ STATE = APP / "config/metadata-engine-state.json"
 
 TICK = 1.0             # seconds between rotation checks
 POLL_SECONDS = 10      # ICY title poll, and state file refresh
+TIMESHIFT_POLL = 2     # a timeshifted station's title comes from a local file: read it often
 NP_STALE = 120         # keep the last good ICY title this long while fetches fail
 WEATHER_POLL = 600
 WEATHER_STALE = 3600   # then the weather line falls back to date/time only
@@ -232,6 +235,24 @@ def icy_job(index, name, url, harvest=None, swap=False):
             result = {"ok": False, "reason": f"{type(e).__name__}: {e}"}
     if swap:
         result = swap_artist_title(result)
+    return record_result(index, name, url, result)
+
+def timeshift_job(index, name, directory, swap=False):
+    """Worker for a timeshifted station: the title of the audio its timeshift player is sending
+    now (core/timeshift.py writes now.json), so DLS and album art follow the delayed audio."""
+    now = timeshift.read_now_at(directory)
+    if now is None:
+        result = {"ok": False, "reason": "the timeshift player isn't running"}
+    elif not now.get("title"):
+        result = {"ok": False, "reason": f"no song title at the playback point ({now.get('mode')})"}
+    else:
+        result = {**classify_streamtitle(now["title"]), "timeshift": now.get("mode")}
+    if swap:
+        result = swap_artist_title(result)
+    return record_result(index, name, f"timeshift:{directory}", result)
+
+def record_result(index, name, url, result):
+    """Write auto_metadata.json (and the history) for a title fetch. Never raises."""
     state = {"index": index, "name": name, "source_url": url, "mode": "AUTO",
              "updated": int(time.time()), **result}
     try:
@@ -314,6 +335,8 @@ class Engine:
         self.np_track = {}         # number -> (artist, title) of the last good ICY title
         self.art_provider = album_art.DEFAULT_PROVIDER
         self.album_art = album_art.Tracker(self.pool, log)
+        self.bbc_lines = {}        # number -> DelayLine of BBC now-playing results
+        self.bbc_shown = {}        # number -> the BBC result last recorded
         self.last_state = 0.0
 
     def reload(self):
@@ -351,11 +374,42 @@ class Engine:
             self.np_good.pop(index, None)
             return manual_entry(index, prefix)
         name, url = service_name(service, index), source_url(service)
-        p = self.poller(f"radio{index} icy", icy_job,
-                        (index, name, url, self.harvest if uses_stream_key(service) else None,
-                         bool(swap)),
-                        POLL_SECONDS, float("inf"), used)
+        if timeshift.active(service):
+            # Titles (from the stream, or BBC now playing) come from the timeshift recorder,
+            # stamped with the audio they belong to.
+            p = self.poller(f"radio{index} icy", timeshift_job,
+                            (index, name, str(timeshift.station_dir(service, index)), bool(swap)),
+                            TIMESHIFT_POLL, float("inf"), used)
+        elif bbc_metadata.enabled(service):
+            return self.bbc_now_playing(index, service, name, mono, used, prefix, swap)
+        else:
+            p = self.poller(f"radio{index} icy", icy_job,
+                            (index, name, url, self.harvest if uses_stream_key(service) else None,
+                             bool(swap)),
+                            POLL_SECONDS, float("inf"), used)
         result, finished = p.poll(self.pool, mono)
+        return self.take_result(index, name, result, finished, mono, prefix)
+
+    def bbc_now_playing(self, index, service, name, mono, used, prefix, swap):
+        """BBC metadata workaround: the BBC's now-playing service, each title held back
+        bbc_metadata.DELAY_SECONDS so it changes with the stream's audio."""
+        sid = bbc_metadata.service_id(service)
+        p = self.poller(f"radio{index} bbc", bbc_metadata.fetch_now, (sid,),
+                        bbc_metadata.POLL_SECONDS, float("inf"), used)
+        raw, finished = p.poll(self.pool, mono)
+        line = self.bbc_lines.setdefault(index, bbc_metadata.DelayLine())
+        if finished and raw:
+            line.push(mono, raw)
+        due = line.current(mono)
+        result = None
+        if due is not None and (finished or due is not self.bbc_shown.get(index)):
+            self.bbc_shown[index] = due
+            result = record_result(index, name, f"bbc:{sid}", swap_artist_title(due) if swap else due)
+            finished = True
+        return self.take_result(index, name, result, finished, mono, prefix)
+
+    def take_result(self, index, name, result, finished, mono, prefix):
+        """The now-playing entry from the latest title result (kept NP_STALE after the last good one)."""
         if finished and result:
             self.icy[index] = result
             if result.get("ok"):

@@ -1,0 +1,84 @@
+# Timeshift
+
+Timeshift records a station's stream and broadcasts it after a delay, so a UK station can be
+heard at UK times in another time zone (for example, 8 hours later in the Pacific time zone).
+
+## Turning it on
+
+On the station's **Audio Encoders → Edit** page, in the **Timeshift** section:
+
+| Setting | What it does |
+|---|---|
+| Timeshift | On or Off. |
+| Delay | Hours and minutes, from 1 minute to 72 hours. Required while it is on. |
+| Switch to the timeshift | **At the top of the hour** or **Immediately**. This setting decides when the station cuts over from live to the recording. It also decides when a changed delay takes effect. |
+| Buffer folder | Where the recording is kept. Leave it empty to use `/home/odr/timeshift`. The station's files go in `radioN/` inside the folder. The `odr` user must be able to write there. |
+
+Save the page. ODCC applies the new encoder configuration within a few seconds; the
+**Deploy AudioEnc Config** button does the same. Turning the timeshift on briefly restarts the
+station's encoder, because the encoder now reads the timeshift player instead of the source.
+
+The source must be an HTTP(S) stream: Icecast, SHOUTcast or HLS, such as the BBC's `.m3u8`
+streams. If the **Bauer stream key** option is on, the recorder fetches a fresh key each time it
+connects.
+
+## What happens
+
+1. **Building up.** The station plays live, a few seconds behind the source, while the
+   recording grows.
+2. **Cut-over.** Once the recording covers the whole delay without a break, the station switches
+   to the recording from *delay* ago. Depending on the setting, it switches straight away or at
+   the next top of the hour. The encoder keeps running, so there is no break on air.
+3. **Timeshifted.** The station plays the recording, *delay* behind the source.
+
+**Changing the delay** while it runs:
+- **Shorter:** playback jumps forward, straight away or at the top of the hour.
+- **Longer:** playback carries on at the old delay until enough is recorded, then jumps back.
+
+**After a reboot** or any other break in the recording longer than about 15 seconds, the station
+plays live until an unbroken recording covers the delay again. A short reconnect to the source,
+or a restart of the timeshift process, doesn't count as a break.
+
+**Song titles.** The recorder saves each song title with the time it came in. The DLS text, DL+
+tags, album art and Now Playing history all follow the delayed audio. BBC HLS streams carry no
+song titles. For BBC stations, tick **BBC metadata workaround** on the PAD / SLS page: the recorder
+then saves the BBC's own now-playing titles with the audio they belong to.
+
+## Status
+
+The **Timeshift** panel on the encoder page updates every 5 seconds. It shows:
+- a timeline of what is recorded, where playback is, and the delay point;
+- whether the station is live or timeshifted, and why;
+- how far the recording has built up, and when it will be enough;
+- the next switch, if one is waiting;
+- the recorder's state, and whether the encoder is connected;
+- disk use and free space.
+
+When the timeshift is off, **Delete recording** removes the station's recording.
+
+## Disk space
+
+The recording is saved exactly as the source sends it, so its size follows the stream's bitrate.
+ODCC keeps the delay plus one hour:
+
+| Stream | 8 h delay (9 h kept) |
+|---|---|
+| 96 kbps | ~390 MB |
+| 128 kbps | ~520 MB |
+| 320 kbps | ~1.3 GB |
+
+If free space on the disk falls below 2 GB, the recorder stops saving. Live playback still works.
+
+## Behind the scenes
+
+- **Program.** Each timeshifted station has a supervisor program, `odcc-timeshift-radioN`, that
+  runs `scripts/odcc_timeshift.py N`. The program keeps recording when the encoder is stopped or
+  the station is off air. The station's encoder reads `http://127.0.0.1:<19000+N>/radioN`.
+- **Logs.** The program writes to `logs/odcc-timeshift-radioN.log`.
+- **Files in the station's folder:**
+  - `<start ms>-<length ms>.mp3|.aac`: the recording, in chunks of about 10 seconds;
+  - `titles.jsonl`: song titles, with the time each came in;
+  - `now.json`: what is playing now, which the metadata engine reads;
+  - `status.json`: the encoder page's status;
+  - `state.json`: lets a quick restart resume the timeshift.
+- **Code.** See `core/timeshift.py`.

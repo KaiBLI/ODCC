@@ -107,6 +107,39 @@
       </select>
     </label>
 
+    {% set ts = timeshift %}
+    <fieldset class="ts-fieldset">
+      <legend>Timeshift</legend>
+      <p class="ts-help">Records this station's stream and broadcasts it after a delay. It plays live
+        while the recording builds up, then cuts over. Needs an HTTP(S) stream source (Icecast,
+        SHOUTcast or HLS); the Bauer stream key above is used when recording.</p>
+      <div class="ts-grid">
+        <label>Timeshift
+          <select name="timeshift_enabled" data-ts-enabled>
+            <option value="false" {% if not ts.enabled %}selected{% endif %}>Off</option>
+            <option value="true" {% if ts.enabled %}selected{% endif %}>On</option>
+          </select>
+        </label>
+        <label>Delay
+          <span class="ts-delay">
+            <input type="number" name="timeshift_hours" min="0" max="72" step="1" value="{{ ts.delay_minutes // 60 if ts.delay_minutes else '' }}" placeholder="8" data-ts-required> h
+            <input type="number" name="timeshift_minutes" min="0" max="59" step="1" value="{{ ts.delay_minutes % 60 if ts.delay_minutes else '' }}" placeholder="0"> min
+          </span>
+        </label>
+        <label>Switch to the timeshift
+          <select name="timeshift_switch">
+            <option value="top_of_hour" {% if ts.switch == "top_of_hour" %}selected{% endif %}>At the top of the hour</option>
+            <option value="immediate" {% if ts.switch == "immediate" %}selected{% endif %}>Immediately</option>
+          </select>
+          <small>Also used when the delay is changed: a shorter delay jumps forward, a longer one jumps back once enough is recorded.</small>
+        </label>
+        <label>Buffer folder
+          <input name="timeshift_dir" value="{{ ts.buffer_dir }}" placeholder="{{ timeshift_default_dir }}">
+          <small>Empty = {{ timeshift_default_dir }}. The recording goes in radio{{ number }}/ inside it; the odr user must be able to write there.</small>
+        </label>
+      </div>
+    </fieldset>
+
     <div class="form-actions">
       <button class="button orange">Save Encoder</button>
       <a class="button" href="/encoders">Cancel</a>
@@ -117,6 +150,20 @@
 </section>
 
 {% if not is_external(service) %}
+<link rel="stylesheet" href="/static/css/timeshift.css?v=1">
+<section class="panel ts-panel" data-ts-status="{{ number }}">
+  <div class="panel-head"><h2>Timeshift</h2><span class="tag" data-ts-tag>{{ "On" if timeshift.enabled else "Off" }}</span></div>
+  <div class="ts-timeline" data-ts-timeline aria-label="Recording and playback position"></div>
+  <div class="ts-axis" data-ts-axis></div>
+  <div class="ts-legend"><span class="ts-key ts-key-rec"></span>Recorded <span class="ts-key ts-key-play"></span>Playing <span class="ts-key ts-key-target"></span>Delay point</div>
+  <dl class="ts-facts" data-ts-facts></dl>
+  <div class="ts-actions" data-ts-actions hidden>
+    <button type="button" class="button" data-ts-clear>Delete recording</button>
+    <span data-ts-msg></span>
+  </div>
+</section>
+<script src="/static/js/timeshift.js?v=1"></script>
+
 <section class="panel">
   <div class="panel-head"><h2>Command Preview</h2><span class="tag">planned supervisor command</span></div>
   <pre class="config-preview">{{ command }}</pre>
