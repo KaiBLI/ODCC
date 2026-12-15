@@ -203,6 +203,18 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(len(low.snapshot()), 3)      # nothing new on disk...
         self.assertTrue(low.live)                     # ...but live still plays
 
+    def test_hls_resume_continues_the_timeline_exactly(self):
+        s = self.store()
+        self.record(s, 25)
+        end = s.head
+        s.pause()                               # the connection dropped
+        self.clock.t += 40                      # 40 s reconnecting...
+        self.record(s, 40, real_time=False)     # ...then the missed segments in one burst
+        s.close()
+        chunks = s.snapshot()
+        self.assertEqual(len(ts.runs(chunks, bridge=0.01)), 1)  # not even a small gap
+        self.assertAlmostEqual(chunks[-1].end, end + 40, delta=0.1)
+
     def test_ready_needs_an_unbroken_recording_reaching_now(self):
         s = self.store()
         self.record(s, 300)
@@ -287,25 +299,56 @@ class PlayerTests(unittest.TestCase):
         self.assertEqual(p.mode, "timeshift")
 
     def test_after_a_reboot_plays_live_until_regrown(self):
-        # 2 h recorded, then a 3 minute break (the reboot) 10 minutes ago
-        make_chunks(self.dir, self.now - 7200, self.now, skip=[(self.now - 780, self.now - 600)])
+        # 2 h recorded up to 3 minutes ago: the process was down (a reboot) since then.
+        make_chunks(self.dir, self.now - 7200, self.now - 180)
         p = self.player()
+        self.assertEqual(p.store.breaks, [self.now])                 # noted, and kept on disk
+        self.assertEqual(json.loads((self.dir / "breaks.json").read_text()), [self.now])
         self.run_for(p, 30)
         self.assertEqual(p.mode, "live")
         self.assertIsNotNone(p.store.chunk_at(self.now - 3600))   # the old audio is still there
+        self.assertIn("building up", p.reason)
 
-    def test_a_break_reached_in_playback_goes_live(self):
+    def test_a_quick_restart_is_not_a_break(self):
+        make_chunks(self.dir, self.now - 7200, self.now - 20)
+        p = self.player()
+        self.assertEqual(p.store.breaks, [])
+        self.run_for(p, 30)
+        self.assertEqual(p.mode, "timeshift")
+
+    def test_reconnect_gaps_dont_hold_the_timeshift_back(self):
+        # Gaps from reconnects (the process kept running) are not breaks: no waiting.
+        make_chunks(self.dir, self.now - 7200, self.now,
+                    skip=[(self.now - 3000, self.now - 2900), (self.now - 600, self.now - 540)])
+        p = self.player()
+        self.run_for(p, 3)
+        self.assertEqual(p.mode, "timeshift")
+
+    def test_a_gap_reached_in_playback_is_filled_live_then_the_delay_resumes(self):
         make_chunks(self.dir, self.now - 7200, self.now)
         p = self.player()
         self.run_for(p, 3)
         self.assertEqual(p.mode, "timeshift")
-        # The recorder was down for a while after the cut-over: playback reaches that break later.
+        # The recorder lost the source for a while after the cut-over: playback reaches that gap.
         pos = p.position()
         with self.store.lock:
             self.store.chunks = [c for c in self.store.chunks if not pos + 15 < c.start < pos + 200]
         self.run_for(p, 30)
-        self.assertEqual(p.mode, "live")
-        self.assertIn("break", p.reason)
+        self.assertEqual(p.mode, "fill")
+        self.assertIn("gap", p.reason)
+        self.assertIsNone(p.delay_now())
+        self.run_for(p, 200)
+        self.assertEqual(p.mode, "timeshift")
+        self.assertLess(abs(p.delay_now() - 3600), 12)              # the delay as set
+
+    def test_a_quick_restart_in_a_gap_fills_live_until_the_recording(self):
+        make_chunks(self.dir, self.now - 7200, self.now, skip=[(self.now - 3610, self.now - 3500)])
+        p = self.player(resume=True)
+        self.run_for(p, 5)
+        self.assertEqual(p.mode, "fill")
+        self.run_for(p, 120)
+        self.assertEqual(p.mode, "timeshift")
+        self.assertLess(abs(p.delay_now() - 3600), 12)
 
     def test_a_shorter_delay_jumps_forward(self):
         make_chunks(self.dir, self.now - 7200, self.now)
@@ -382,6 +425,39 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(self.store.titles[0][1], "Queen - Bicycle")
         self.assertEqual(rec.state, "recording")
         self.assertEqual(self.store.kind, "mp3")
+
+    def hls(self, first_seq, count, last=None):
+        seg = ts_packets(adts_frame() * 4)
+        names = [f"s{first_seq + i}.ts" for i in range(count)]
+        playlist = (f"#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:{first_seq}\n"
+                    + "".join(f"#EXTINF:6.4,\n{n}\n" for n in names) + "#EXT-X-ENDLIST\n").encode()
+        pages = {"http://h/v.m3u8": playlist, **{f"http://h/{n}": seg for n in names}}
+        opened, logs = [], []
+
+        def opener(url, headers=None, timeout=15):
+            opened.append(url)
+            ctype = "application/vnd.apple.mpegurl" if url.endswith(".m3u8") else "video/mp2t"
+            return FakeResponse(pages[url], {"Content-Type": ctype}, url)
+
+        rec = ts.Recorder(self.store, lambda: "http://h/v.m3u8", log=logs.append, opener=opener)
+        rec.hls_last = last
+        return rec, opened, logs
+
+    def test_hls_reconnect_carries_on_from_the_last_segment(self):
+        rec, opened, logs = self.hls(7, 5, last=8)
+        self.store.next_start = 123.0             # where the timeline stopped
+        self.store.pause()
+        rec._pump("http://h/v.m3u8")
+        self.assertEqual(opened[1:], ["http://h/s9.ts", "http://h/s10.ts", "http://h/s11.ts"])
+        self.assertEqual(rec.hls_last, 11)
+        self.assertIn("carried on from segment 9", logs[0])
+        self.assertEqual(self.store.snapshot()[0].start if self.store.snapshot() else self.store.cur[1], 123.0)
+
+    def test_hls_reconnect_after_the_segments_are_gone_is_a_gap(self):
+        rec, opened, logs = self.hls(20, 5, last=8)
+        rec._pump("http://h/v.m3u8")
+        self.assertEqual(opened[1:], ["http://h/s22.ts", "http://h/s23.ts", "http://h/s24.ts"])
+        self.assertIn("no longer in the playlist", logs[0])
 
     def test_hls_master_then_segments(self):
         seg = ts_packets(adts_frame() * 4)

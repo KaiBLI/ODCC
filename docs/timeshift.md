@@ -26,7 +26,7 @@ connects.
 
 1. **Building up.** The station plays live, a few seconds behind the source, while the
    recording grows.
-2. **Cut-over.** Once the recording covers the whole delay without a break, the station switches
+2. **Cut-over.** Once the recording covers the whole delay, the station switches
    to the recording from *delay* ago. Depending on the setting, it switches straight away or at
    the next top of the hour. The encoder keeps running, so there is no break on air.
 3. **Timeshifted.** The station plays the recording, *delay* behind the source.
@@ -35,9 +35,20 @@ connects.
 - **Shorter:** playback jumps forward, straight away or at the top of the hour.
 - **Longer:** playback carries on at the old delay until enough is recorded, then jumps back.
 
-**After a reboot** or any other break in the recording longer than about 15 seconds, the station
-plays live until an unbroken recording covers the delay again. A short reconnect to the source,
-or a restart of the timeshift process, doesn't count as a break.
+**Gaps in the recording.** The timeshift keeps to the delay set. If the recording has a gap
+at the playback point, for example because the source dropped for a minute, the station plays
+live for as long as the gap lasts. It then goes back to the recording at exactly the delay, so
+the gap doesn't shorten or lengthen the delay.
+- **Gaps don't hold back the build-up:** reconnect gaps are filled live when they're played.
+- **HLS streams (BBC) leave no gap on a reconnect.** The recorder carries on from the next
+  segment after the last one it saved, as long as the playlist still has it. The log says
+  `HLS carried on from segment …`. If it was down too long and the segment is gone, the log
+  says so and that stretch is a gap.
+
+**After a reboot**, or any time the timeshift process was down for more than a minute, the
+station plays live until the recording since then covers the delay again. These breaks are
+kept in `breaks.json` in the station's folder. A quicker restart, such as a redeploy, carries
+on with the timeshift straight away.
 
 **Song titles.** The recorder saves each song title with the time it came in. The DLS text, DL+
 tags, album art and Now Playing history all follow the delayed audio. BBC HLS streams carry no

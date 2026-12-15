@@ -11,13 +11,21 @@ runs a Recorder and a Player:
             StreamTitle) go to titles.jsonl with the time they came in.
   Player    serves one stream on http://127.0.0.1:<19000+N>/ that the station's encoder reads
             instead of the source. It plays live (a few seconds behind the recorder) until the
-            recording covers the delay without a break, then cuts over to the recording from
-            <delay> ago: at once, or at the next top of the hour. The encoder never restarts.
+            recording covers the delay, then cuts over to the recording from <delay> ago: at
+            once, or at the next top of the hour. The encoder never restarts.
+
+The timeshift keeps to the delay set. Where the recording has a gap (the source dropped, the
+recorder reconnected), playback fills it with live audio and goes back to the recording at the
+delay as soon as there is some again. An HLS reconnect leaves no gap: the recorder carries on
+from the last segment it saved, while the playlist still has the next one.
+
+Only an outage of the process itself (down for more than RESTART_SECONDS, such as a reboot) is a
+break: it is noted in breaks.json, and the player plays live until the recording since then
+covers the delay again. A quick restart resumes the timeshift at once.
 
 The delay can change while it runs: a shorter delay jumps forward, a longer one keeps playing
 until the recording has grown enough and then jumps back (again at once or at the top of the
-hour). A break in the recording longer than BRIDGE_SECONDS (a reboot, a long outage) sends the
-player back to live until an unbroken stretch covers the delay again. The player writes what it
+hour). The player writes what it
 plays (and the song title for that moment) to now.json, which the metadata engine reads, so DLS,
 DL+ and album art follow the delayed audio, and status.json for the encoder page.
 """
@@ -41,6 +49,7 @@ CHUNK_SECONDS = 10.0        # length of one chunk file
 BRIDGE_SECONDS = 15.0       # a recording gap up to this long (a reconnect) doesn't break it
 MARGIN_SECONDS = 3600.0     # kept beyond the delay, so a top-of-the-hour switch can wait
 TOLERANCE_SECONDS = 60.0    # playback this close to the delay counts as on time
+RESTART_SECONDS = 60.0      # the process down longer than this (a reboot) is a break
 MIN_FREE_BYTES = 2 * 1024 ** 3
 MIN_DELAY_MINUTES = 1
 MAX_DELAY_MINUTES = 72 * 60
@@ -342,17 +351,26 @@ def runs(chunks, bridge=BRIDGE_SECONDS):
     return out
 
 
-def coverage_start(chunks, now, bridge=BRIDGE_SECONDS):
-    """Start of the unbroken stretch that reaches the present, or None (not recording now)."""
-    r = runs(chunks, bridge)
-    if not r or r[-1][1] < now - (CHUNK_SECONDS + bridge + 5):
+def coverage_start(chunks, now, breaks=()):
+    """Start of the recording that reaches the present, from the last break (a reboot, see
+    Store.breaks) on; gaps from reconnects don't count, playback fills them with live audio.
+    None if it isn't recording now."""
+    if not chunks or chunks[-1].end < now - (CHUNK_SECONDS + BRIDGE_SECONDS + 5):
         return None
-    return r[-1][0]
+    start = chunks[0].start
+    last = max((b for b in breaks if b <= now), default=None)
+    if last is not None and last > start:
+        starts = [c.start for c in chunks]
+        i = bisect.bisect_left(starts, last - 1)
+        if i >= len(chunks):
+            return None
+        start = chunks[i].start
+    return start
 
 
-def ready(chunks, now, delay):
-    """True when an unbroken recording covers the last `delay` seconds."""
-    start = coverage_start(chunks, now)
+def ready(chunks, now, delay, breaks=()):
+    """True when the recording since the last break covers the last `delay` seconds."""
+    start = coverage_start(chunks, now, breaks)
     return start is not None and start <= now - delay
 
 
@@ -379,6 +397,12 @@ class Store:
         self.lock = threading.RLock()
         self.chunks = scan_chunks(self.dir)
         self.titles = self._load_titles()
+        self.breaks = self._load_breaks()
+        self.exact = False                    # continue the timeline exactly (HLS caught up)
+        if self.chunks and clock() - self.chunks[-1].end > RESTART_SECONDS:
+            # The process was down (a reboot): the recording must grow again from here.
+            self.breaks.append(clock())
+            self._save_breaks()
         self.cur = None                       # [file, start, seconds, bytes, kind, path]
         self.next_start = None                # where the next chunk continues; None = new session
         self.kind = None
@@ -390,12 +414,33 @@ class Store:
         self.live_cond = threading.Condition(self.lock)
         self.frames_in = 0
 
+    def _load_breaks(self):
+        try:
+            return sorted(float(b) for b in json.loads((self.dir / "breaks.json").read_text()))
+        except (OSError, ValueError, TypeError):
+            return []
+
+    def _save_breaks(self):
+        try:
+            _atomic_json(self.dir / "breaks.json", self.breaks)
+        except OSError:
+            pass
+
     # -- writing ----------------------------------------------------------
     def begin_session(self):
         """A new connection: the timeline restarts at the time its first frame comes in."""
         with self.lock:
             self._close()
             self.next_start = None
+            self.exact = False
+
+    def pause(self):
+        """The connection dropped: close the chunk being written. If the next connection carries
+        on with the very next audio (HLS), it continues the timeline exactly; otherwise it calls
+        begin_session()."""
+        with self.lock:
+            self._close()
+            self.exact = self.next_start is not None
 
     def add_frame(self, frame, secs, kind):
         with self.lock:
@@ -419,6 +464,8 @@ class Store:
             f[2] += secs
             f[3] += len(frame)
             self.head = f[1] + f[2]
+            if self.exact and self.head >= now - 10:
+                self.exact = False            # the missed segments are in: back to normal
             if f[2] >= CHUNK_SECONDS:
                 self._close()
 
@@ -429,7 +476,7 @@ class Store:
             # A new connection: its audio starts now (or where the last ended, after a quick
             # reconnect while the stream ran ahead of the clock). A long break shows as a gap.
             start = max(now, last or 0)
-        elif now - ns > 10:
+        elif now - ns > 10 and not self.exact:
             # Same connection, but the audio fell behind the clock (the source stalled or runs
             # slow): catch up in steps short enough not to count as a break.
             start = ns + min(now - ns - 5, BRIDGE_SECONDS - 1)
@@ -495,6 +542,10 @@ class Store:
         with self.lock:
             while self.chunks and self.chunks[0].end < keep_from:
                 self.chunks.pop(0).path.unlink(missing_ok=True)
+            first = self.chunks[0].start if self.chunks else keep_from
+            if self.breaks and self.breaks[0] < first - 1:
+                self.breaks = [b for b in self.breaks if b >= first - 1]
+                self._save_breaks()
             old = bisect.bisect_left([t for t, _ in self.titles], keep_from) - 1
             if old > 0:
                 self.titles = self.titles[old:]
@@ -564,13 +615,17 @@ class Player:
         self.live_pos = None
         self.pending, self.pending_reason = None, ""
         self.reason = "starting: playing live"
-        self.live_why = ""                    # why it went live, shown until the timeshift resumes
         self.t_ref, self.sent = mono(), 0.0
         self.clients, self.clients_lock = [], threading.Lock()
         self.history = deque()                # (seconds, bytes): the last few seconds sent
         self.history_secs = 0.0
         self.waiting_since = None
         self.decided_at = float("-inf")
+        self.fill_since = None
+        if resume:
+            # A quick restart: carry on with the timeshift, live until the recording at the
+            # delay point is there.
+            self._fill("the timeshift restarted")
 
     # -- clients ----------------------------------------------------------
     def subscribe(self, q):
@@ -622,13 +677,13 @@ class Player:
         if elapsed + LEAD - self.sent > 3:       # starved (no data came): don't burst to catch up
             self.sent = elapsed + LEAD - 0.5
         budget = elapsed + LEAD
-        if self.mode == "live" and self.mono() - self.decided_at >= 1:
+        if self.mode in ("live", "fill") and self.mono() - self.decided_at >= 1:
             self.decided_at = self.mono()
-            self._decide_live()
+            self._decide_live() if self.mode == "live" else self._decide_fill()
         guard = 0
         while self.sent < budget and guard < 200:
             guard += 1
-            if self.mode == "live":
+            if self.mode in ("live", "fill"):
                 if not self._send_live():
                     break
             elif not self._send_file(budget):
@@ -664,7 +719,7 @@ class Player:
                 self.fh = open(c.path, "rb")
                 self.fh.seek(self.offset)
             except OSError:
-                self._go_live("the recording at the playback point is gone")
+                self._fill("the recording at the playback point is gone")
                 return True
         rate = c.size / c.dur if c.dur else 16000
         want = max(1, min(c.size - self.offset, int((budget - self.sent) * rate) + 1, 32768))
@@ -694,19 +749,40 @@ class Player:
     def _decide_live(self):
         now, delay = self.clock(), self.delay_target()
         chunks = self.store.snapshot()
-        if delay > 0 and ready(chunks, now, delay):
+        if delay > 0 and ready(chunks, now, delay, self.store.breaks):
             if self._schedule("start the timeshift"):
+                self.log(f"timeshift: switched to the recording from {delay / 3600:.2f} h ago")
                 target = self.store.chunk_at(now - delay)
                 if target is not None:
                     self._play(target, "timeshift running")
-                    self.log(f"timeshift: switched to the recording from {delay / 3600:.2f} h ago")
+                else:
+                    self._fill("a gap in the recording at the delay point")
         else:
             self._clear_pending()
-            start = coverage_start(chunks, now)
+            start = coverage_start(chunks, now, self.store.breaks)
             self.reason = ("recording, building up the delay" if start is not None
                            else "waiting for the recording")
-            if self.live_why:
-                self.reason += f" (live since {self.live_why})"
+
+    def _decide_fill(self):
+        """Filling a gap with live audio: back to the recording at the delay once it's there."""
+        now, delay = self.clock(), self.delay_target()
+        target = self.store.chunk_at(now - delay)
+        # Back at the start of the chunk the delay point is in, so the delay stays as set.
+        if target is not None and target.start <= now - delay + 1:
+            gap = now - (self.fill_since or now)
+            self.log(f"timeshift: back on the recording after {gap:.0f} s of live")
+            self._play(target, "timeshift running")
+
+    def _fill(self, why):
+        """A gap in the recording at the playback point: play live meanwhile, keeping the delay."""
+        self.log(f"timeshift: {why}; filling with live audio")
+        if self.fh:
+            self.fh.close()
+        self.mode, self.chunk, self.fh, self.offset, self.live_pos = "fill", None, None, 0, None
+        self.reason = f"timeshift running; live while the recording has a gap ({why})"
+        self.fill_since = self.clock()
+        self.waiting_since = None
+        self._clear_pending()
 
     def _chunk_done(self):
         """At the end of a chunk: carry on, jump, or go live. Returns False to wait for data."""
@@ -717,13 +793,13 @@ class Player:
             if self.waiting_since is None:
                 self.waiting_since = now
             if head - cur.end > BRIDGE_SECONDS or now - self.waiting_since > BRIDGE_SECONDS + CHUNK_SECONDS:
-                self._go_live("no recording after the playback point")
+                self._fill("no recording after the playback point")
                 return True
             self.offset = cur.size          # stay at the end; try again on the next step
             return False
         self.waiting_since = None
         if nxt.start - cur.end > BRIDGE_SECONDS:
-            self._go_live("a break in the recording (the server or the source was down)")
+            self._fill(f"a {nxt.start - cur.end:.0f} s gap in the recording")
             return True
         cur_delay = now - nxt.start
         jump = None
@@ -731,7 +807,7 @@ class Player:
             if self.store.chunk_at(now - delay) is not None and self._schedule("shorten the delay"):
                 jump = "delay shortened"
         elif delay > cur_delay + TOLERANCE_SECONDS:
-            if ready(self.store.snapshot(), now, delay):
+            if ready(self.store.snapshot(), now, delay, self.store.breaks):
                 if self._schedule("lengthen the delay"):
                     jump = "delay lengthened"
             else:
@@ -751,18 +827,9 @@ class Player:
 
     def _play(self, chunk, reason, keep_pending=False):
         self.mode, self.chunk, self.offset, self.fh = "timeshift", chunk, 0, None
-        self.reason, self.resume, self.live_why = reason, False, ""
+        self.reason, self.resume = reason, False
         if not keep_pending:
             self._clear_pending()
-
-    def _go_live(self, why):
-        self.log(f"timeshift: playing live: {why}")
-        if self.fh:
-            self.fh.close()
-        self.mode, self.chunk, self.fh, self.offset, self.live_pos = "live", None, None, 0, None
-        self.reason, self.live_why = f"playing live: {why}", why
-        self.resume = False
-        self._clear_pending()
 
     # -- reports ----------------------------------------------------------
     def now_playing(self):
@@ -778,7 +845,7 @@ class Player:
         except OSError:
             free = None
         cfg = self.config()
-        start = coverage_start(chunks, now)
+        start = coverage_start(chunks, now, self.store.breaks)
         delay = self.delay_target()
         with self.clients_lock:
             clients = len(self.clients)
@@ -788,7 +855,7 @@ class Player:
             "delay_target": delay, "delay_now": self.delay_now(), "switch": cfg["switch"],
             "position": self.position(), "head": self.store.head,
             "oldest": chunks[0].start if chunks else None,
-            "runs": runs(chunks), "covered_since": start,
+            "runs": runs(chunks), "covered_since": start, "breaks": list(self.store.breaks),
             "ready_at": (start + delay) if start is not None else None,
             "pending_switch": self.pending, "pending_reason": self.pending_reason,
             "bytes": self.store.total_bytes(), "chunks": len(chunks), "disk_free": free,
@@ -818,6 +885,7 @@ class Recorder(threading.Thread):
     def __init__(self, store, url_fn, log=print, opener=None):
         super().__init__(daemon=True, name="recorder")
         self.store, self.url_fn, self.log = store, url_fn, log
+        self.hls_last = None              # the last HLS segment saved, kept across reconnects
         self.open = opener or self._urlopen
         self.stop = threading.Event()
         self.state, self.message, self.source_kind = "starting", "", None
@@ -839,12 +907,11 @@ class Recorder(threading.Thread):
             try:
                 self.state, self.message = "connecting", ""
                 url = self.url_fn()
-                self.store.begin_session()
                 self._pump(url)
                 self.message = "the source closed the connection"
             except Exception as e:
                 self.message = f"{type(e).__name__}: {e}"
-            self.store.begin_session()
+            self.store.pause()
             if self.stop.is_set():
                 break
             if self.state == "recording":
@@ -883,6 +950,8 @@ class Recorder(threading.Thread):
         self.source_kind = "icy"
         metaint = int(r.headers.get("icy-metaint") or 0)
         parser, demux, first = FrameParser(), None, True
+        self.store.begin_session()            # a stream can't carry on where it dropped
+        self.hls_last = None
         while not self.stop.is_set():
             data = r.read(metaint) if metaint else r.read(8192)
             if not data:
@@ -909,23 +978,37 @@ class Recorder(threading.Thread):
         if pl["variants"]:
             url = max(pl["variants"])[1]
             pl = None
-        parser, demux, last, unchanged = FrameParser(), TSDemux(), None, time.monotonic()
+        parser, demux, unchanged = FrameParser(), TSDemux(), time.monotonic()
+        last, first = self.hls_last, True
         while not self.stop.is_set():
             if pl is None:
                 with self.open(url) as r:
                     pl = parse_playlist(r.read(1 << 20).decode("utf-8", errors="replace"), url)
             segs = pl["segments"]
+            if first:
+                first = False
+                if last is not None and segs and segs[0][0] <= last + 1 and last <= segs[-1][0]:
+                    # A reconnect: carry on from the next segment, so the recording has no gap.
+                    n = segs[-1][0] - last
+                    self.log(f"recorder: HLS carried on from segment {last + 1} ({n} to catch up), no gap")
+                else:
+                    if last is not None and segs:
+                        self.log(f"recorder: HLS segment {last + 1} is no longer in the playlist "
+                                 f"(it has {segs[0][0]}-{segs[-1][0]}); a gap in the recording")
+                    self.store.begin_session()
+                    last = None
             new = [s for s in segs if last is None or s[0] > last]
             if last is None:
                 new = new[-3:]
             elif new and new[0][0] > last + 1:
-                self.store.begin_session()        # segments were missed: a break in the recording
+                self.log(f"recorder: HLS skipped {new[0][0] - last - 1} segment(s); a gap in the recording")
+                self.store.begin_session()
             for seq, seg_url, _ in new:
                 with self.open(seg_url, timeout=20) as r:
                     data = r.read()
                 self.bytes_in += len(data)
                 self._frames(parser, demux if looks_like_ts(data) or demux.pid else None, data)
-                last = seq
+                last = self.hls_last = seq
             if new:
                 unchanged = time.monotonic()
             elif time.monotonic() - unchanged > 4 * pl["target"]:
@@ -973,7 +1056,7 @@ def clear_buffer(service, number):
         return 0
     for p in d.iterdir():
         if _CHUNK_RE.match(p.name) or p.suffix in (".part", ".tmp") or p.name in (
-                "titles.jsonl", "status.json", "now.json", "state.json"):
+                "titles.jsonl", "status.json", "now.json", "state.json", "breaks.json"):
             try:
                 freed += p.stat().st_size
                 p.unlink()

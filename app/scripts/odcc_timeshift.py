@@ -89,7 +89,7 @@ def main():
     resume = False
     try:
         state = json.loads((store.dir / "state.json").read_text())
-        resume = state.get("mode") == "timeshift" and time.time() - float(state.get("updated", 0)) < 60
+        resume = state.get("mode") in ("timeshift", "fill") and time.time() - float(state.get("updated", 0)) < 60
     except (OSError, ValueError):
         pass
     player = ts.Player(store, lambda: cfg["value"], resume=resume, log=log)

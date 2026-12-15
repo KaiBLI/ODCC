@@ -42,7 +42,7 @@ function draw(d){
     html+=`<span class="ts-run" style="left:${x(a)}%;width:${Math.max(.3,x(b)-x(a))}%" title="Recorded ${esc(clock(a))} – ${esc(clock(b))}"></span>`;
   }
   if(target&&d.settings.enabled)html+=`<span class="ts-target" style="left:${x(now-target)}%" title="Delay point: now − ${esc(dur(target))}"></span>`;
-  if(d.running&&d.position)html+=`<span class="ts-play" style="left:${x(d.position)}%" title="Playing audio from ${esc(clock(d.position))}"><b>${d.mode==="timeshift"?"▶ "+esc(dur(now-d.position))+" ago":"▶ live"}</b></span>`;
+  if(d.running&&d.position)html+=`<span class="ts-play" style="left:${x(d.position)}%" title="Playing audio from ${esc(clock(d.position))}"><b>${d.mode==="timeshift"?"▶ "+esc(dur(now-d.position))+" ago":d.mode==="fill"?"▶ live (gap)":"▶ live"}</b></span>`;
   tl.innerHTML=html;
   // Axis: a tick every hour (every 6 h for a long window)
   const step=span>36*3600?6*3600:span>12*3600?2*3600:3600;
@@ -64,10 +64,11 @@ function facts(d){
     rows.push(["Status",d.active?`Not running yet: deploy the AudioEnc config (program ${esc(d.program)})`
       :"On, but the source isn't an HTTP(S) stream, so there is nothing to record"]);
   }else{
-    const mode=d.mode==="timeshift"?`Timeshifted: ${dur(d.delay_now)} behind`:"Live";
+    const mode=d.mode==="timeshift"?`Timeshifted: ${dur(d.delay_now)} behind`
+      :d.mode==="fill"?"Live, filling a gap in the recording":"Live";
     rows.push(["Playing",`<b>${esc(mode)}</b> · ${esc(d.reason||"")}`]);
     const built=d.covered_since?now()-d.covered_since:0;
-    if(d.mode!=="timeshift"||(d.delay_now&&target>d.delay_now+60)){
+    if(d.mode==="live"||(d.delay_now&&target>d.delay_now+60)){
       const pct=target?Math.min(100,built/target*100):0;
       rows.push(["Built up",`${dur(built)} of ${dur(target)} (${pct.toFixed(0)}%)`
         +(d.ready_at&&d.ready_at>now()?` · enough at ${esc(clock(d.ready_at))}`:"")]);
@@ -83,7 +84,7 @@ function facts(d){
   rows.push(["Disk",`${bytes(d.bytes)} used · ${bytes(d.disk_free)} free${d.disk_low?' · <span class="ts-warn">below the 2 GB minimum: recording paused</span>':""}`]);
   rows.push(["Folder",`<code>${esc(d.dir)}</code>`]);
   $("[data-ts-facts]").innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("");
-  $("[data-ts-tag]").textContent=!s.enabled?"Off":d.mode==="timeshift"?"Timeshifted":"Live";
+  $("[data-ts-tag]").textContent=!s.enabled?"Off":d.mode==="timeshift"?"Timeshifted":d.mode==="fill"?"Timeshifted · gap":"Live";
   $("[data-ts-actions]").hidden=!(!s.enabled&&d.bytes>0);
 }
 

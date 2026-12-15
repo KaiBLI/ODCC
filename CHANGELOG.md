@@ -24,8 +24,11 @@ All notable ODCC release changes are documented here.
     *delay* ago. The encoder keeps running, so there is no break on air.
   - A shorter delay jumps forward. A longer one keeps playing until enough is recorded, then
     jumps back.
-  - After a reboot or a long break in the recording, the station plays live until the delay has
-    built up again.
+  - Gaps in the recording (the source dropped) are filled with live audio while they last; then
+    playback goes back to the recording at exactly the delay. They don't hold back the build-up.
+  - HLS (BBC) reconnects leave no gap: the recorder carries on from the next segment.
+  - After a reboot (the timeshift process down for more than a minute), the station plays live
+    until the delay has built up again.
   - Works with Icecast/SHOUTcast and HLS (BBC) streams, and with the Bauer stream key.
   - Song titles are delayed with the audio, so DLS, DL+ and album art match what is on air.
   - The encoder page shows a timeline of the recording and where playback is, how far the delay
