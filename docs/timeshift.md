@@ -56,6 +56,19 @@ The **Timeshift** panel on the encoder page updates every 5 seconds. It shows:
 
 When the timeshift is off, **Delete recording** removes the station's recording.
 
+## Resizing (runtime reconfiguration)
+
+A bitrate slot or any other resize changes only the encoder's DAB bitrate. odcc-scheduler restarts
+the encoder at the new bitrate once the mux has switched. The timeshift process is not touched.
+
+- The recording is the source stream as received, so a resize doesn't change it, its disk use or
+  the delay.
+- Playback runs on its own clock whether or not the encoder is connected. While the encoder
+  restarts, the audio of those few seconds is missed on air, as for a live station. Playback
+  doesn't pause or fall further behind.
+- A reconnecting encoder is first sent the last 3 seconds of audio, so it refills quickly.
+- The stream key (Bauer) belongs to the recorder, so an encoder restart doesn't fetch a new key.
+
 ## Disk space
 
 The recording is saved exactly as the source sends it, so its size follows the stream's bitrate.

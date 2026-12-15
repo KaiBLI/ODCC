@@ -37,8 +37,9 @@ size in dabmux.conf; before restoring it, odcc-scheduler resizes it to its slot'
 running (a dropped sub-channel takes no CU, so that always fits). The services on air must fit
 in 864 CU at every moment of the schedule; reconfig_errors() checks this and the start.
 
-The encoder of a service with bitrate slots reads its bitrate from a file at each start
-(bitrate_file()), which odcc-scheduler writes before restarting it at a new bitrate.
+The encoder of every service in such an ensemble reads its bitrate from a file at each start
+(bitrate_file()). odcc-scheduler keeps that file at the size the sub-channel has in the mux
+(written once a switch has happened) and restarts a running encoder whose bitrate differs.
 """
 from bisect import bisect_right
 from collections import namedtuple
@@ -278,8 +279,11 @@ def size_reason(mux, service, now=None):
 
 
 def dynamic_bitrate(mux, service):
-    """True if the service's encoder takes its bitrate from bitrate_file()."""
-    return reconfig_enabled(mux) and has_slots(service)
+    """True if the service's encoder takes its bitrate from bitrate_file(): every service of an
+    ensemble with runtime reconfiguration on. odcc-scheduler keeps the file at the size its
+    sub-channel has in the mux, so the encoder always matches it, also while the sub-channel
+    is still at a size the service no longer has (a bitrate slot just deleted, say)."""
+    return reconfig_enabled(mux)
 
 
 def bitrate_file(number):

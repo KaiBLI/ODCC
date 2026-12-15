@@ -14,8 +14,11 @@ daemon stopped its encoder, the encoder started again.
 
 In an ensemble with runtime reconfiguration on (ODR-DynamicDabMux, see core/reconfig.py), it
 also keeps every sub-channel at its scheduled size: bitrate slots and off-air sizes. All the
-changes due at once are staged and applied as one reconfiguration; once the mux has switched,
-encoders whose bitrate changed are restarted at the new one. And a service with "drop from
+changes due at once are staged and applied as one reconfiguration. Each encoder follows the
+size its sub-channel has in the mux: its bitrate file is written once the mux has switched (so
+an encoder starting meanwhile still matches the mux), and a running encoder whose bitrate (read
+from its command line in /proc) differs from its sub-channel's is restarted, whatever the cause:
+a switch, a mux restart, or an encoder that restarted itself at the wrong moment. And a service with "drop from
 the ensemble while off air" ticked is dropped from the ensemble while off air (set srv_radioN
 dropped 1, ODR-DynamicDabMux 4779af2 or later): out of the service list, its sub-channel out of
 the multiplex and its CU free. The order follows the mux's:
@@ -104,6 +107,23 @@ def write_bitrate(path, bitrate):
     os.replace(tmp, path)
 
 
+def encoder_bitrate(pid):
+    """The -b a running encoder was started with, from /proc/<pid>/cmdline; None if unknown.
+    The supervisor pid is odr-audioenc itself (sh -c exec) or the limiter wrapper, whose
+    arguments hold the encoder's."""
+    try:
+        args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    except OSError:
+        return None
+    for i in range(len(args) - 2, -1, -1):
+        if args[i] == b"-b":
+            try:
+                return int(args[i + 1])
+            except ValueError:
+                return None
+    return None
+
+
 def _size(value):
     return Size(int(value[0]), str(value[1]), int(value[2]))
 
@@ -127,10 +147,11 @@ class Reconfigurator:
                                     "pending": pending}
             except (KeyError, TypeError, ValueError, IndexError):
                 pass
-        # radio number -> bitrate its running encoder must be restarted at, once its
-        # sub-channel has that bitrate.
+        # radio number -> bitrate its running encoder must be restarted at: the fallback for
+        # when its running bitrate can't be read from /proc.
         self.restart = {int(k): int(v) for k, v in (saved.get("encoder_restart") or {}).items()}
         self.retry_at = {}
+        self.encoder_retry = {}   # radio number -> monotonic time before which no restart
         self.errors = {}
 
     def busy(self):
@@ -152,7 +173,7 @@ class Reconfigurator:
             log(f"{name}: reconfiguration: {msg}")
         self.errors[name] = msg
 
-    def tick(self, mux, rows, pid, states, mono, now):
+    def tick(self, mux, rows, pid, states, mono, now, pids=None):
         """Returns {number: {"size", "target", "reason"}} for the services of this ensemble."""
         name = mux_name(mux)
         if not reconfig_enabled(mux) or pid is None:
@@ -164,7 +185,6 @@ class Reconfigurator:
                   "pending": None}
             self.muxes[name] = st
             log(f"{name}: mux running as pid {pid}; sub-channels at their start sizes")
-        self.update_bitrates(mux, rows, states, now)
         try:
             with RemoteControl(mux_ports(mux)["telnet"]) as rc:
                 if st["pending"]:
@@ -173,7 +193,7 @@ class Reconfigurator:
                     self.start(name, mux, rows, st, rc, mono, now)
         except Exception as e:
             self._error(name, f"remote control: {e}")
-        self.restart_encoders(rows, st, states)
+        self.sync_encoders(mux, rows, st, states, pids or {}, mono)
         report = {}
         for number, s, _ in rows:
             have = st["sizes"].get(subchannel_name(s))
@@ -190,27 +210,56 @@ class Reconfigurator:
         return bool(st and not st["pending"]
                     and st["sizes"].get(subchannel_name(service)) == audio_size(service, now))
 
-    def update_bitrates(self, mux, rows, states, now):
-        """Write each encoder's bitrate file; a running encoder is restarted after the switch."""
+    def resizing(self, mux, service):
+        """True while a switch of the service's sub-channel is pending."""
+        st = self.muxes.get(mux_name(mux))
+        return bool(st and st["pending"] and subchannel_name(service) in st["pending"]["target"])
+
+    def sync_encoders(self, mux, rows, st, states, pids, mono):
+        """Keep every encoder at its sub-channel's size in the mux now: write its bitrate file,
+        and restart it if it runs at another bitrate (not while its sub-channel is switching)."""
+        pending = (st["pending"] or {}).get("target") or {}
         for number, s, _ in rows:
-            if not dynamic_bitrate(mux, s):
+            prog = program_name(number)
+            sub = subchannel_name(s)
+            size = st["sizes"].get(sub)
+            if not dynamic_bitrate(mux, s) or size is None:
                 self.restart.pop(number, None)
                 continue
-            want = audio_size(s, now).bitrate
+            want = size.bitrate
             path = bitrate_file(number)
-            # Without a file the encoder runs at the service's normal bitrate.
+            # Without a file the encoder starts at the service's normal bitrate.
             have = read_bitrate(path) or int(s.get("bitrate") or 0)
-            if have == want and path.exists():
+            if have != want or not path.exists():
+                try:
+                    write_bitrate(path, want)
+                except OSError as e:
+                    log(f"radio{number}: cannot write {path}: {e}")
+                    continue
+                if have != want:
+                    log(f"radio{number}: encoder bitrate {have} -> {want} kbps")
+                    if states.get(prog) in RUNNING:
+                        self.restart[number] = want
+            if states.get(prog) not in RUNNING:
+                self.restart.pop(number, None)   # it starts at the file's bitrate
                 continue
-            try:
-                write_bitrate(path, want)
-            except OSError as e:
-                log(f"radio{number}: cannot write {path}: {e}")
+            if sub in pending:
+                continue                         # about to change: wait for the switch
+            running = encoder_bitrate(pids[prog]) if prog in pids else None
+            if running == want:
+                self.restart.pop(number, None)
                 continue
-            if have != want:
-                log(f"radio{number}: encoder bitrate {have} -> {want} kbps")
-                if states.get(program_name(number)) in RUNNING:
-                    self.restart[number] = want
+            if running is not None:
+                why = f"encoder at {running} kbps, sub-channel at {want} kbps"
+            elif self.restart.get(number) == want:
+                why = f"bitrate now {want} kbps"
+            else:
+                continue
+            if mono < self.encoder_retry.get(number, 0):
+                continue
+            self.encoder_retry[number] = mono + RETRY_AFTER
+            self.restart.pop(number, None)
+            log(f"radio{number}: {why}: restart: {supervisorctl('restart', prog)}")
 
     def start(self, name, mux, rows, st, rc, mono, now):
         # A dropped sub-channel (None) keeps its size until it goes on air: it is resized then,
@@ -258,20 +307,6 @@ class Reconfigurator:
         elif waited > switch_timeout(mux):
             st["pending"] = None
             self._error(name, f"no switch after {int(waited)} s ({head}); trying again")
-
-    def restart_encoders(self, rows, st, states):
-        for number, s, _ in rows:
-            want = self.restart.get(number)
-            if want is None:
-                continue
-            prog = program_name(number)
-            if states.get(prog) not in RUNNING:
-                self.restart.pop(number)     # it starts with the new bitrate when it starts
-                continue
-            have = st["sizes"].get(subchannel_name(s))
-            if have and have.bitrate == want:
-                self.restart.pop(number)
-                log(f"radio{number}: restart at {want} kbps: {supervisorctl('restart', prog)}")
 
 
 def plan(project, now=None):
@@ -457,9 +492,9 @@ class Scheduler:
         pids = mux_pids(status_text)
         report = {}
         for mux, rows in plan(self.project, now):
-            # Sizes first: a service going on air grows (and its encoder's bitrate file is
-            # written) before its encoder starts below.
-            sizes = self.reconfig.tick(mux, rows, pids.get(mux_program(mux)), states, mono, now)
+            # Sizes first: a service going on air grows before its encoder starts below; while
+            # its sub-channel is switching the encoder waits, so it starts at the new size.
+            sizes = self.reconfig.tick(mux, rows, pids.get(mux_program(mux)), states, mono, now, pids)
             for number, service, on_air in rows:
                 if self.last_on_air.get(number) != on_air:
                     log(f"radio{number} {service.get('name')}: {status(service, now)['text']}")
@@ -471,7 +506,7 @@ class Scheduler:
             waiting = {n for n, _, on_air in rows if on_air and dropped.get(n) is True}
             ready = [r for r in rows if r[0] not in waiting]
             for number, service, on_air in ready:
-                if on_air:
+                if on_air and not self.reconfig.resizing(mux, service):
                     self.encoder(number, service, on_air, states, mono)
             enabled = self.inputs(mux, ready)
             for number, service, on_air in ready:

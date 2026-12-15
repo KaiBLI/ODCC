@@ -171,6 +171,18 @@ All notable ODCC release changes are documented here.
   add up to more than 864 CU. Greyed out on a primary service that has secondary components.
 
 ### Fixed
+- **Runtime reconfiguration**: an encoder could run at a different bitrate from its resized
+  sub-channel. Its bitrate file was written as soon as a resize was staged, so an encoder that
+  started or restarted itself before the mux switched took the new bitrate while the mux still
+  carried the old one. Then nothing corrected it.
+  - odcc-scheduler now keeps each encoder at the size its sub-channel actually has in the mux. The
+    file is written only once the mux has switched.
+  - Every few seconds it reads the bitrate each running encoder was started with (from `/proc`). An
+    encoder that doesn't match is restarted, whatever caused the mismatch, at most every 30 s.
+  - An encoder due to start while its sub-channel is switching waits for the switch.
+  - Every encoder in an ensemble with runtime reconfiguration on now reads its bitrate file, not
+    only those with bitrate slots, so deleting a slot mid-slot is handled too. Those encoders
+    restart once when this version is deployed.
 - Updating ODCC (`install.sh`, and so a redeploy) no longer deletes what ODCC saves in its `config/`
   folder: the uploaded **logo** and **theme** (`config/branding/`) and the **audio gains**
   (`config/audio-gain.json`) were lost on every update. The whole folder is now kept.

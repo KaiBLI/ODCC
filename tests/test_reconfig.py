@@ -311,9 +311,9 @@ class EncoderCommandTests(unittest.TestCase):
         self.assertEqual(args[:2], ["/bin/sh", "-c"])
         self.assertIn('-b "$(cat /home/odr/opendab-control-center/run/encoder-bitrate/radio1 '
                       '2>/dev/null || echo 128)"', args[2])
-        # Radio 2 only has an off-air size: its encoder only runs on air, at its normal bitrate.
+        # Radio 2 has no bitrate slots but follows its sub-channel's size in the mux too.
         line2 = next(l for l in conf.splitlines() if l.startswith("command=") and "/2 " in l)
-        self.assertTrue(line2.startswith("command=/usr/bin/odr-audioenc"))
+        self.assertIn("encoder-bitrate/radio2 2>/dev/null || echo 192)", line2)
 
     def test_plain_command_while_switched_off(self):
         _, conf = self._command(_mux(enabled=False))
@@ -461,16 +461,63 @@ class SchedulerTests(unittest.TestCase):
         self.dabmux.switch = False
         self.tick(at(0, 22, 1))
         self.assertEqual(self.dabmux.applied, [("announce:220", {"sub_radio1": "64:UEP:3"})])
-        self.assertEqual((self.tmp / "radio1").read_text().strip(), "64")
+        # Until the switch the mux carries 128: an encoder starting now must start at 128.
+        self.assertEqual((self.tmp / "radio1").read_text().strip(), "128")
         self.assertTrue(self.s.reconfig.busy())
         self.assertNotIn(("restart", "odcc-audioenc-radio1"), self.calls)   # not before the switch
         self.dabmux.switch = True
         self.tick(at(0, 22, 1))
         self.assertFalse(self.s.reconfig.busy())
+        self.assertEqual((self.tmp / "radio1").read_text().strip(), "64")
         self.assertIn(("restart", "odcc-audioenc-radio1"), self.calls)
         self.tick(at(0, 22, 2))
         self.assertEqual(len(self.dabmux.applied), 1)                        # done: nothing more
         self.assertEqual(self.calls.count(("restart", "odcc-audioenc-radio1")), 1)
+
+    def test_encoder_at_the_wrong_bitrate_is_restarted(self):
+        # The incident: the mux carries 128 kbps but the encoder runs at 64 (it restarted itself
+        # while its bitrate file said 64, say). Nothing changes size, yet it must be put right.
+        with mock.patch.object(scheduler, "encoder_bitrate", lambda pid: 64):
+            self.tick(at(0, 12))
+            self.assertIn(("restart", "odcc-audioenc-radio1"), self.calls)
+            self.assertIn("encoder at 64 kbps, sub-channel at 128 kbps", self.log())
+            self.calls.clear()
+            self.tick(at(0, 12, 1))        # not again straight away while it restarts
+            self.assertNotIn(("restart", "odcc-audioenc-radio1"), self.calls)
+
+    def test_encoder_at_the_right_bitrate_is_left_alone(self):
+        with mock.patch.object(scheduler, "encoder_bitrate", lambda pid: 128):
+            self.tick(at(0, 12))
+            self.assertNotIn(("restart", "odcc-audioenc-radio1"), self.calls)
+
+    def test_encoder_waits_for_its_restart_until_the_switch(self):
+        self.dabmux.switch = False
+        with mock.patch.object(scheduler, "encoder_bitrate", lambda pid: 128):
+            self.tick(at(0, 22, 1))        # 64 staged, not switched: the encoder still matches
+            self.assertNotIn(("restart", "odcc-audioenc-radio1"), self.calls)
+            self.dabmux.switch = True
+            self.tick(at(0, 22, 1))
+            self.assertIn(("restart", "odcc-audioenc-radio1"), self.calls)
+            self.assertIn("encoder at 128 kbps, sub-channel at 64 kbps", self.log())
+
+    def test_encoder_start_waits_for_a_pending_switch(self):
+        self.programs["odcc-audioenc-radio1"] = "STOPPED"
+        self.s.stopped.add(1)              # ours to start
+        self.dabmux.switch = False
+        self.tick(at(0, 22, 1))
+        self.assertNotIn(("start", "odcc-audioenc-radio1"), self.calls)
+        self.dabmux.switch = True
+        self.tick(at(0, 22, 1))
+        self.assertIn(("start", "odcc-audioenc-radio1"), self.calls)
+        self.assertEqual((self.tmp / "radio1").read_text().strip(), "64")
+
+    def test_encoder_bitrate_from_proc(self):
+        import types
+        fake = types.SimpleNamespace(read_bytes=lambda: b"/usr/bin/python3\0wrapper.py\0--\0"
+                                     b"/usr/bin/odr-audioenc\0-b\0" b"96\0-c\0" b"2\0")
+        with mock.patch.object(scheduler, "Path", lambda p: fake):
+            self.assertEqual(scheduler.encoder_bitrate(5), 96)
+        self.assertIsNone(scheduler.encoder_bitrate(999999999))
 
     def test_on_air_service_is_restored_then_its_encoder_and_input_start(self):
         self.tick(at(0, 12))
