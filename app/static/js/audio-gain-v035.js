@@ -1,11 +1,8 @@
 (function(){
 "use strict";
 function tx(e){return(e&&e.textContent||"").replace(/\s+/g," ").trim()}
-function cards(){
-  const btn=[...document.querySelectorAll("a,button")].filter(e=>/Edit Config/i.test(tx(e))),out=[];
-  btn.forEach(b=>{let p=b.parentElement;while(p&&p!==document.body){let t=tx(p);if(/Bitrate/i.test(t)&&/Sample rate/i.test(t)&&/Output/i.test(t)){out.push(p);break}p=p.parentElement}});
-  return [...new Set(out)]
-}
+// One card per service, in the ensemble's service order (the API counts them from 1).
+function cards(){return [...document.querySelectorAll(".encoder-grid .encoder-card")]}
 function fmt(v){v=Number(v);return(v>0?"+":"")+v.toFixed(1)+" dB"}
 async function load(){try{let r=await fetch("/api/audioenc/gains",{cache:"no-store"});return r.ok?await r.json():{}}catch(e){return {}}}
 async function save(i,g,s){s.textContent="Saving…";try{let r=await fetch("/api/audioenc/gain/"+i,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gain:Number(g)})});let j=await r.json();if(!r.ok||!j.ok)throw 0;s.textContent="Applied";s.className="od35-gain-state ok";setTimeout(()=>s.textContent="",1500)}catch(e){s.textContent="Error";s.className="od35-gain-state error"}}

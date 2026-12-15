@@ -171,6 +171,9 @@ All notable ODCC release changes are documented here.
   add up to more than 864 CU. Greyed out on a primary service that has secondary components.
 
 ### Fixed
+- The **Volume / Gain** slider and the **Audio Limiter** switch had gone from the Audio Encoders
+  page. They found each card by its "Output" row, which became "Input port" when ODCC started
+  managing the ports. They now look for the encoder card itself.
 - **Runtime reconfiguration**: an encoder could run at a different bitrate from its resized
   sub-channel. Its bitrate file was written as soon as a resize was staged, so an encoder that
   started or restarted itself before the mux switched took the new bitrate while the mux still
