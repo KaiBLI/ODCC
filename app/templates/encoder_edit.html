@@ -33,6 +33,11 @@
       <input name="source_url" value="{{ enc.source_url }}">
     </label>
 
+    <label class="loop-file" style="display:flex;flex-direction:column;align-items:flex-start;gap:8px">
+      <span style="display:flex;align-items:center"><input type="checkbox" name="loop" value="true"{% if enc.loop %} checked{% endif %} style="width:auto;margin:0 6px 0 0;vertical-align:middle">Loop file</span>
+      <small style="display:block">Only for <code>file:///</code> sources, such as <code>file:///home/odr/encoder-clips/promo.mp2</code> (a plain path is made into one). Plays the file through VLC in real time and repeats it without restarting the encoder. Ignored for streams.</small>
+    </label>
+
     <label>Input type
       <select name="input_type">
         {% for v in ["file","tcp","udp","alsa","jack"] %}

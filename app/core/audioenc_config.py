@@ -4,7 +4,7 @@ import subprocess
 import threading
 import time
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import timeshift
 from .codec_rules import dabmode_args, require_valid_services, service_stereo_mode
@@ -105,27 +105,52 @@ def _source(service):
     enc = service.get("encoder") or {}
     return str(enc.get("source_url") or service.get("source_url") or "").strip()
 
+VLC_SCHEMES = ("http://", "https://", "rtsp://", "mms://", "file://")
+LOOP_REPEATS = 65535     # VLC's --input-repeat maximum
+
+
+def input_kind(source, input_type="", loop=False):
+    """How odr-audioenc reads the source: 'stream' (through VLC, -v, in real time), or 'wav' /
+    'raw' (the file read directly, -i). A looped file always goes through VLC, which repeats it.
+    A plain path to anything but a .wav or .raw file (an .mp2, say) goes through VLC too."""
+    typ = str(input_type or "").strip().lower()
+    low = source.lower()
+    if low.startswith(VLC_SCHEMES) or (loop and source.startswith("/")):
+        return "stream"
+    if low.endswith(".wav"):
+        return "wav"
+    if low.endswith(".raw") or typ == "raw":
+        return "raw"
+    if typ == "wav" or (typ == "file" and not source.startswith("/")):
+        return "wav"
+    # Anything else goes through VLC (-v): other URLs, and paths to files VLC can decode.
+    return "stream"
+
+
+def vlc_mrl(source):
+    """What VLC is given: a plain path becomes a file:/// URL (VLC doesn't take a bare path)."""
+    return PurePosixPath(source).as_uri() if source.startswith("/") else source
+
+
+def loops(source, loop):
+    """True if the source is a file (file:///) that VLC should play on repeat."""
+    return bool(loop) and vlc_mrl(source).lower().startswith("file://")
+
+
+def vlc_args(source, cache, loop=False):
+    """odr-audioenc's VLC input: -v <MRL> -C <cache ms>, and -L --input-repeat for a loop."""
+    args = ["-v", vlc_mrl(source), "-C", str(cache)]
+    if loops(source, loop):
+        args += ["-L", f"--input-repeat={LOOP_REPEATS}"]
+    return args
+
+
 def encoder_defaults(service, index):
     """index is the service's permanent number (radioN), not its position."""
     enc = service.get("encoder") or {}
     source = _source(service)
-
-    typ = str(enc.get("input_type") or "").strip().lower()
-    low = source.lower()
-
-    if low.startswith(("http://", "https://", "rtsp://", "mms://")):
-        typ = "stream"
-    elif low.endswith(".wav"):
-        typ = "wav"
-    elif low.endswith(".raw"):
-        typ = "raw"
-    elif typ in ("file", "wav"):
-        typ = "wav"
-    elif typ == "raw":
-        typ = "raw"
-    else:
-        # Unknown URL-like sources still go through VLC (-v).
-        typ = "stream"
+    loop = bool(enc.get("loop", False))
+    typ = input_kind(source, enc.get("input_type"), loop)
 
     return {
         "source_url": source,
@@ -145,6 +170,8 @@ def encoder_defaults(service, index):
         "limiter_enabled": bool(enc.get("limiter_enabled", False)),
         # Bauer (sharp-stream) streams want a fresh skey (UNIX timestamp) on every connect.
         "stream_key": bool(enc.get("stream_key", False)) and typ == "stream",
+        # Play a file (file:/// or a path) on repeat, through VLC.
+        "loop": loop and typ == "stream",
     }
 
 def _codec_args(codec):
@@ -182,7 +209,7 @@ def audioenc_command(service, index, dynamic_bitrate=False, harvest=DEFAULT_HARV
     elif e["input_type"] == "raw":
         cmd += ["-i", e["source_url"], "-f", "raw"]
     else:
-        cmd += ["-v", e["source_url"], "-C", str(e["vlc_cache"])]
+        cmd += vlc_args(e["source_url"], e["vlc_cache"], e["loop"])
 
     cmd += _codec_args(e.get("codec"))
     cmd += dabmode_args(e.get("codec"), e["channels"], e["stereo_mode"])

@@ -5,6 +5,15 @@ All notable ODCC release changes are documented here.
 ## [Unreleased]
 
 ### Added
+- **Loop file** checkbox on the encoder page, for `file:///` sources. The file plays through VLC
+  in real time and repeats (`-L --input-repeat=65535`) without restarting the encoder. A looped
+  `.wav` goes through VLC too, as odr-audioenc reads a WAV file directly faster than real time,
+  which overflows the mux's input and makes the audio stutter.
+  - A plain path as the source (such as `/home/odr/encoder-clips/promo.mp2`) is given to VLC as a
+    `file:///` URL, as VLC can't open a bare path. A path to anything but a `.wav` or `.raw` file
+    now goes through VLC with the File input type too.
+  - The command preview on the encoder page now builds the source the same way as the real
+    command.
 - **BBC metadata workaround**: a per-station checkbox in the DLS rotation settings (PAD / SLS
   page), under the now playing options. BBC streams carry no song titles. With the box ticked, the
   station takes its titles from the BBC's own now-playing service, the one bbc.co.uk and BBC

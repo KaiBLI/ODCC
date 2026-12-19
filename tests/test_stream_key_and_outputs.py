@@ -129,6 +129,40 @@ class EncoderCommandTests(unittest.TestCase):
         self.assertNotRegex(line, r"(?<!%)%(?!%)")
 
 
+class FileSourceTests(unittest.TestCase):
+    def args(self, url, **enc):
+        return shlex.split(audioenc_config.audioenc_command(_service(50, url, **enc), 50))
+
+    def test_plain_path_is_given_to_vlc_as_a_file_url(self):
+        args = self.args("/home/odr/encoder-clips/BBC7 Promo.mp2", input_type="file")
+        self.assertEqual(args[args.index("-v") + 1], "file:///home/odr/encoder-clips/BBC7%20Promo.mp2")
+        self.assertNotIn("-L", args)
+
+    def test_loop_repeats_the_file_in_vlc(self):
+        args = self.args("file:///home/odr/encoder-clips/BBC7Promo.mp2", loop=True)
+        self.assertEqual(args[args.index("-v") + 1], "file:///home/odr/encoder-clips/BBC7Promo.mp2")
+        self.assertEqual(args[args.index("-L") + 1], "--input-repeat=65535")
+
+    def test_looped_wav_goes_through_vlc_not_read_directly(self):
+        args = self.args("/home/odr/encoder-clips/promo.wav", loop=True)
+        self.assertNotIn("-i", args)
+        self.assertEqual(args[args.index("-v") + 1], "file:///home/odr/encoder-clips/promo.wav")
+        self.assertIn("-L", args)
+
+    def test_a_wav_without_loop_is_still_read_directly(self):
+        args = self.args("/home/odr/encoder-clips/promo.wav")
+        self.assertEqual(args[args.index("-i") + 1], "/home/odr/encoder-clips/promo.wav")
+
+    def test_loop_is_ignored_for_streams(self):
+        args = self.args("http://example.com/live.mp3", loop=True)
+        self.assertNotIn("-L", args)
+
+    def test_preview_matches(self):
+        from core.audioenc_config import vlc_args
+        self.assertEqual(vlc_args("/a/b.mp2", 3000, True),
+                         ["-v", "file:///a/b.mp2", "-C", "3000", "-L", "--input-repeat=65535"])
+
+
 class MuxOutputTests(unittest.TestCase):
     def _mux(self, **kw):
         m = {"id": "a", "label": "A", "ports": {"management": 12725, "telnet": 13725, "zmq_remote": 14725,

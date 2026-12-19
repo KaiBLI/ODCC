@@ -22,7 +22,8 @@ from core.dabmux import generate_dabmux
 from core.audio_stats import read_audio_levels
 from core.audioenc_config import (
     DEFAULT_HARVEST_URL, StreamKeyError, action_all, deploy_audioenc_supervisor, deploy_summary,
-    encoder_states, fetch_skey, harvest_url, input_port, is_external, supervisor_status_text,
+    encoder_states, fetch_skey, harvest_url, input_kind, input_port, is_external,
+    supervisor_status_text, vlc_args,
 )
 from core.dabmux_validator import analyze_dabmux_conf
 from core.dabmux_parser import parse_dabmux_conf
@@ -906,17 +907,7 @@ def _encoder_command(enc, port, harvest=DEFAULT_HARVEST_URL):
     import shlex
 
     source = str(enc.get("source_url", "")).strip()
-    input_type = str(enc.get("input_type") or "").strip().lower()
-    low = source.lower()
-
-    if low.startswith(("http://", "https://", "rtsp://", "mms://")):
-        input_type = "stream"
-    elif low.endswith(".wav") or input_type in ("file", "wav"):
-        input_type = "wav"
-    elif low.endswith(".raw") or input_type == "raw":
-        input_type = "raw"
-    else:
-        input_type = "stream"
+    input_type = input_kind(source, enc.get("input_type"), enc.get("loop"))
 
     cmd = ["/usr/bin/odr-audioenc"]
 
@@ -927,7 +918,7 @@ def _encoder_command(enc, port, harvest=DEFAULT_HARVEST_URL):
     else:
         if enc.get("stream_key"):
             source = f"$(odcc_streamkey.sh -u {source} -H {harvest})"  # keyed URL is built at each start
-        cmd += ["-v", source, "-C", str(enc.get("vlc_cache", 3000))]
+        cmd += vlc_args(source, enc.get("vlc_cache", 3000), enc.get("loop"))
 
     cmd += _encoder_codec_args(enc.get("codec"))
     cmd += dabmode_args(enc.get("codec"), enc.get("channels", 2), enc.get("stereo_mode"))
@@ -995,6 +986,7 @@ async def encoder_save(index: int, request: Request):
         "restart_on_fault": form.get("restart_on_fault", "true") == "true",
         "limiter_enabled": bool((service.get("encoder") or {}).get("limiter_enabled", False)),
         "stream_key": form.get("stream_key", "false") == "true",
+        "loop": form.get("loop") == "true",
     }
 
     if is_external(service):
